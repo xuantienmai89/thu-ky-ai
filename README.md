@@ -11,7 +11,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
 ## Bộ não AI
 - **Chọn AI trả lời chat:** Google Gemini (mặc định), ChatGPT (OpenAI), DeepSeek hoặc OpenRouter (một key dùng được Claude, GPT, Llama…). Mỗi nhà cung cấp có ô key riêng, chỉ lưu trên máy.
-- **Tra cứu web:** hỏi thời tiết, tin tức, giá vàng, tỷ giá, chứng khoán… thì Thư Ký tự tra Google (Gemini + Google Search) rồi trả lời kèm nguồn. Ô **Nơi ở** dùng làm địa điểm mặc định khi hỏi thời tiết. Phần tra cứu dùng `gemini-2.5-flash` (dự phòng `gemini-2.5-flash-lite`) vì đây là các model còn được tra Google trên gói miễn phí, khoảng 500 lượt/ngày.
+- **Tra cứu web:** hỏi thời tiết, tin tức, giá vàng, tỷ giá, chứng khoán… thì Thư Ký tự tra Google (Gemini + Google Search) rồi trả lời kèm nguồn. Ô **Nơi ở** dùng làm địa điểm mặc định khi hỏi thời tiết. Phần tra cứu dùng model Gemini đang chọn (kể cả Pro) khi tài khoản API đã bật thanh toán; nếu chưa, app tự chuyển sang `gemini-2.5-flash` / `gemini-2.5-flash-lite` (miễn phí khoảng 500 lượt/ngày) và nhớ lựa chọn này trong 6 giờ.
 - **Đọc ảnh và tra cứu web luôn chạy bằng Gemini**, kể cả khi chat dùng AI khác. Nên giữ key Gemini.
 - Nếu một nhà cung cấp chặn gọi trực tiếp từ trình duyệt, app báo lỗi kết nối; khi đó chọn OpenRouter hoặc quay về Gemini.
 

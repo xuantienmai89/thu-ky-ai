@@ -1157,7 +1157,7 @@
                             <input type="text" id="set-location" spellcheck="false" placeholder="Hà Nội" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">
                         </div>
                     </div>
-                    <p class="text-[10px] text-slate-500">Hỏi thời tiết, tin tức, giá vàng, tỷ giá, chứng khoán… Thư Ký tự tra Google rồi trả lời kèm nguồn. Gói Gemini miễn phí: khoảng 500 lượt tra/ngày (dùng model gemini-2.5-flash cho phần tra cứu).</p>
+                    <p class="text-[10px] text-slate-500">Hỏi thời tiết, tin tức, giá vàng, tỷ giá, chứng khoán… Thư Ký tự tra Google rồi trả lời kèm nguồn. Tra cứu dùng model Gemini đang chọn ở trên (kể cả Pro) nếu tài khoản API đã bật thanh toán; nếu chưa, tự chuyển sang gemini-2.5-flash (miễn phí ~500 lượt/ngày).</p>
                 </div>
 
                 <!-- Google Calendar (Phase 1a) -->
@@ -3029,12 +3029,18 @@ Hãy tra Google Search để trả lời câu hỏi sau bằng thông tin MỚI 
 Yêu cầu: trả lời thẳng vào ý chính trước; nêu số liệu cụ thể kèm thời điểm của số liệu; ngắn gọn, có thể gạch đầu dòng; nếu nguồn mâu thuẫn thì nói rõ; không bịa số khi không tìm thấy.
 Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi ý: ${query})` : ''}`;
             const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
-            const pref = getProvider() === 'gemini' ? getAIModel() : null;
-            const order = [...new Set([...(settings.searchModel ? [settings.searchModel] : []), ...SEARCH_MODELS, ...(pref ? [pref] : [])])];
+            // Ưu tiên model Gemini anh chọn (vd Pro). Gói API miễn phí không cho Gemini 3 tra Google →
+            // lỗi thì nhớ 6 giờ, lần sau đi thẳng 2.5 Flash cho nhanh. Khi bật thanh toán, tự dùng lại model đã chọn.
+            const SKIP_KEY = 'thuky_search_skip';
+            let skip = {};
+            try { skip = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}'); } catch (e) {}
+            const pref = getAIModel();
+            const prefOk = !(skip.model === pref && skip.until > Date.now());
+            const order = [...new Set([...(settings.searchModel ? [settings.searchModel] : []), ...(prefOk ? [pref] : []), ...SEARCH_MODELS])];
             let lastErr = null;
             for (let i = 0; i < order.length; i++) {
                 try {
-                    const res = await geminiGenerate(payload, 1, { model: order[i], quiet: i < order.length - 1 });
+                    const res = await geminiGenerate(payload, order[i] === pref && !SEARCH_MODELS.includes(pref) ? 0 : 1, { model: order[i], quiet: i < order.length - 1 });
                     const text = getAIText(res);
                     if (!text) continue;
                     const gm = res?.candidates?.[0]?.groundingMetadata || {};
@@ -3042,8 +3048,14 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                     const sources = (gm.groundingChunks || []).map(c => c.web).filter(w => w && /^https:\/\//.test(w.uri || ''))
                         .filter(w => { const k = w.title || w.uri; if (seen.has(k)) return false; seen.add(k); return true; })
                         .slice(0, 6).map(w => ({ title: String(w.title || 'Nguồn').slice(0, 80), uri: w.uri }));
-                    return { text, sources, searchHtml: gm.searchEntryPoint?.renderedContent || '' };
-                } catch (e) { lastErr = e; }
+                    if (order[i] === pref) { try { localStorage.removeItem(SKIP_KEY); } catch (e) {} }
+                    return { text, sources, searchHtml: gm.searchEntryPoint?.renderedContent || '', model: order[i] };
+                } catch (e) {
+                    lastErr = e;
+                    if (order[i] === pref && !SEARCH_MODELS.includes(pref) && /HTTP (400|403|429)/.test(e.message)) {
+                        try { localStorage.setItem(SKIP_KEY, JSON.stringify({ model: pref, until: Date.now() + 6 * 3600e3 })); } catch (x) {}
+                    }
+                }
             }
             throw lastErr || new Error('Không tra cứu được');
         }
