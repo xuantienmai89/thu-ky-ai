@@ -12,41 +12,23 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#064E3B">
 
-    <!-- Web App Manifest động -->
-    <link rel="manifest" id="pwa-manifest">
+    <!-- Chính sách bảo mật nội dung (CSP): chỉ cho phép gửi dữ liệu tới các máy chủ Google cần thiết -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 
-    <!-- Biểu tượng ngọn núi xanh phủ tuyết trắng đặc trưng (Data URI SVG) -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23064E3B'/%3E%3Cstop offset='100%25' stop-color='%2310B981'/%3E%3C/linearGradient%3E%3ClinearGradient id='mtn' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%2315803D'/%3E%3Cstop offset='100%25' stop-color='%23022C22'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='120' height='120' rx='28' fill='url(%23sky)'/%3E%3Cpath d='M8 106 L48 36 L74 68 L88 50 L116 106 Z' fill='url(%23mtn)'/%3E%3Cpath d='M48 36 L36 57 L43 53 L48 61 L54 53 L61 58 Z' fill='%23FFFFFF'/%3E%3Cpath d='M88 50 L80 62 L85 59 L88 64 L92 59 L96 62 Z' fill='%23F0FDF4'/%3E%3C/svg%3E">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23064E3B'/%3E%3Cstop offset='100%25' stop-color='%2310B981'/%3E%3C/linearGradient%3E%3ClinearGradient id='mtn' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%2315803D'/%3E%3Cstop offset='100%25' stop-color='%23022C22'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='120' height='120' rx='28' fill='url(%23sky)'/%3E%3Cpath d='M8 106 L48 36 L74 68 L88 50 L116 106 Z' fill='url(%23mtn)'/%3E%3Cpath d='M48 36 L36 57 L43 53 L48 61 L54 53 L61 58 Z' fill='%23FFFFFF'/%3E%3Cpath d='M88 50 L80 62 L85 59 L88 64 L92 59 L96 62 Z' fill='%23F0FDF4'/%3E%3C/svg%3E">
+    <!-- Web App Manifest tĩnh + icon PNG (Android cài như app thật, iPhone nhận icon) -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
-    <!-- Tailwind CSS & Font Inter -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Giao diện: CSS Tailwind build sẵn (không còn phụ thuộc CDN) & Font Inter -->
+    <link rel="stylesheet" href="css/app.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script>/* Dự phòng khi mất mạng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
-
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        emerald: {
-                            850: '#064E3B',
-                            950: '#022C22',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
+    <script src="js/vendor/lucide-0.460.0.min.js"></script>
+    <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
     <style>
@@ -130,7 +112,7 @@
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
                             <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate">Thư Ký</h1>
-                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 flex-shrink-0">Executive AI</span>
+                            <span class="hidden sm:inline text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 flex-shrink-0">Executive AI</span>
                         </div>
                         <p id="greeting-text" class="text-[11px] sm:text-xs text-emerald-100/90 mt-0.5 truncate">Xin chào Sếp, chúc một ngày làm việc hiệu quả!</p>
                     </div>
@@ -202,6 +184,7 @@
                 <div class="flex items-center gap-2 text-emerald-100">
                     <i data-lucide="calendar-clock" class="w-4 h-4 text-emerald-300"></i>
                     <span id="live-clock" class="font-semibold tracking-wide">Đang tải thời gian...</span>
+                    <button type="button" id="gcal-chip" onclick="ThuKySync.onChipClick()" class="hidden"></button>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
@@ -905,6 +888,7 @@
                     <div><label class="block text-slate-500 mb-1">Trạng thái</label><select id="te-status" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"><option value="todo">Chưa làm</option><option value="inprogress">Đang xử lý</option><option value="done">Hoàn thành</option></select></div>
                     <div><label class="block text-slate-500 mb-1">Ngày hạn chót</label><input type="date" id="te-due" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></div>
                     <div class="col-span-2"><label class="block text-slate-500 mb-1">Giờ / ghi chú hạn</label><input type="text" id="te-deadline" placeholder="VD: 17:00, trước họp HĐTD" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></div>
+                    <div class="col-span-2"><label class="block text-slate-500 mb-1">Tên hiện trên Google Calendar <span class="text-slate-400">(tùy chọn — dùng khi việc có dữ liệu khách hàng)</span></label><input type="text" id="te-alias" placeholder="VD: Gọi lại · KH Cầu Giấy · bổ sung HS" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></div>
                 </div>
                 <label class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer select-none"><input type="checkbox" id="te-confidential" class="rounded text-rose-600"> 🔒 Việc <strong>Mật</strong> (che mờ & không gửi nội dung cho AI tổng hợp)</label>
                 <div class="flex justify-end gap-2 pt-1">
@@ -1148,6 +1132,34 @@
                     </div>
                 </div>
 
+                <!-- Google Calendar (Phase 1a) -->
+                <div class="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2"><i data-lucide="calendar-check" class="w-4 h-4 text-sky-700 dark:text-sky-400"></i><span class="font-bold text-slate-800 dark:text-white">Google Calendar — nhắc cả khi app đóng</span></div>
+                    </div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">Thư Ký tạo một lịch riêng tên <strong>"Thư Ký"</strong> trên Google Calendar và chỉ ghi vào lịch đó (không đụng lịch chính). Lịch họp và hạn chót công việc được đẩy lên kèm nhắc nhở, nên điện thoại vẫn báo dù app đang tắt. Việc Mật / có dữ liệu khách hàng sẽ hiện tên che.</p>
+                    <div>
+                        <label class="block text-slate-500 mb-1">Google OAuth Client ID — <a href="https://github.com/xuantienmai89/thu-ky-ai#k%E1%BA%BFt-n%E1%BB%91i-google-calendar" target="_blank" rel="noopener" class="text-sky-700 dark:text-sky-400 underline font-semibold">hướng dẫn tạo (15 phút)</a></label>
+                        <input type="text" id="set-gcal-client" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx.apps.googleusercontent.com" class="w-full flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-500 mb-1">Nhắc lịch họp trước</label>
+                            <select id="set-gcal-remind" class="w-full flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"><option value="5">5 phút</option><option value="10">10 phút</option><option value="15">15 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option></select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-500 mb-1">Nhắc hạn chót trước</label>
+                            <select id="set-gcal-lead" class="w-full flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"><option value="30">30 phút</option><option value="60">1 giờ</option><option value="120">2 giờ</option><option value="1440">1 ngày</option></select>
+                        </div>
+                    </div>
+                    <p id="set-gcal-status" class="text-[11px] font-semibold text-sky-800 dark:text-sky-300">Chưa kết nối</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="saveGcalClientIdQuick();ThuKySync.connect()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5"><i data-lucide="link" class="w-3.5 h-3.5"></i> Kết nối Google</button>
+                        <button type="button" onclick="ThuKySync.flush()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ ngay</button>
+                        <button type="button" onclick="ThuKySync.disconnect()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold text-rose-700 dark:text-rose-300">Ngắt kết nối</button>
+                    </div>
+                </div>
+
                 <!-- Cá nhân hóa Trợ lý -->
                 <div class="space-y-2.5">
                     <h4 class="font-bold text-slate-800 dark:text-white uppercase tracking-wider text-[11px]">Cá nhân hóa Trợ lý</h4>
@@ -1167,7 +1179,7 @@
                     </div>
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                         <input type="checkbox" id="set-notify" class="rounded text-emerald-700 w-4 h-4">
-                        <span>🔔 Thông báo trước giờ họp 15 phút (khi app đang mở)</span>
+                        <span>🔔 Thông báo trong app trước giờ họp 15 phút <span class="text-slate-400">(chỉ khi app đang mở — muốn nhắc cả khi app đóng, hãy kết nối Google Calendar ở trên)</span></span>
                     </label>
                     <div>
                         <label class="block text-slate-500 mb-1">🔊 Tốc độ giọng đọc</label>
@@ -1302,19 +1314,7 @@
     <!-- CORE APPLICATION LOGIC (STAGE 1 + STAGE 2 + STAGE 3 + STAGE 4)        -->
     <!-- ===================================================================== -->
     <script>
-        // 1. KHỞI TẠO MANIFEST PWA ĐỘNG
-        (function initManifest() {
-            const manifest = {
-                name: "Thư Ký — Trợ lý Điều hành AI",
-                short_name: "Thư Ký",
-                start_url: ".",
-                display: "standalone",
-                background_color: "#022C22",
-                theme_color: "#064E3B"
-            };
-            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-            document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
-        })();
+        // 1. MANIFEST: dùng file manifest.webmanifest tĩnh (xem <head>)
 
         // 2. NGÀY THÁNG & TRẠNG THÁI IN-MEMORY (ĐỒNG BỘ QUA FIRESTORE)
         function getOffsetDateISO(daysOffset = 0) {
@@ -1468,6 +1468,7 @@
         // Hàm lưu & đồng bộ (cục bộ + đám mây nếu có)
         function saveAllData(skipCloud = false) {
             updateDashboardStats();
+            if (window.ThuKySync) window.ThuKySync.onSave();   // gắn tem v3 + xếp hàng đẩy Google Calendar
             persistLocal();
             if (!skipCloud && typeof window.syncWorkspaceToCloud === 'function') {
                 window.syncWorkspaceToCloud();
@@ -1769,6 +1770,7 @@
             document.getElementById('te-due').value = t.dueDate || '';
             document.getElementById('te-deadline').value = t.deadline || '';
             document.getElementById('te-confidential').checked = !!t.isConfidential;
+            document.getElementById('te-alias').value = t.calendarAlias || '';
             openModal('task-editor-modal');
         }
 
@@ -1787,6 +1789,7 @@
                 dueDate: newDue,
                 deadline: document.getElementById('te-deadline').value.trim(),
                 isConfidential: document.getElementById('te-confidential').checked,
+                calendarAlias: document.getElementById('te-alias').value.trim(),
                 status,
                 completedAt: status === 'done' ? (t.completedAt || new Date().toISOString()) : ''
             });
@@ -4208,6 +4211,10 @@ ${pending || 'Trống'}
             document.getElementById('set-ai-model').value = getAIModel();
             document.getElementById('set-notify').checked = !!settings.meetingNotify;
             document.getElementById('set-speech-rate').value = String(settings.speechRate || 1.3);
+            document.getElementById('set-gcal-client').value = settings.gcalClientId || '';
+            document.getElementById('set-gcal-remind').value = String(settings.gcalReminderMin || 15);
+            document.getElementById('set-gcal-lead').value = String(settings.gcalTaskLeadMin || 60);
+            if (window.ThuKySync) ThuKySync.renderSettingsStatus();
             setAIStatus(getApiKey() ? 'Đã lưu key' : 'Chưa có key', getApiKey() ? 'idle' : 'err');
             document.getElementById('set-pin-enabled').checked = !!settings.pinEnabled;
             document.getElementById('set-pin-new').value = '';
@@ -4234,6 +4241,13 @@ ${pending || 'Trống'}
             }
             settings.meetingNotify = wantNotify;
             settings.speechRate = parseFloat(document.getElementById('set-speech-rate').value) || 1.3;
+            saveGcalClientIdQuick();
+            const newRemind = parseInt(document.getElementById('set-gcal-remind').value, 10) || 15;
+            const newLead = parseInt(document.getElementById('set-gcal-lead').value, 10) || 60;
+            const remindChanged = newRemind !== (settings.gcalReminderMin || 15) || newLead !== (settings.gcalTaskLeadMin || 60);
+            settings.gcalReminderMin = newRemind;
+            settings.gcalTaskLeadMin = newLead;
+            if (remindChanged && settings.gcalPush && window.ThuKySync) ThuKySync.markAllPending();
             updateAISubtitle();
             const pinOn = document.getElementById('set-pin-enabled').checked;
             const p1 = document.getElementById('set-pin-new').value.trim();
@@ -4365,6 +4379,18 @@ ${pending || 'Trống'}
             showToast('Đã tải file sao lưu JSON!', 'success');
         }
 
+        // Lưu Client ID ngay khi bấm "Kết nối" (không cần bấm Lưu cài đặt trước)
+        function saveGcalClientIdQuick() {
+            const el = document.getElementById('set-gcal-client');
+            if (!el) return;
+            const v = el.value.trim();
+            if (v !== (settings.gcalClientId || '')) {
+                settings.gcalClientId = v;
+                persistLocal();
+                if (v && window.ThuKySync) ThuKySync.loadGIS().catch(() => {});
+            }
+        }
+
         // Khôi phục từ file sao lưu JSON (có Hoàn tác)
         function handleImportBackup(e) {
             const file = e.target.files?.[0];
@@ -4434,6 +4460,7 @@ ${pending || 'Trống'}
         // KHỞI CHẠY HỆ THỐNG
         window.addEventListener('DOMContentLoaded', () => {
             loadLocalWorkspace();   // nạp dữ liệu đã lưu trên máy (nếu có)
+            if (window.ThuKySync) window.ThuKySync.init();   // schema v3 + Google Calendar
             sortEvents();
             document.getElementById('event-date-input').value = todayISO;
             updateAISubtitle();
@@ -4456,6 +4483,9 @@ ${pending || 'Trống'}
             lucide.createIcons();
         });
     </script>
+
+    <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
+    <script src="js/gcal-sync.js"></script>
 
     <!-- ===================================================================== -->
     <!-- FIREBASE CLOUD SYNC ENGINE (ĐỒNG BỘ CẢ DELEGATIONS & CONTACTS)        -->

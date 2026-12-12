@@ -1,7 +1,73 @@
 # Thư Ký — Trợ lý Điều hành AI
 
-Ứng dụng web một file (HTML) chạy trên Google Gemini: chat ra lệnh tiếng Việt, giao việc @Tên, công việc & bước con, lịch họp (.ics / Google Calendar), sổ tay biên bản, tổng kết tuần.
+Web app chạy trên Google Gemini: chat ra lệnh tiếng Việt, giao việc @Tên, công việc và bước con, lịch họp, sổ tay biên bản, tổng kết tuần. Từ v3 có thêm **đồng bộ Google Calendar**, nên điện thoại vẫn nhắc lịch họp và hạn chót khi app đang tắt.
 
-- Mở trang → ⚙️ Cài đặt → dán Gemini API key (lấy tại https://aistudio.google.com/apikey) → Kiểm tra → Lưu.
-- Dữ liệu và API key chỉ lưu trong trình duyệt của thiết bị đang dùng; repo này không chứa dữ liệu cá nhân.
-- Điện thoại: mở link bằng Safari/Chrome → Chia sẻ → Thêm vào MH chính.
+Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
+
+## Bắt đầu
+1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.
+2. Vào ⚙️ **Cài đặt**, dán **Gemini API key** (lấy tại https://aistudio.google.com/apikey), bấm **Kiểm tra** rồi **Lưu cài đặt**.
+3. *(Nên làm)* Kết nối Google Calendar theo hướng dẫn bên dưới.
+
+Dữ liệu, API key và phiên đăng nhập Google chỉ nằm trong trình duyệt của thiết bị đang dùng. Repo này không chứa dữ liệu cá nhân.
+
+## Kết nối Google Calendar
+
+Làm một lần, khoảng 15 phút. App chỉ xin quyền `calendar.app.created`: nó tự tạo một lịch riêng tên **"Thư Ký"** và chỉ đọc, ghi trên lịch đó, **không đụng tới lịch chính** của bạn.
+
+### Bước 1. Tạo dự án và bật Calendar API
+1. Vào https://console.cloud.google.com, đăng nhập bằng tài khoản Google bạn dùng lịch.
+2. Ở thanh trên cùng, bấm chọn dự án → **New Project**, đặt tên `Thu Ky`, bấm **Create**, rồi chọn dự án vừa tạo.
+3. Vào menu ☰ → **APIs & Services → Library**, tìm **Google Calendar API** và bấm **Enable**.
+
+### Bước 2. Màn hình xin quyền (OAuth consent)
+1. Vào menu ☰ → **Google Auth Platform** (một số tài khoản hiển thị là *APIs & Services → OAuth consent screen*). Bấm **Get started**.
+2. **App name**: `Thư Ký`; **User support email**: email của bạn. Bấm **Next**.
+3. **Audience**: chọn **External**, bấm **Next**. Điền email liên hệ, đồng ý điều khoản, bấm **Create**.
+4. Mở mục **Audience → Test users → Add users**, thêm chính địa chỉ Gmail của bạn, rồi **Save**.
+5. Mở mục **Data Access → Add or remove scopes**, tìm và tick `https://www.googleapis.com/auth/calendar.app.created`, rồi **Update → Save**.
+
+App để ở chế độ **Testing** là đủ dùng cá nhân, không cần gửi Google xét duyệt.
+
+### Bước 3. Tạo OAuth Client ID
+1. Mở mục **Clients** (hoặc *Credentials → Create credentials → OAuth client ID*).
+2. **Application type**: **Web application**; **Name**: `Thu Ky web`.
+3. Ở **Authorized JavaScript origins**, bấm **Add URI** và nhập đúng `https://xuantienmai89.github.io`. Không thêm dấu `/` ở cuối, không thêm đường dẫn.
+4. Bấm **Create** rồi sao chép **Client ID** (có dạng `…apps.googleusercontent.com`).
+
+### Bước 4. Kết nối trong app
+1. Trong app, vào ⚙️ **Cài đặt → Google Calendar**, dán Client ID rồi bấm **Kết nối Google**.
+2. Chọn tài khoản. Google sẽ báo *"Google hasn't verified this app"*: bấm **Continue**. Đây là app của chính bạn ở chế độ Testing.
+3. Tick quyền "lịch do Thư Ký tạo" rồi bấm **Continue**. Lịch **"Thư Ký"** sẽ xuất hiện trong Google Calendar.
+4. Nếu bạn dùng app Lịch của iPhone thay cho Google Calendar, hãy bật lịch "Thư Ký" trong **Cài đặt → Lịch → Tài khoản → Gmail** để iPhone nhắc.
+
+### Cách hoạt động
+| Trong Thư Ký | Trên Google Calendar |
+|---|---|
+| Lịch họp (ngày + giờ + thời lượng) | Sự kiện có nhắc trước 15 phút (đổi được trong Cài đặt) |
+| Việc có **ngày hạn chót** | Sự kiện `⏰ Hạn: …` vào giờ ghi trong ô hạn (ví dụ "17h30"; nếu không ghi giờ thì đặt 08:30), nhắc đúng giờ và trước 1 giờ |
+| Sửa, dời hạn | Sự kiện được cập nhật, không tạo bản trùng |
+| Hoàn thành, xóa | Sự kiện được gỡ (bấm **Hoàn tác** thì sự kiện quay lại) |
+| Việc **Mật** hoặc có dữ liệu khách hàng (MST, số tiền, tờ trình, hạn mức…) | Tên bị che thành `Việc #XXXX`, hoặc dùng **"Tên hiện trên Google Calendar"** bạn đặt trong ô sửa việc |
+
+- **Phiên đăng nhập Google hết hạn sau khoảng 1 giờ** và chỉ được giữ trong bộ nhớ, không lưu xuống máy. Khi app có mục chưa đẩy lên, chip ở đầu trang sẽ báo **"⚠ Đăng nhập lại Google (n)"**. Chạm vào chip là đẩy tiếp, không mất mục nào.
+- Phiên bản này mới **đẩy một chiều** (app → Google). Kéo thay đổi từ Google về app có ở đợt 1b.
+
+## Khuyến nghị bảo mật
+- Giới hạn Gemini API key: vào https://console.cloud.google.com/apis/credentials, chọn key, đặt **Application restrictions → Websites** = `https://xuantienmai89.github.io/*` và **API restrictions** = *Generative Language API*. Nên đặt thêm cảnh báo ngân sách (budget alert).
+- Ở gói Gemini miễn phí, Google có thể dùng nội dung gửi lên để cải thiện sản phẩm. Vì vậy không nên đưa hồ sơ khách hàng vào phần chat AI khi chưa cân nhắc quy chế nơi làm việc.
+
+## Cấu trúc mã nguồn
+| Tệp | Vai trò |
+|---|---|
+| `index.html` | Giao diện và toàn bộ tính năng chính |
+| `js/gcal-sync.js` | Schema v3 (tem thay đổi, tombstone, outbox) và đồng bộ Google Calendar |
+| `css/app.css` | Tailwind build sẵn (không phụ thuộc CDN) |
+| `js/vendor/lucide-0.460.0.min.js` | Bộ icon, ghim phiên bản |
+| `manifest.webmanifest`, `icons/` | Cài app lên màn hình chính |
+| `tools/` | Cấu hình build CSS |
+
+Sau khi sửa giao diện (thêm class Tailwind mới), cần build lại CSS:
+```
+npx tailwindcss@3 -c tools/tailwind.config.js -i tools/tailwind.input.css -o css/app.css --minify
+```
