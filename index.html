@@ -1230,6 +1230,24 @@
                     </div>
                 </div>
 
+                <!-- Trí nhớ của Thư Ký -->
+                <div class="p-3.5 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2"><i data-lucide="brain" class="w-4 h-4 text-violet-700 dark:text-violet-400"></i><span class="font-bold text-slate-800 dark:text-white">Trí nhớ của Thư Ký</span><span id="mem-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-600 text-white">0</span></div>
+                        <button type="button" onclick="clearAllMemories()" class="text-[11px] text-rose-600 font-semibold">Xóa hết</button>
+                    </div>
+                    <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                        <input type="checkbox" id="set-auto-memory" class="rounded text-violet-700 w-4 h-4">
+                        <span>Tự ghi nhớ điều quan trọng khi trò chuyện <span class="text-slate-400">(tắt thì chỉ nhớ khi nói "nhớ giúp anh…")</span></span>
+                    </label>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="mem-new" placeholder="Thêm ghi nhớ, vd: Báo cáo cho anh luôn ngắn gọn" class="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2" onkeydown="if(event.key==='Enter'){event.preventDefault();addMemoryManual()}">
+                        <button type="button" onclick="addMemoryManual()" class="px-3 rounded-xl bg-violet-700 text-white font-bold flex-shrink-0">Thêm</button>
+                    </div>
+                    <div id="mem-list" class="max-h-56 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5"></div>
+                    <p class="text-[10px] text-slate-500">Chỉ lưu trên máy này (không vào sao lưu, Firebase hay Google Calendar). Không bao giờ ghi nhớ dữ liệu khách hàng/ngân hàng. Bấm 👎 dưới câu trả lời để Thư Ký học từ lỗi.</p>
+                </div>
+
                 <!-- Bảo mật mã PIN 4 số & Tự động khóa -->
                 <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
                     <div class="flex items-center justify-between">
@@ -3084,7 +3102,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const place = (settings.userLocation || 'Hà Nội').trim();
             const prompt = `Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')} (giờ Việt Nam). Nơi ở mặc định của người hỏi: ${place}, Việt Nam (dùng khi câu hỏi không nêu địa điểm).
 Hãy tra Google Search để trả lời câu hỏi sau bằng thông tin MỚI NHẤT, bằng tiếng Việt, xưng "em", gọi "${settings.userTitle}".
-Yêu cầu: trả lời thẳng vào ý chính trước; nêu số liệu cụ thể kèm thời điểm của số liệu; ngắn gọn, có thể gạch đầu dòng; nếu nguồn mâu thuẫn thì nói rõ; không bịa số khi không tìm thấy.
+${memoryPromptBlock(25)}Yêu cầu: trả lời thẳng vào ý chính trước; nêu số liệu cụ thể kèm thời điểm của số liệu; ngắn gọn, có thể gạch đầu dòng; nếu nguồn mâu thuẫn thì nói rõ; không bịa số khi không tìm thấy.
 Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi ý: ${query})` : ''}`;
             const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
             // Ưu tiên model Gemini anh chọn (vd Pro). Gói API miễn phí không cho Gemini 3 tra Google →
@@ -3240,6 +3258,107 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             return out.join('; ');
         }
 
+        // ==========================================
+        // TRÍ NHỚ DÀI HẠN (chỉ lưu trên máy này — không vào backup, Firebase hay Google Calendar)
+        // ==========================================
+        const MEM_KEY = 'thuky_memory_v1';
+        const FEEDBACK_KEY = 'thuky_feedback_v1';
+        const MEM_MAX = 120;
+        const MEM_KINDS = { pref: '⚙️ Cách làm việc', person: '👤 Con người', invest: '📈 Đầu tư', fact: '📌 Thông tin', lesson: '🎯 Bài học' };
+        let memories = [];
+        function loadMemories() { try { memories = JSON.parse(localStorage.getItem(MEM_KEY) || '[]').filter(m => m && m.text); } catch (e) { memories = []; } }
+        function saveMemories() { try { localStorage.setItem(MEM_KEY, JSON.stringify(memories)); } catch (e) {} }
+        function memIsSensitive(t) { return !!(window.ThuKySync?.isT3 && window.ThuKySync.isT3({ title: t })); }
+        function memNorm(t) { return stripVN(t).replace(/\b(anh|sep|toi|minh)\b/g, '').replace(/\s+/g, ' ').trim(); }
+        function addMemory(text, kind = 'fact', source = 'ai') {
+            text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+            if (text.length < 4) return null;
+            if (memIsSensitive(text)) return { blocked: true, text };
+            const n = memNorm(text);
+            const dup = memories.find(m => { const o = memNorm(m.text); return o === n || (n.length > 12 && (o.includes(n) || n.includes(o))); });
+            if (dup) { // bản mới đầy đủ hơn thì thay
+                if (text.length > dup.text.length) { dup.text = text; dup.updatedAt = Date.now(); saveMemories(); return { updated: true, text }; }
+                return null;
+            }
+            memories.unshift({ id: uid('mem'), text, kind: MEM_KINDS[kind] ? kind : 'fact', source, createdAt: Date.now() });
+            if (memories.length > MEM_MAX) memories = memories.slice(0, MEM_MAX);
+            saveMemories();
+            return { added: true, text };
+        }
+        function forgetMemory(key) {
+            const k = String(key || '').trim(); if (!k) return [];
+            const kn = memNorm(k);
+            const hit = memories.filter(m => m.id === k || (kn.length >= 3 && memNorm(m.text).includes(kn)));
+            if (hit.length) { memories = memories.filter(m => !hit.includes(m)); saveMemories(); }
+            return hit.map(m => m.text);
+        }
+        function memoryPromptBlock(limit = 60) {
+            if (!memories.length) return '';
+            return `\nTRÍ NHỚ DÀI HẠN VỀ ${settings.userTitle.toUpperCase()} (do chính ${settings.userTitle} nói/dặn trước đây — hãy vận dụng tự nhiên khi liên quan, không cần nhắc lại là "em nhớ"):\n` +
+                memories.slice(0, limit).map(m => `- [${m.id}] (${(MEM_KINDS[m.kind] || '').replace(/^\S+\s/, '')}) ${m.text}`).join('\n') + '\n';
+        }
+        function memoryInstructionBlock() {
+            if (settings.autoMemory === false) return `\nTRÍ NHỚ: chỉ điền "remember" khi ${settings.userTitle} nói rõ "nhớ giúp/ghi nhớ"; "forget" khi bảo "quên".`;
+            return `\nTỰ GHI NHỚ: điền mảng "remember" (0–3 mục) khi ${settings.userTitle} nêu điều CÓ GIÁ TRỊ LÂU DÀI: sở thích/cách muốn được trả lời, thói quen, vai trò & mối quan hệ của người quen/đồng nghiệp, mục tiêu, mã cổ phiếu/danh mục theo dõi, nguyên tắc đầu tư, thông tin cá nhân ổn định, hoặc khi ${settings.userTitle} chê/sửa câu trả lời (ghi thành kind "lesson" — bài học để lần sau làm đúng). Mỗi mục 1 câu ngắn, ngôi thứ ba ("Sếp thích...", "Hùng là trưởng phòng thẩm định"). KHÔNG ghi: việc/lịch một lần (đã có actions), chuyện nhất thời, điều đã có trong trí nhớ, và TUYỆT ĐỐI không ghi tên khách hàng, mã số thuế, số tiền, hạn mức, tờ trình, TSBĐ, CIC hay dữ liệu ngân hàng. Khi được bảo "nhớ giúp ..." thì bắt buộc ghi. Khi được bảo quên/xóa điều gì thì điền "forget" bằng id [mem_...] hoặc từ khóa.`;
+        }
+        function applyMemoryOps(parsed) {
+            const badges = [];
+            (Array.isArray(parsed?.remember) ? parsed.remember : []).slice(0, 5).forEach(r => {
+                const res = addMemory(typeof r === 'string' ? r : r?.text, r?.kind, 'ai');
+                if (res?.added || res?.updated) badges.push(`🧠 Đã ghi nhớ: ${res.text}`);
+                else if (res?.blocked) badges.push('🔒 Không ghi nhớ vì có dữ liệu khách hàng/ngân hàng');
+            });
+            (Array.isArray(parsed?.forget) ? parsed.forget : []).slice(0, 10).forEach(f => {
+                forgetMemory(f).forEach(t => badges.push(`🗑️ Đã quên: ${t}`));
+            });
+            if (badges.length) renderMemoryList();
+            return badges;
+        }
+
+        // 👎 Góp ý: lưu lại câu hỏi/trả lời (để làm bộ kiểm tra) và mời Sếp nói cách sửa → AI ghi thành bài học
+        function dislikeChatMsg(msgId) {
+            const q = chatQStore[msgId] || '';
+            try {
+                const log = JSON.parse(localStorage.getItem(FEEDBACK_KEY) || '[]');
+                log.unshift({ q: q.slice(0, 500), a: String(chatMsgStore[msgId] || '').slice(0, 1500), ts: Date.now(), model: getProviderModel(getProvider()) });
+                localStorage.setItem(FEEDBACK_KEY, JSON.stringify(log.slice(0, 200)));
+            } catch (e) {}
+            const btn = document.querySelector(`[data-dislike="${msgId}"]`);
+            if (btn) { btn.classList.add('text-rose-600'); btn.innerHTML = '<i data-lucide="thumbs-down" class="w-3 h-3"></i> Đã ghi nhận'; lucide.createIcons(); }
+            const input = document.getElementById('chat-input');
+            input.value = 'Câu trả lời vừa rồi chưa ổn: ';
+            input.focus();
+            try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+            showToast('Em đã ghi lại. Sếp nói thêm sai chỗ nào để em nhớ, lần sau làm đúng.', 'info');
+        }
+
+        // ---- Trang "Trí nhớ của Thư Ký" trong Cài đặt ----
+        function renderMemoryList() {
+            const box = document.getElementById('mem-list');
+            const count = document.getElementById('mem-count');
+            if (count) count.textContent = memories.length;
+            if (!box) return;
+            if (!memories.length) { box.innerHTML = `<p class="text-[11px] text-slate-400 py-2">Chưa có ghi nhớ nào. Cứ trò chuyện, hoặc nói "Nhớ giúp anh: ..."</p>`; return; }
+            box.innerHTML = memories.map(m => `
+                <div class="flex items-start gap-2 py-1.5 border-b border-slate-100 dark:border-slate-700 last:border-0">
+                    <span class="text-[10px] flex-shrink-0 mt-0.5" title="${escapeHTML(MEM_KINDS[m.kind] || '')}">${(MEM_KINDS[m.kind] || '📌').split(' ')[0]}</span>
+                    <span class="flex-1 min-w-0 text-[12px] text-slate-700 dark:text-slate-200 break-words">${escapeHTML(m.text)}</span>
+                    <button type="button" onclick="deleteMemory('${m.id}')" class="flex-shrink-0 p-1 text-slate-400 hover:text-rose-600" title="Xóa ghi nhớ"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                </div>`).join('');
+            lucide.createIcons();
+        }
+        function deleteMemory(id) { memories = memories.filter(m => m.id !== id); saveMemories(); renderMemoryList(); }
+        function addMemoryManual() {
+            const el = document.getElementById('mem-new');
+            const res = addMemory(el.value, 'fact', 'user');
+            if (res?.blocked) return showToast('Không lưu dữ liệu khách hàng/ngân hàng vào trí nhớ.', 'error');
+            if (res?.added || res?.updated) { el.value = ''; renderMemoryList(); showToast('Đã ghi nhớ.', 'success'); }
+        }
+        function clearAllMemories() {
+            if (!memories.length) return;
+            showToast(`Xóa toàn bộ ${memories.length} ghi nhớ?`, 'error', { label: 'Xóa hết', fn: () => { memories = []; saveMemories(); renderMemoryList(); showToast('Đã xóa toàn bộ trí nhớ.', 'success'); } });
+        }
+
         // Hội thoại nhiều lượt: gửi kèm tối đa 10 tin gần nhất để AI hiểu "việc đó", "dời sang mai"...
         function buildChatHistoryContents(maxTurns = 10) {
             const prior = chatHistory.slice(0, -1).slice(-maxTurns);
@@ -3334,6 +3453,7 @@ Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ c�
 2. Việc cá nhân -> type="create_task": title, category (Tín dụng/Dự án | Nội bộ | Cá nhân | Khẩn cấp), priority, dueDate (YYYY-MM-DD nếu xác định được), deadline (giờ/ghi chú ngắn, VD "17:00").
 3. Lịch họp/sự kiện -> type="create_event": title, date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.
 4. Ghi chú/biên bản -> type="create_note": title, content.
+${memoryPromptBlock()}${memoryInstructionBlock()}
 TRỢ LÝ ĐA NĂNG: ngoài quản lý công việc, hãy trả lời ĐẦY ĐỦ mọi câu hỏi khác như một chuyên gia (kiến thức chung, tài chính – đầu tư, tín dụng ngân hàng, pháp luật, sức khỏe, nấu ăn, học tập, dịch thuật, viết email/văn bản, tính toán, lên kế hoạch...). Không từ chối vì "ngoài phạm vi"; không lái câu trả lời về lịch/công việc khi không được hỏi. Câu cần phân tích sâu thì trả lời có cấu trúc (kết luận trước, rồi gạch đầu dòng).
 Quy đổi mốc tương đối theo lịch 8 ngày ở trên ("sáng mai" = 09:00 ngày mai, "chiều nay" = 14:00 hôm nay, "cuối tuần" = Thứ Sáu tuần này nếu là hạn chót). Một câu có thể sinh nhiều action.
 Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, được dùng markdown (**đậm**, gạch đầu dòng). Nếu đã tạo action thì xác nhận lại ngắn gọn ngày giờ đã hiểu.${webOn ? `
@@ -3356,6 +3476,8 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                 reply: { type: "STRING" },
                                 webSearch: { type: "STRING" },
                                 weatherPlace: { type: "STRING" },
+                                remember: { type: "ARRAY", items: { type: "OBJECT", properties: { text: { type: "STRING" }, kind: { type: "STRING", enum: ["pref", "person", "invest", "fact", "lesson"] } }, required: ["text"] } },
+                                forget: { type: "ARRAY", items: { type: "STRING" } },
                                 actions: {
                                     type: "ARRAY",
                                     items: {
@@ -3392,7 +3514,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     if (raw) { appendChatMessage('ai', raw); return; }
                     throw new Error('Invalid AI response');
                 }
-                const badges = applyAIActions(parsed.actions);
+                const badges = [...applyAIActions(parsed.actions), ...applyMemoryOps(parsed)];
                 const wPlace = typeof parsed.weatherPlace === 'string' ? parsed.weatherPlace.trim() : '';
                 if (wPlace) {
                     if (badges.length) appendChatMessage('ai', 'Dạ em đã ghi nhận.', badges);
@@ -3712,6 +3834,7 @@ ${pending || 'Trống'}
                                 <button onclick="copyChatMsg('${msgId}')" class="hover:text-emerald-600 flex items-center gap-1 py-1"><i data-lucide="copy" class="w-3 h-3"></i> Sao chép</button>
                                 <button onclick="speakChatMsg('${msgId}')" class="hover:text-emerald-600 flex items-center gap-1 py-1"><i data-lucide="volume-2" class="w-3 h-3"></i> Đọc</button>
                                 <button onclick="saveChatMsgToNotes('${msgId}')" class="hover:text-emerald-600 flex items-center gap-1 py-1"><i data-lucide="notebook-pen" class="w-3 h-3"></i> Lưu Sổ tay</button>
+                                ${q ? `<button data-dislike="${msgId}" onclick="dislikeChatMsg('${msgId}')" class="hover:text-rose-600 flex items-center gap-1 py-1" title="Trả lời chưa tốt — góp ý để Thư Ký học"><i data-lucide="thumbs-down" class="w-3 h-3"></i></button>` : ''}
                                 ${q ? `<button onclick="askExternalAI('gemini','${msgId}')" class="hover:text-sky-600 flex items-center gap-1 py-1" title="Copy câu hỏi và mở app Gemini"><i data-lucide="sparkles" class="w-3 h-3"></i> Hỏi Gemini</button>
                                 <button onclick="askExternalAI('chatgpt','${msgId}')" class="hover:text-sky-600 flex items-center gap-1 py-1" title="Mở ChatGPT với câu hỏi này"><i data-lucide="message-circle" class="w-3 h-3"></i> Hỏi ChatGPT</button>` : ''}
                             </div>
@@ -4632,6 +4755,8 @@ ${pending || 'Trống'}
             document.getElementById('set-notify').checked = !!settings.meetingNotify;
             document.getElementById('set-speech-rate').value = String(settings.speechRate || 1.3);
             document.getElementById('set-voice-autosend').checked = settings.voiceAutoSend !== false;
+            document.getElementById('set-auto-memory').checked = settings.autoMemory !== false;
+            renderMemoryList();
             document.getElementById('set-gcal-client').value = settings.gcalClientId || '';
             document.getElementById('set-gcal-remind').value = String(settings.gcalReminderMin || 15);
             document.getElementById('set-gcal-lead').value = String(settings.gcalTaskLeadMin || 60);
@@ -4673,6 +4798,7 @@ ${pending || 'Trống'}
             settings.meetingNotify = wantNotify;
             settings.speechRate = parseFloat(document.getElementById('set-speech-rate').value) || 1.3;
             settings.voiceAutoSend = document.getElementById('set-voice-autosend').checked;
+            settings.autoMemory = document.getElementById('set-auto-memory').checked;
             saveGcalClientIdQuick();
             const newRemind = parseInt(document.getElementById('set-gcal-remind').value, 10) || 15;
             const newLead = parseInt(document.getElementById('set-gcal-lead').value, 10) || 60;
@@ -4893,6 +5019,7 @@ ${pending || 'Trống'}
         window.addEventListener('DOMContentLoaded', () => {
             loadLocalWorkspace();   // nạp dữ liệu đã lưu trên máy (nếu có)
             if (window.ThuKySync) window.ThuKySync.init();   // schema v3 + Google Calendar
+            loadMemories();
             sortEvents();
             document.getElementById('event-date-input').value = todayISO;
             updateAISubtitle();
