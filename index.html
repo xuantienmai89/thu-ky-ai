@@ -1209,6 +1209,10 @@
                         <input type="checkbox" id="set-notify" class="rounded text-emerald-700 w-4 h-4">
                         <span>🔔 Thông báo trong app trước giờ họp 15 phút <span class="text-slate-400">(chỉ khi app đang mở — muốn nhắc cả khi app đóng, hãy kết nối Google Calendar ở trên)</span></span>
                     </label>
+                    <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                        <input type="checkbox" id="set-voice-autosend" class="rounded text-emerald-700 w-4 h-4">
+                        <span>🎙️ Nói xong tự gửi <span class="text-slate-400">(im lặng khoảng 1 giây là gửi, không cần bấm)</span></span>
+                    </label>
                     <div>
                         <label class="block text-slate-500 mb-1">🔊 Tốc độ giọng đọc</label>
                         <div class="flex gap-1.5">
@@ -3568,32 +3572,75 @@ ${pending || 'Trống'}
         // ==========================================
         // 10. GIỌNG NÓI TIẾNG VIỆT & CHAT UI
         // ==========================================
+        // Nhận giọng nói: hiện chữ ngay khi đang nói (interim), tự dừng khi im ~1,2 giây, nói xong tự gửi.
+        // Dùng lại MỘT bộ nhận dạng cho cả phiên để iPhone hạn chế hỏi quyền micrô nhiều lần.
         let recognition = null;
         let isRecording = false;
+        const voice = { rec: null, active: null, base: '', finalText: '', silenceTimer: null, gotSpeech: false };
+
+        function getRecognizer() {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) return null;
+            if (voice.rec) return voice.rec;
+            const rec = new SR();
+            rec.lang = 'vi-VN';
+            rec.interimResults = true;
+            rec.continuous = false;
+            rec.maxAlternatives = 1;
+            rec.onresult = (ev) => {
+                const cfg = voice.active; if (!cfg) return;
+                let interim = '';
+                for (let i = ev.resultIndex; i < ev.results.length; i++) {
+                    const r = ev.results[i];
+                    if (r.isFinal) voice.finalText += r[0].transcript;
+                    else interim += r[0].transcript;
+                }
+                voice.gotSpeech = true;
+                const el = document.getElementById(cfg.inputId);
+                el.value = (voice.base ? voice.base + ' ' : '') + (voice.finalText + interim).trim();
+                clearTimeout(voice.silenceTimer);
+                voice.silenceTimer = setTimeout(() => { try { rec.stop(); } catch (e) {} }, 1200);
+            };
+            rec.onerror = (ev) => {
+                if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') showToast('Chưa được phép dùng micrô. Vào Cài đặt iPhone → Safari → Micrô → Cho phép.', 'error');
+                else if (ev.error === 'network') showToast('Nhận giọng nói cần mạng — kiểm tra kết nối.', 'error');
+            };
+            rec.onend = () => {
+                clearTimeout(voice.silenceTimer);
+                const cfg = voice.active;
+                voice.active = null;
+                isRecording = false;
+                if (!cfg) return;
+                cfg.btn?.classList.remove('bg-rose-600', 'text-white', 'animate-pulse');
+                const el = document.getElementById(cfg.inputId);
+                el.placeholder = cfg.ph;
+                if (voice.gotSpeech && cfg.onDone && el.value.trim()) cfg.onDone();
+            };
+            voice.rec = rec;
+            return rec;
+        }
+
+        function startVoice(inputId, btnId, onDone) {
+            const rec = getRecognizer();
+            if (!rec) return showToast('Trình duyệt chưa hỗ trợ giọng nói.', 'error');
+            if (voice.active) { try { rec.stop(); } catch (e) {} return; } // bấm lần nữa = dừng
+            const el = document.getElementById(inputId);
+            const btn = document.getElementById(btnId);
+            voice.active = { inputId, btn, onDone, ph: el.placeholder };
+            voice.base = el.value.trim();
+            voice.finalText = '';
+            voice.gotSpeech = false;
+            isRecording = true;
+            btn?.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
+            el.placeholder = '🎙️ Đang nghe... nói xong im lặng là em tự gửi';
+            try { rec.start(); }
+            catch (e) { try { rec.abort(); } catch (x) {} setTimeout(() => { try { rec.start(); } catch (x) { voice.active = null; btn?.classList.remove('bg-rose-600', 'text-white', 'animate-pulse'); } }, 250); }
+            clearTimeout(voice.silenceTimer);
+            voice.silenceTimer = setTimeout(() => { if (!voice.gotSpeech) { try { rec.stop(); } catch (x) {} } }, 7000); // không nói gì 7 giây thì tắt
+        }
 
         function toggleVoiceRecognition() {
-            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SR) return showToast('Trình duyệt chưa hỗ trợ giọng nói.', 'error');
-            if (isRecording && recognition) return recognition.stop();
-
-            recognition = new SR();
-            recognition.lang = 'vi-VN';
-            const micBtn = document.getElementById('btn-mic');
-            recognition.onstart = () => {
-                isRecording = true;
-                micBtn.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
-                showToast('Đang nghe giọng nói tiếng Việt...', 'info');
-            };
-            recognition.onresult = (ev) => {
-                const inputEl = document.getElementById('chat-input');
-                inputEl.value = (inputEl.value ? inputEl.value + ' ' : '') + ev.results[0][0].transcript;
-                inputEl.focus();
-            };
-            recognition.onend = () => {
-                isRecording = false;
-                micBtn.classList.remove('bg-rose-600', 'text-white', 'animate-pulse');
-            };
-            recognition.start();
+            startVoice('chat-input', 'btn-mic', () => { if (settings.voiceAutoSend !== false) handleChatSubmit(); });
         }
 
         function toggleAutoSpeak() {
@@ -4077,18 +4124,7 @@ ${pending || 'Trống'}
         }
 
         function toggleQCVoice() {
-            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SR) return showToast('Trình duyệt chưa hỗ trợ giọng nói.', 'error');
-            const rec = new SR();
-            rec.lang = 'vi-VN';
-            const btn = document.getElementById('btn-qc-mic');
-            rec.onstart = () => btn.classList.add('bg-rose-600', 'text-white');
-            rec.onresult = (ev) => {
-                const el = document.getElementById('qc-input');
-                el.value = (el.value ? el.value + ' ' : '') + ev.results[0][0].transcript;
-            };
-            rec.onend = () => btn.classList.remove('bg-rose-600', 'text-white');
-            rec.start();
+            startVoice('qc-input', 'btn-qc-mic', null);
         }
 
         async function runSmartCapture() {
@@ -4570,6 +4606,7 @@ ${pending || 'Trống'}
             document.getElementById('set-location').value = settings.userLocation || 'Hà Nội';
             document.getElementById('set-notify').checked = !!settings.meetingNotify;
             document.getElementById('set-speech-rate').value = String(settings.speechRate || 1.3);
+            document.getElementById('set-voice-autosend').checked = settings.voiceAutoSend !== false;
             document.getElementById('set-gcal-client').value = settings.gcalClientId || '';
             document.getElementById('set-gcal-remind').value = String(settings.gcalReminderMin || 15);
             document.getElementById('set-gcal-lead').value = String(settings.gcalTaskLeadMin || 60);
@@ -4610,6 +4647,7 @@ ${pending || 'Trống'}
             }
             settings.meetingNotify = wantNotify;
             settings.speechRate = parseFloat(document.getElementById('set-speech-rate').value) || 1.3;
+            settings.voiceAutoSend = document.getElementById('set-voice-autosend').checked;
             saveGcalClientIdQuick();
             const newRemind = parseInt(document.getElementById('set-gcal-remind').value, 10) || 15;
             const newLead = parseInt(document.getElementById('set-gcal-lead').value, 10) || 60;
