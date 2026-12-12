@@ -1165,7 +1165,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2"><i data-lucide="calendar-check" class="w-4 h-4 text-sky-700 dark:text-sky-400"></i><span class="font-bold text-slate-800 dark:text-white">Google Calendar — nhắc cả khi app đóng</span></div>
                     </div>
-                    <p class="text-[11px] text-slate-600 dark:text-slate-300">Thư Ký tạo một lịch riêng tên <strong>"Thư Ký"</strong> trên Google Calendar và chỉ ghi vào lịch đó (không đụng lịch chính). Lịch họp và hạn chót công việc được đẩy lên kèm nhắc nhở, nên điện thoại vẫn báo dù app đang tắt. Việc Mật / có dữ liệu khách hàng sẽ hiện tên che.</p>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">Thư Ký tạo một lịch riêng tên <strong>"Thư Ký"</strong> trên Google Calendar và chỉ ghi vào lịch đó (không đụng lịch chính). Lịch họp, hạn chót công việc và hạn việc đã giao (@Tên) được đẩy lên kèm nhắc nhở, nên điện thoại vẫn báo dù app đang tắt. Việc Mật / có dữ liệu khách hàng sẽ hiện tên che.</p>
                     <div>
                         <label class="block text-slate-500 mb-1">Google OAuth Client ID — <a href="https://github.com/xuantienmai89/thu-ky-ai#k%E1%BA%BFt-n%E1%BB%91i-google-calendar" target="_blank" rel="noopener" class="text-sky-700 dark:text-sky-400 underline font-semibold">tự tạo riêng (không bắt buộc)</a></label>
                         <input type="text" id="set-gcal-client" autocomplete="off" spellcheck="false" placeholder="Để trống = dùng Client ID có sẵn của app" class="w-full flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
@@ -3245,10 +3245,14 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 const text = String(m.text || '').slice(0, 2000);
                 if (!text) return;
                 const last = contents[contents.length - 1];
-                if (last && last.role === role) last.parts[0].text += '\n' + text;
-                else contents.push({ role, parts: [{ text }] });
+                // Hai tin người dùng liền nhau = tin trước chưa được trả lời (lỗi/bấm gửi liên tục) → bỏ tin cũ,
+                // để AI không trả lời nhầm sang câu cũ
+                if (last && last.role === role) {
+                    if (role === 'user') last.parts[0].text = text; else last.parts[0].text += '\n' + text;
+                } else contents.push({ role, parts: [{ text }] });
             });
             while (contents.length && contents[0].role !== 'user') contents.shift();
+            while (contents.length && contents[contents.length - 1].role === 'user') contents.pop(); // câu cũ chưa có trả lời
             return contents;
         }
 
@@ -3321,7 +3325,7 @@ Việc đã giao đang chờ: ${activeDels || 'Không có'}
 Lịch họp sắp tới: ${upcomingEvents || 'Trống'}
 
 NHIỆM VỤ:
-Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn tạo mới; với câu hỏi, tra cứu, soạn thảo, phân tích thì để actions rỗng.
+Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn tạo mới; với câu hỏi, tra cứu, soạn thảo, phân tích thì để actions rỗng.
 1. Giao việc cho người khác ("giao cho @Hùng...", "nhờ Lan...") -> type="create_delegation": assignee (tên không có @), title, dueDate (YYYY-MM-DD), priority (high|medium|low), channel (Zalo|Email), content (ghi chú cam kết nếu có).
 2. Việc cá nhân -> type="create_task": title, category (Tín dụng/Dự án | Nội bộ | Cá nhân | Khẩn cấp), priority, dueDate (YYYY-MM-DD nếu xác định được), deadline (giờ/ghi chú ngắn, VD "17:00").
 3. Lịch họp/sự kiện -> type="create_event": title, date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.

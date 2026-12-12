@@ -66,6 +66,7 @@
     function isPushTarget(coll, rec) {
         if (coll === 'events') return !!(rec.date && rec.time);
         if (coll === 'tasks') return !!rec.dueDate && rec.status !== 'done';
+        if (coll === 'delegations') return settings.gcalDelegations !== false && !!rec.dueDate && rec.status !== 'done';
         return false;
     }
     function isT3(rec) { return !!rec.isConfidential || T3_PATTERN.test(`${rec.title || ''} ${rec.location || ''}`); }
@@ -114,7 +115,7 @@
                 rec.modifiedAt = hybridNow();
                 rec.deviceId = meta.deviceId;
                 if (!rec.createdAt) rec.createdAt = rec.modifiedAt;
-                if (coll === 'tasks' || coll === 'events') rec.gcalPending = true;
+                if (coll === 'tasks' || coll === 'events' || coll === 'delegations') rec.gcalPending = true;
                 baseline.set(key, h);
                 // Bản ghi "sống lại" (Hoàn tác) → hủy lệnh xóa đang chờ
                 meta.tombstones = meta.tombstones.filter(t => t.key !== key);
@@ -142,6 +143,7 @@
         let n = 0;
         events.forEach(e => { if (e.gcalPending) n++; });
         tasks.forEach(t => { if (t.gcalPending && (t.gcal || isPushTarget('tasks', t))) n++; });
+        delegations.forEach(d => { if (d.gcalPending && (d.gcal || isPushTarget('delegations', d))) n++; });
         n += (meta?.tombstones || []).filter(t => t.pending).length;
         return n;
     }
@@ -214,6 +216,7 @@
             // Lần đầu bật: xếp hàng toàn bộ lịch họp & hạn chót hiện có
             events.forEach(e => { e.gcalPending = true; });
             tasks.forEach(t => { if (isPushTarget('tasks', t)) t.gcalPending = true; });
+            delegations.forEach(d => { if (isPushTarget('delegations', d)) d.gcalPending = true; });
             persistLocal();
         }
         saveMeta();
@@ -307,6 +310,17 @@
                 reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: Number(settings.gcalReminderMin) || 15 }] }
             };
         }
+        if (coll === 'delegations') {
+            // Nhắc đôn đốc việc đã giao: 08:30 ngày đến hạn, nhắc trước 1 ngày và đúng giờ
+            const who = rec.assignee ? `@${rec.assignee}` : 'Việc giao';
+            return {
+                ...common,
+                summary: `📌 ${who}: ` + (t3 ? (alias || `Việc giao #${shortId(rec.id)}`) : rec.title),
+                start: { dateTime: localDateTime(rec.dueDate, '08:30', 0), timeZone: TZ },
+                end: { dateTime: localDateTime(rec.dueDate, '08:30', 15), timeZone: TZ },
+                reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }, { method: 'popup', minutes: 1440 }] }
+            };
+        }
         const time = timeFromDeadline(rec.deadline) || '08:30';
         return {
             ...common,
@@ -373,6 +387,7 @@
             const jobs = [];
             events.forEach(e => { if (e.gcalPending) jobs.push(['events', e]); });
             tasks.forEach(t => { if (t.gcalPending) jobs.push(['tasks', t]); });
+            delegations.forEach(d => { if (d.gcalPending) jobs.push(['delegations', d]); });
             for (const [coll, rec] of jobs) {
                 try {
                     if (isPushTarget(coll, rec)) {
@@ -413,7 +428,22 @@
     }
 
     // ---------- Giao diện trạng thái ----------
-    function setState(s) { state = s; renderChip(); renderSettingsStatus(); }
+    // Tự đăng nhập lại khi có mục chờ: Google chỉ cho mở cửa sổ đăng nhập sau một lần chạm của người dùng,
+    // nên gắn vào lần chạm kế tiếp bất kỳ (đã đồng ý quyền rồi thì cửa sổ tự đóng ngay). Tối đa 1 lần / 10 phút.
+    let autoArmed = false, lastAutoAuth = 0;
+    function armAutoReauth() {
+        if (autoArmed || !meta?.consented || Date.now() - lastAutoAuth < 600e3) return;
+        autoArmed = true;
+        document.addEventListener('click', function handler(ev) {
+            autoArmed = false;
+            if (ev.target?.closest?.('#gcal-chip')) return; // chạm vào chip đã tự xử lý
+            if (tokenValid() || !enabled() || !pendingCount()) return;
+            lastAutoAuth = Date.now();
+            const client = getTokenClient();
+            if (client) client.requestAccessToken({ prompt: '' });
+        }, { capture: true, once: true });
+    }
+    function setState(s) { state = s; if (s === 'needs_auth') armAutoReauth(); renderChip(); renderSettingsStatus(); }
 
     function renderChip() {
         const chip = document.getElementById('gcal-chip');
@@ -453,6 +483,7 @@
     function markAllPending() {
         events.forEach(e => { if (e.gcal) e.gcalPending = true; });
         tasks.forEach(t => { if (t.gcal) t.gcalPending = true; });
+        delegations.forEach(d => { if (d.gcal) d.gcalPending = true; });
         persistLocal();
         scheduleFlush(300);
     }
@@ -461,6 +492,11 @@
         meta = loadMeta();
         migrateIfNeeded();
         rebuildBaseline();
+        if (enabled() && !meta.delegationsQueued) {
+            // v3.3: việc đã giao cũng lên lịch → xếp hàng các việc giao đang mở một lần
+            delegations.forEach(d => { if (isPushTarget('delegations', d)) d.gcalPending = true; });
+            meta.delegationsQueued = true; saveMeta(); persistLocal();
+        } else if (!enabled() && meta && !meta.delegationsQueued) { meta.delegationsQueued = true; saveMeta(); }
         if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
         if (clientId()) loadGIS().catch(() => {});
         document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
