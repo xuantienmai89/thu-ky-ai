@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#064E3B">
 
     <!-- Chính sách bảo mật nội dung (CSP): chỉ cho phép gửi dữ liệu tới các máy chủ Google cần thiết -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 
     <!-- Web App Manifest tĩnh + icon PNG (Android cài như app thật, iPhone nhận icon) -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -3018,6 +3018,60 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             }
         }
 
+        // ---- Thời tiết: Open-Meteo (miễn phí, không cần key, chạy được trên gói Gemini miễn phí) ----
+        const VN_CITIES = {
+            'ha noi': [21.0285, 105.8542, 'Hà Nội'], 'hanoi': [21.0285, 105.8542, 'Hà Nội'],
+            'ho chi minh': [10.7769, 106.7009, 'TP. Hồ Chí Minh'], 'tp hcm': [10.7769, 106.7009, 'TP. Hồ Chí Minh'], 'tphcm': [10.7769, 106.7009, 'TP. Hồ Chí Minh'], 'sai gon': [10.7769, 106.7009, 'TP. Hồ Chí Minh'], 'hcm': [10.7769, 106.7009, 'TP. Hồ Chí Minh'],
+            'da nang': [16.0544, 108.2022, 'Đà Nẵng'], 'hai phong': [20.8449, 106.6881, 'Hải Phòng'], 'can tho': [10.0452, 105.7469, 'Cần Thơ'],
+            'hue': [16.4637, 107.5909, 'Huế'], 'nha trang': [12.2388, 109.1967, 'Nha Trang'], 'da lat': [11.9404, 108.4583, 'Đà Lạt'],
+            'vung tau': [10.346, 107.0843, 'Vũng Tàu'], 'ha long': [20.9599, 107.0425, 'Hạ Long'], 'quang ninh': [20.9599, 107.0425, 'Quảng Ninh'],
+            'vinh': [18.6796, 105.6813, 'Vinh'], 'nghe an': [18.6796, 105.6813, 'Nghệ An'], 'thanh hoa': [19.8067, 105.7852, 'Thanh Hóa'],
+            'bac ninh': [21.1861, 106.0763, 'Bắc Ninh'], 'hai duong': [20.9373, 106.3146, 'Hải Dương'], 'nam dinh': [20.4388, 106.1621, 'Nam Định'],
+            'thai nguyen': [21.5942, 105.8482, 'Thái Nguyên'], 'quy nhon': [13.782, 109.2192, 'Quy Nhơn'], 'buon ma thuot': [12.6667, 108.05, 'Buôn Ma Thuột'],
+            'phu quoc': [10.2899, 103.984, 'Phú Quốc'], 'sa pa': [22.3364, 103.8438, 'Sa Pa'], 'sapa': [22.3364, 103.8438, 'Sa Pa'],
+            'binh duong': [10.9804, 106.6519, 'Bình Dương'], 'dong nai': [10.9574, 106.8427, 'Đồng Nai'], 'bien hoa': [10.9574, 106.8427, 'Biên Hòa']
+        };
+        const WMO_VI = { 0: 'trời quang', 1: 'ít mây', 2: 'có mây', 3: 'nhiều mây, âm u', 45: 'sương mù', 48: 'sương mù đóng băng', 51: 'mưa phùn nhẹ', 53: 'mưa phùn', 55: 'mưa phùn dày', 56: 'mưa phùn lạnh', 57: 'mưa phùn lạnh', 61: 'mưa nhỏ', 63: 'mưa vừa', 65: 'mưa to', 66: 'mưa lạnh', 67: 'mưa lạnh to', 71: 'tuyết nhẹ', 73: 'tuyết', 75: 'tuyết dày', 80: 'mưa rào nhẹ', 81: 'mưa rào', 82: 'mưa rào rất to', 95: 'dông', 96: 'dông kèm mưa đá', 99: 'dông mạnh kèm mưa đá' };
+        function stripVN(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/^(thanh pho|tp\.?|tinh)\s+/, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+        async function geocodePlace(place) {
+            const k = stripVN(place);
+            if (VN_CITIES[k]) return { lat: VN_CITIES[k][0], lon: VN_CITIES[k][1], name: VN_CITIES[k][2] };
+            for (const name of [place, k]) {
+                try {
+                    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=vi&format=json`);
+                    if (!r.ok) continue;
+                    const list = (await r.json()).results || [];
+                    const hit = list.find(x => x.country_code === 'VN') || list[0];
+                    if (hit) return { lat: hit.latitude, lon: hit.longitude, name: [hit.name, hit.admin1 && hit.admin1 !== hit.name ? hit.admin1 : '', hit.country_code !== 'VN' ? hit.country : ''].filter(Boolean).join(', ') };
+                } catch (e) {}
+            }
+            return null;
+        }
+        async function fetchWeather(place) {
+            const geo = await geocodePlace(place || settings.userLocation || 'Hà Nội');
+            if (!geo) throw new Error(`không tìm thấy địa điểm "${place}"`);
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${geo.lat}&longitude=${geo.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset&timezone=Asia%2FHo_Chi_Minh&forecast_days=4`;
+            const r = await fetch(url);
+            if (!r.ok) throw new Error(`dịch vụ thời tiết lỗi ${r.status}`);
+            const d = await r.json();
+            const c = d.current || {}, dl = d.daily || {}, hr = d.hourly || {};
+            const days = (dl.time || []).map((t, i) => ({
+                date: t, desc: WMO_VI[dl.weather_code[i]] || '—', min: Math.round(dl.temperature_2m_min[i]), max: Math.round(dl.temperature_2m_max[i]),
+                rainProb: dl.precipitation_probability_max?.[i], rainMm: dl.precipitation_sum?.[i], uv: dl.uv_index_max?.[i]
+            }));
+            const nowIso = (c.time || '').slice(0, 13);
+            const start = Math.max(0, (hr.time || []).findIndex(t => t.slice(0, 13) >= nowIso));
+            const hours = (hr.time || []).slice(start, start + 12).filter((_, i) => i % 3 === 0).map((t, j) => {
+                const i = start + j * 3;
+                return `${t.slice(11, 16)} ${Math.round(hr.temperature_2m[i])}°C ${WMO_VI[hr.weather_code[i]] || ''}${hr.precipitation_probability[i] != null ? ` (mưa ${hr.precipitation_probability[i]}%)` : ''}`;
+            });
+            const summary = [
+                `**${geo.name}** — lúc ${String(c.time || '').slice(11, 16)}: **${Math.round(c.temperature_2m)}°C** (cảm giác ${Math.round(c.apparent_temperature)}°C), ${WMO_VI[c.weather_code] || ''}, độ ẩm ${c.relative_humidity_2m}%, gió ${Math.round(c.wind_speed_10m)} km/h.`,
+                ...days.slice(0, 3).map((x, i) => `- ${['Hôm nay', 'Ngày mai', 'Ngày kia'][i]} (${x.date.slice(8, 10)}/${x.date.slice(5, 7)}): ${x.min}–${x.max}°C, ${x.desc}, khả năng mưa ${x.rainProb ?? '?'}%${x.uv != null ? `, UV ${Math.round(x.uv)}` : ''}`)
+            ].join('\n');
+            return { place: geo.name, summary, hours, days, current: c, link: `https://open-meteo.com/en/docs#latitude=${geo.lat}&longitude=${geo.lon}` };
+        }
+
         // ---- Tra cứu web: Gemini + Google Search (grounding), trả lời kèm nguồn ----
         async function webSearchAnswer(question, query) {
             if (!hasGeminiAccess()) {
@@ -3031,16 +3085,19 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
             // Ưu tiên model Gemini anh chọn (vd Pro). Gói API miễn phí không cho Gemini 3 tra Google →
             // lỗi thì nhớ 6 giờ, lần sau đi thẳng 2.5 Flash cho nhanh. Khi bật thanh toán, tự dùng lại model đã chọn.
-            const SKIP_KEY = 'thuky_search_skip';
+            // Thử model Gemini đang chọn trước (vd Pro), rồi 2.5 Flash/Lite. Model nào bị từ chối tra Google
+            // (gói miễn phí / tài khoản mới) thì nhớ 6 giờ để lần sau không mất thời gian thử lại.
+            const SKIP_KEY = 'thuky_search_skip_v2';
             let skip = {};
             try { skip = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}'); } catch (e) {}
-            const pref = getAIModel();
-            const prefOk = !(skip.model === pref && skip.until > Date.now());
-            const order = [...new Set([...(settings.searchModel ? [settings.searchModel] : []), ...(prefOk ? [pref] : []), ...SEARCH_MODELS])];
+            const now = Date.now();
+            const all = [...new Set([...(settings.searchModel ? [settings.searchModel] : []), getAIModel(), ...SEARCH_MODELS])];
+            const order = all.filter(m => !(skip[m] > now));
+            if (!order.length) throw new Error('HTTP 429 (gói miễn phí)');
             let lastErr = null;
-            for (let i = 0; i < order.length; i++) {
+            for (const m of order) {
                 try {
-                    const res = await geminiGenerate(payload, order[i] === pref && !SEARCH_MODELS.includes(pref) ? 0 : 1, { model: order[i], quiet: i < order.length - 1 });
+                    const res = await geminiGenerate(payload, 0, { model: m, quiet: true });
                     const text = getAIText(res);
                     if (!text) continue;
                     const gm = res?.candidates?.[0]?.groundingMetadata || {};
@@ -3048,12 +3105,13 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                     const sources = (gm.groundingChunks || []).map(c => c.web).filter(w => w && /^https:\/\//.test(w.uri || ''))
                         .filter(w => { const k = w.title || w.uri; if (seen.has(k)) return false; seen.add(k); return true; })
                         .slice(0, 6).map(w => ({ title: String(w.title || 'Nguồn').slice(0, 80), uri: w.uri }));
-                    if (order[i] === pref) { try { localStorage.removeItem(SKIP_KEY); } catch (e) {} }
-                    return { text, sources, searchHtml: gm.searchEntryPoint?.renderedContent || '', model: order[i] };
+                    if (skip[m]) { delete skip[m]; try { localStorage.setItem(SKIP_KEY, JSON.stringify(skip)); } catch (e) {} }
+                    return { text, sources, searchHtml: gm.searchEntryPoint?.renderedContent || '', model: m };
                 } catch (e) {
                     lastErr = e;
-                    if (order[i] === pref && !SEARCH_MODELS.includes(pref) && /HTTP (400|403|429)/.test(e.message)) {
-                        try { localStorage.setItem(SKIP_KEY, JSON.stringify({ model: pref, until: Date.now() + 6 * 3600e3 })); } catch (x) {}
+                    if (/HTTP (400|403|404|429)/.test(e.message)) {
+                        skip[m] = now + 6 * 3600e3;
+                        try { localStorage.setItem(SKIP_KEY, JSON.stringify(skip)); } catch (x) {}
                     }
                 }
             }
@@ -3268,9 +3326,11 @@ Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ c�
 2. Việc cá nhân -> type="create_task": title, category (Tín dụng/Dự án | Nội bộ | Cá nhân | Khẩn cấp), priority, dueDate (YYYY-MM-DD nếu xác định được), deadline (giờ/ghi chú ngắn, VD "17:00").
 3. Lịch họp/sự kiện -> type="create_event": title, date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.
 4. Ghi chú/biên bản -> type="create_note": title, content.
+TRỢ LÝ ĐA NĂNG: ngoài quản lý công việc, hãy trả lời ĐẦY ĐỦ mọi câu hỏi khác như một chuyên gia (kiến thức chung, tài chính – đầu tư, tín dụng ngân hàng, pháp luật, sức khỏe, nấu ăn, học tập, dịch thuật, viết email/văn bản, tính toán, lên kế hoạch...). Không từ chối vì "ngoài phạm vi"; không lái câu trả lời về lịch/công việc khi không được hỏi. Câu cần phân tích sâu thì trả lời có cấu trúc (kết luận trước, rồi gạch đầu dòng).
 Quy đổi mốc tương đối theo lịch 8 ngày ở trên ("sáng mai" = 09:00 ngày mai, "chiều nay" = 14:00 hôm nay, "cuối tuần" = Thứ Sáu tuần này nếu là hạn chót). Một câu có thể sinh nhiều action.
 Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, được dùng markdown (**đậm**, gạch đầu dòng). Nếu đã tạo action thì xác nhận lại ngắn gọn ngày giờ đã hiểu.${webOn ? `
-TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực hoặc mới hơn hiểu biết của bạn (thời tiết, tin tức, giá vàng, tỷ giá, lãi suất, giá cổ phiếu/VN-Index, kết quả thể thao, giờ mở cửa, sự kiện gần đây, văn bản pháp luật mới, thông tin doanh nghiệp/người cụ thể...) thì điền webSearch = câu truy vấn Google ngắn gọn (tiếng Việt, kèm địa điểm "${place}" nếu hỏi thời tiết mà không nêu nơi, kèm ngày nếu cần) và để reply = "Em đang tra cứu...". KHÔNG được bịa số liệu thời gian thực. Câu hỏi không cần tra cứu thì để webSearch rỗng.` : ''}`;
+TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực hoặc mới hơn hiểu biết của bạn (thời tiết, tin tức, giá vàng, tỷ giá, lãi suất, giá cổ phiếu/VN-Index, kết quả thể thao, giờ mở cửa, sự kiện gần đây, văn bản pháp luật mới, thông tin doanh nghiệp/người cụ thể...) thì điền webSearch = câu truy vấn Google ngắn gọn (tiếng Việt, kèm địa điểm "${place}" nếu hỏi thời tiết mà không nêu nơi, kèm ngày nếu cần) và để reply = "Em đang tra cứu...". KHÔNG được bịa số liệu thời gian thực. Câu hỏi không cần tra cứu thì để webSearch rỗng.` : ''}
+THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng, có nên mang áo mưa/áo ấm... thì điền weatherPlace = tên địa điểm (không nêu nơi thì dùng "${place}"), để webSearch rỗng, reply = "Em đang xem thời tiết...". Câu khác để weatherPlace rỗng.`;
 
                 const contents = buildChatHistoryContents(10);
                 const userParts = [{ text: promptText }];
@@ -3287,6 +3347,7 @@ TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực ho�
                             properties: {
                                 reply: { type: "STRING" },
                                 webSearch: { type: "STRING" },
+                                weatherPlace: { type: "STRING" },
                                 actions: {
                                     type: "ARRAY",
                                     items: {
@@ -3324,6 +3385,30 @@ TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực ho�
                     throw new Error('Invalid AI response');
                 }
                 const badges = applyAIActions(parsed.actions);
+                const wPlace = typeof parsed.weatherPlace === 'string' ? parsed.weatherPlace.trim() : '';
+                if (wPlace) {
+                    if (badges.length) appendChatMessage('ai', 'Dạ em đã ghi nhận.', badges);
+                    const wId = appendLoadingBubble(`🌤️ Đang xem thời tiết ${wPlace}...`);
+                    try {
+                        const w = await fetchWeather(wPlace);
+                        let text = w.summary;
+                        try { // để AI diễn giải ngắn gọn, trả lời đúng ý câu hỏi
+                            const res = await callGeminiAPI({
+                                systemInstruction: { parts: [{ text: `Bạn là Thư Ký, xưng "em", gọi "${settings.userTitle}". Trả lời câu hỏi thời tiết CHỈ dựa trên số liệu được cung cấp, tiếng Việt, 2–5 câu hoặc gạch đầu dòng ngắn, nêu nhiệt độ và khả năng mưa, thêm 1 lời khuyên thực tế (áo mưa, áo ấm, kem chống nắng...). Không bịa số.` }] },
+                                contents: [{ role: 'user', parts: [{ text: `Câu hỏi: ${promptText}\nBây giờ: ${new Date().toLocaleString('vi-VN')}\nSố liệu Open-Meteo:\n${w.summary}\nTheo giờ (12 giờ tới): ${w.hours.join('; ')}` }] }],
+                                generationConfig: { temperature: 0.3 }
+                            }, 1, { quiet: true });
+                            text = getAIText(res) || text;
+                        } catch (e) {}
+                        removeLoadingBubble(wId);
+                        appendChatMessage('ai', text, [], true, null, { sources: [{ title: 'Open-Meteo · ' + w.place, uri: w.link }] });
+                        if (settings.autoSpeak) speakText(text);
+                    } catch (we) {
+                        removeLoadingBubble(wId);
+                        appendChatMessage('ai', `Dạ em chưa lấy được thời tiết (${we.message}). ${settings.userTitle} thử lại giúp em ạ.`, [], false);
+                    }
+                    return;
+                }
                 const query = typeof parsed.webSearch === 'string' ? parsed.webSearch.trim() : '';
                 if (query && webOn) {
                     if (badges.length) appendChatMessage('ai', parsed.reply.replace(/em đang tra cứu\.*/i, '').trim() || 'Dạ em đã ghi nhận.', badges);
@@ -3335,7 +3420,23 @@ TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực ho�
                         if (settings.autoSpeak) speakText(r.text);
                     } catch (se) {
                         removeLoadingBubble(searchId);
-                        appendChatMessage('ai', `Dạ em chưa tra cứu được trên mạng lúc này (${se.message}). ${settings.userTitle} thử lại sau giây lát giúp em ạ.`, [], false);
+                        const quota = /HTTP (400|403|404|429)/.test(se.message);
+                        if (quota) { // vẫn trả lời bằng hiểu biết sẵn có, nói rõ là chưa cập nhật
+                            try {
+                                const res = await callGeminiAPI({
+                                    systemInstruction: { parts: [{ text: `Bạn là Thư Ký, xưng "em", gọi "${settings.userTitle}". Bạn KHÔNG truy cập được internet lúc này. Trả lời câu hỏi bằng hiểu biết sẵn có, tiếng Việt, ngắn gọn. Với số liệu thay đổi theo ngày (giá, tỷ giá, thời tiết, tin tức) thì KHÔNG đưa con số hiện tại; chỉ nêu bối cảnh/mốc gần nhất bạn biết kèm năm, và gợi ý nơi xem số liệu chính thức.` }] },
+                                    contents: [{ role: 'user', parts: [{ text: promptText }] }]
+                                }, 1, { quiet: true });
+                                const t = getAIText(res);
+                                if (t) {
+                                    appendChatMessage('ai', `⚠️ *Em chưa tra Google được (Gemini API đang ở gói miễn phí — bật thanh toán trong aistudio.google.com → Billing để mở). Dưới đây là hiểu biết sẵn có của em, có thể chưa cập nhật:*\n\n${t}`);
+                                    return;
+                                }
+                            } catch (e2) {}
+                        }
+                        appendChatMessage('ai', quota
+                            ? `Dạ em chưa tra Google được: tài khoản Gemini API của ${settings.userTitle} đang ở **gói miễn phí**, mà Google chỉ cho tra Google trên gói này với model cũ (tài khoản mới không dùng được). Cách mở: vào **aistudio.google.com → Billing**, bật thanh toán cho project chứa API key (gói Google AI Pro có tín dụng hằng tháng trả cho phần này). Bật xong là em tra được ngay. Riêng **thời tiết** thì em vẫn xem được, ${settings.userTitle} cứ hỏi.`
+                            : `Dạ em chưa tra cứu được trên mạng lúc này (${se.message}). ${settings.userTitle} thử lại sau giây lát giúp em ạ.`, [], false);
                     }
                     return;
                 }
