@@ -57,7 +57,10 @@
     function hexOf(str) { return Array.from(new TextEncoder().encode(str), b => b.toString(16).padStart(2, '0')).join(''); }
     // Id sự kiện Google phải thuộc bảng base32hex (a–v, 0–9): chuỗi hex luôn hợp lệ
     function eventIdFor(key) { return 'tk' + hexOf(key); }
-    function enabled() { return !!settings.gcalPush && !!(settings.gcalClientId || '').trim(); }
+    // Client ID OAuth của app (không phải bí mật — Google công khai nó trên trang đăng nhập)
+    const DEFAULT_CLIENT_ID = '856627698523-lbdqrk8i5ms9drdf5b2ju5669kjiei9s.apps.googleusercontent.com';
+    function clientId() { return (settings.gcalClientId || '').trim() || DEFAULT_CLIENT_ID; }
+    function enabled() { return !!settings.gcalPush && !!clientId(); }
     function tokenValid() { return !!token && Date.now() < tokenExp; }
 
     function isPushTarget(coll, rec) {
@@ -159,7 +162,7 @@
     }
 
     function getTokenClient() {
-        const cid = (settings.gcalClientId || '').trim();
+        const cid = clientId();
         if (!window.google?.accounts?.oauth2 || !cid) return null;
         if (tokenClient && tokenClientFor === cid) return tokenClient;
         tokenClient = google.accounts.oauth2.initTokenClient({
@@ -178,7 +181,7 @@
 
     // PHẢI gọi trực tiếp từ một lần chạm của người dùng (trình duyệt chặn popup nếu không)
     function connect() {
-        const cid = (settings.gcalClientId || '').trim();
+        const cid = clientId();
         if (!cid) {
             showToast('Chưa nhập Google OAuth Client ID — mở Cài đặt.', 'error', { label: 'Cài đặt', fn: openSettingsModal });
             return;
@@ -435,7 +438,7 @@
     function renderSettingsStatus() {
         const el = document.getElementById('set-gcal-status');
         if (!el) return;
-        if (!(settings.gcalClientId || '').trim()) { el.textContent = 'Chưa nhập Client ID'; return; }
+        if (!clientId()) { el.textContent = 'Chưa nhập Client ID'; return; }
         if (!settings.gcalPush) { el.textContent = 'Chưa kết nối'; return; }
         const last = meta?.lastSyncAt ? new Date(meta.lastSyncAt).toLocaleString('vi-VN') : 'chưa có';
         el.textContent = `${tokenValid() ? 'Đang kết nối' : 'Cần đăng nhập lại'} • ${pendingCount()} mục chờ • Lần cuối: ${last}`;
@@ -459,7 +462,7 @@
         migrateIfNeeded();
         rebuildBaseline();
         if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-        if ((settings.gcalClientId || '').trim()) loadGIS().catch(() => {});
+        if (clientId()) loadGIS().catch(() => {});
         document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
         window.addEventListener('online', () => flush());
         setState(enabled() ? (pendingCount() ? 'needs_auth' : 'ok') : 'off');

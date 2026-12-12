@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#064E3B">
 
     <!-- Chính sách bảo mật nội dung (CSP): chỉ cho phép gửi dữ liệu tới các máy chủ Google cần thiết -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 
     <!-- Web App Manifest tĩnh + icon PNG (Android cài như app thật, iPhone nhận icon) -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -268,7 +268,7 @@
                                 <span>Trợ lý Điều hành AI</span>
                                 <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                             </h2>
-                            <p id="ai-subtitle" onclick="if(!hasAIAccess())openSettingsModal()" class="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">Tự động giao việc @Tên, tạo việc & đặt lịch</p>
+                            <p id="ai-subtitle" onclick="if(this.classList.contains('underline'))openSettingsModal()" class="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">Tự động giao việc @Tên, tạo việc & đặt lịch</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-1">
@@ -1107,29 +1107,57 @@
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <div class="p-4 sm:p-5 space-y-5 overflow-y-auto text-xs">
-                <!-- Kết nối Google Gemini -->
+                <!-- Bộ não AI: Gemini + nhà cung cấp khác -->
                 <div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2"><i data-lucide="key-round" class="w-4 h-4 text-emerald-700 dark:text-emerald-400"></i><span class="font-bold text-slate-800 dark:text-white">Kết nối Google Gemini</span></div>
+                        <div class="flex items-center gap-2"><i data-lucide="brain-circuit" class="w-4 h-4 text-emerald-700 dark:text-emerald-400"></i><span class="font-bold text-slate-800 dark:text-white">Bộ não AI</span></div>
                         <span id="set-ai-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Chưa kiểm tra</span>
+                    </div>
+                    <div>
+                        <label class="block text-slate-500 mb-1">AI trả lời chat</label>
+                        <select id="set-ai-provider" onchange="onAIProviderChange()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">
+                            <option value="gemini">Google Gemini (mặc định, có gói miễn phí)</option>
+                            <option value="openai">ChatGPT — OpenAI</option>
+                            <option value="deepseek">DeepSeek</option>
+                            <option value="openrouter">OpenRouter (Claude, GPT, Llama… 1 key)</option>
+                        </select>
                     </div>
                     <div>
                         <label class="block text-slate-500 mb-1">Gemini API key — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-emerald-700 dark:text-emerald-400 underline font-semibold">lấy miễn phí tại Google AI Studio</a></label>
                         <div class="flex gap-1.5">
                             <input type="password" id="set-api-key" autocomplete="off" spellcheck="false" placeholder="AIza..." class="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
-                            <button type="button" onclick="toggleApiKeyVisibility()" class="px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700" title="Hiện/ẩn key"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+                            <button type="button" onclick="toggleApiKeyVisibility('set-api-key')" class="px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700" title="Hiện/ẩn key"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
                         </div>
-                        <p class="text-[10px] text-slate-500 mt-1">Key chỉ lưu trong trình duyệt của máy này — không nằm trong file sao lưu, không đồng bộ lên mây.</p>
+                        <p id="set-gemini-note" class="text-[10px] text-slate-500 mt-1">Nên giữ key Gemini kể cả khi dùng AI khác: tra cứu web và đọc ảnh luôn chạy bằng Gemini.</p>
+                    </div>
+                    <div id="set-prov-key-box" class="hidden">
+                        <label class="block text-slate-500 mb-1"><span id="set-prov-key-label">API key</span> — <a id="set-prov-key-link" href="#" target="_blank" rel="noopener" class="text-emerald-700 dark:text-emerald-400 underline font-semibold">lấy key</a></label>
+                        <div class="flex gap-1.5">
+                            <input type="password" id="set-prov-key" autocomplete="off" spellcheck="false" placeholder="sk-..." class="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
+                            <button type="button" onclick="toggleApiKeyVisibility('set-prov-key')" class="px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700" title="Hiện/ẩn key"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                        <p class="text-[10px] text-slate-500 mt-1">Các nhà cung cấp này tính phí theo lượt dùng (nạp trước). Key chỉ lưu trên máy này.</p>
                     </div>
                     <div>
-                        <label class="block text-slate-500 mb-1">Model Gemini</label>
+                        <label class="block text-slate-500 mb-1">Model</label>
                         <div class="flex gap-1.5">
                             <input type="text" id="set-ai-model" list="ai-model-list" spellcheck="false" class="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
-                            <datalist id="ai-model-list"><option value="gemini-3-flash-preview"><option value="gemini-3.1-pro-preview"><option value="gemini-2.5-flash"><option value="gemini-2.5-pro"></datalist>
-                            <button type="button" onclick="testGeminiConnection()" id="btn-test-ai" class="px-3 rounded-xl bg-[#064E3B] hover:bg-emerald-800 text-white font-bold flex items-center gap-1 flex-shrink-0"><i data-lucide="plug-zap" class="w-3.5 h-3.5"></i> Kiểm tra</button>
+                            <datalist id="ai-model-list"></datalist>
+                            <button type="button" onclick="testAIConnection()" id="btn-test-ai" class="px-3 rounded-xl bg-[#064E3B] hover:bg-emerald-800 text-white font-bold flex items-center gap-1 flex-shrink-0"><i data-lucide="plug-zap" class="w-3.5 h-3.5"></i> Kiểm tra</button>
                         </div>
-                        <p class="text-[10px] text-slate-500 mt-1">Bấm "Kiểm tra" để xác nhận key và tải danh sách model tài khoản được dùng.</p>
+                        <p class="text-[10px] text-slate-500 mt-1">Chạm ô Model để chọn nhanh. Bấm "Kiểm tra" để xác nhận key và tải đủ danh sách model.</p>
                     </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-500 mb-1">Tra cứu web (Google)</label>
+                            <select id="set-web-search" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"><option value="auto">Tự động</option><option value="off">Tắt</option></select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-500 mb-1">Nơi ở (cho thời tiết)</label>
+                            <input type="text" id="set-location" spellcheck="false" placeholder="Hà Nội" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-500">Hỏi thời tiết, tin tức, giá vàng, tỷ giá, chứng khoán… Thư Ký tự tra Google rồi trả lời kèm nguồn. Gói Gemini miễn phí: khoảng 500 lượt tra/ngày (dùng model gemini-2.5-flash cho phần tra cứu).</p>
                 </div>
 
                 <!-- Google Calendar (Phase 1a) -->
@@ -1139,8 +1167,8 @@
                     </div>
                     <p class="text-[11px] text-slate-600 dark:text-slate-300">Thư Ký tạo một lịch riêng tên <strong>"Thư Ký"</strong> trên Google Calendar và chỉ ghi vào lịch đó (không đụng lịch chính). Lịch họp và hạn chót công việc được đẩy lên kèm nhắc nhở, nên điện thoại vẫn báo dù app đang tắt. Việc Mật / có dữ liệu khách hàng sẽ hiện tên che.</p>
                     <div>
-                        <label class="block text-slate-500 mb-1">Google OAuth Client ID — <a href="https://github.com/xuantienmai89/thu-ky-ai#k%E1%BA%BFt-n%E1%BB%91i-google-calendar" target="_blank" rel="noopener" class="text-sky-700 dark:text-sky-400 underline font-semibold">hướng dẫn tạo (15 phút)</a></label>
-                        <input type="text" id="set-gcal-client" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx.apps.googleusercontent.com" class="w-full flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
+                        <label class="block text-slate-500 mb-1">Google OAuth Client ID — <a href="https://github.com/xuantienmai89/thu-ky-ai#k%E1%BA%BFt-n%E1%BB%91i-google-calendar" target="_blank" rel="noopener" class="text-sky-700 dark:text-sky-400 underline font-semibold">tự tạo riêng (không bắt buộc)</a></label>
+                        <input type="text" id="set-gcal-client" autocomplete="off" spellcheck="false" placeholder="Để trống = dùng Client ID có sẵn của app" class="w-full flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
@@ -1350,6 +1378,10 @@
             pinHash: '',
             autoLockMinutes: 0,
             aiModel: 'gemini-3-flash-preview',
+            aiProvider: 'gemini',
+            aiModels: {},
+            webSearch: 'auto',
+            userLocation: 'Hà Nội',
             meetingNotify: false,
             speechRate: 1.3
         };
@@ -2833,11 +2865,30 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         // 9. GEMINI API ENGINE (TÍCH HỢP GIAO VIỆC TỰ ĐỘNG)
         // ==========================================
         const DEFAULT_AI_MODEL = 'gemini-3-flash-preview';
-        function getApiKey() { try { return (localStorage.getItem(LS_KEY_API) || '').trim(); } catch (e) { return ''; } }
-        function getAIModel() { return (settings.aiModel || DEFAULT_AI_MODEL).trim(); }
+        const SEARCH_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite']; // 2 model còn tra Google miễn phí
+        // Nhà cung cấp AI. Mọi chỗ gọi AI trong app vẫn dùng payload kiểu Gemini;
+        // với nhà cung cấp khác, callGeminiAPI tự dịch sang chuẩn OpenAI Chat Completions.
+        const AI_PROVIDERS = {
+            gemini: { label: 'Gemini', keyLS: LS_KEY_API, defaultModel: DEFAULT_AI_MODEL,
+                models: ['gemini-3-flash-preview', 'gemini-3.1-pro-preview', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite'] },
+            openai: { label: 'ChatGPT', keyLS: 'thuky_key_openai', base: 'https://api.openai.com/v1', keyUrl: 'https://platform.openai.com/api-keys', keyHint: 'sk-...',
+                defaultModel: 'gpt-5.6-luna', models: ['gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol'], noTemperature: true },
+            deepseek: { label: 'DeepSeek', keyLS: 'thuky_key_deepseek', base: 'https://api.deepseek.com', keyUrl: 'https://platform.deepseek.com/api_keys', keyHint: 'sk-...',
+                defaultModel: 'deepseek-flash', models: ['deepseek-flash', 'deepseek-v4-pro'] },
+            openrouter: { label: 'OpenRouter', keyLS: 'thuky_key_openrouter', base: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/keys', keyHint: 'sk-or-...',
+                defaultModel: 'openrouter/auto', models: ['openrouter/auto', 'anthropic/claude-sonnet-4.5', 'openai/gpt-5.6-luna', 'deepseek/deepseek-flash', 'google/gemini-2.5-flash'] }
+        };
+        function lsGet(k) { try { return (localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } }
+        function lsSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+        function getApiKey() { return lsGet(LS_KEY_API); } // key Gemini
+        function getAIModel() { return (settings.aiModel || DEFAULT_AI_MODEL).trim(); } // model Gemini
+        function getProvider() { const p = settings.aiProvider; return AI_PROVIDERS[p] ? p : 'gemini'; }
+        function getProviderKey(p) { return p === 'gemini' ? getApiKey() : lsGet(AI_PROVIDERS[p].keyLS); }
+        function getProviderModel(p) { return p === 'gemini' ? getAIModel() : ((settings.aiModels || {})[p] || AI_PROVIDERS[p].defaultModel).trim(); }
         // Chạy trong Gemini Canvas: Canvas tự cấp quyền gọi Gemini, không cần key riêng
         const IN_GEMINI_CANVAS = typeof __firebase_config !== 'undefined' || typeof __app_id !== 'undefined';
-        function hasAIAccess() { return !!getApiKey() || IN_GEMINI_CANVAS; }
+        function hasGeminiAccess() { return !!getApiKey() || IN_GEMINI_CANVAS; }
+        function hasAIAccess() { return hasGeminiAccess() || !!getProviderKey(getProvider()); }
 
         let lastAIErrorToastAt = 0;
         function notifyAIError(msg) {
@@ -2846,13 +2897,34 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             lastAIErrorToastAt = now;
             showToast(msg, 'error', { label: 'Cài đặt', fn: openSettingsModal });
         }
+        const AI_HTTP_MSG = {
+            400: 'Yêu cầu không hợp lệ hoặc API key sai',
+            401: 'API key không hợp lệ',
+            402: 'Tài khoản hết tiền — cần nạp thêm',
+            403: 'API key không có quyền / bị chặn',
+            429: 'Vượt hạn mức (quota) — thử lại sau ít phút'
+        };
+
+        // Bộ định tuyến: chọn nhà cung cấp, rồi gọi. Ảnh/âm thanh ưu tiên Gemini (đọc ảnh tốt, rẻ).
+        async function callGeminiAPI(payload, retries = 2, opts = {}) {
+            const p = opts.provider || getProvider();
+            const hasMedia = (payload.contents || []).some(c => (c.parts || []).some(x => x.inlineData));
+            if (p === 'gemini' || (hasMedia && hasGeminiAccess())) return geminiGenerate(payload, retries, opts);
+            if (!getProviderKey(p)) {
+                if (hasGeminiAccess()) return geminiGenerate(payload, retries, opts); // chưa có key → tạm dùng Gemini
+                notifyAIError(`Chưa có API key ${AI_PROVIDERS[p].label} — mở Cài đặt để dán key.`);
+                throw new Error('NO_API_KEY');
+            }
+            return openAICompatGenerate(p, payload, retries, opts);
+        }
 
         // Gọi Gemini: key gửi qua header (không lộ trên URL), chỉ thử lại khi lỗi tạm thời (429/5xx/mạng)
-        async function callGeminiAPI(payload, retries = 2, opts = {}) {
+        async function geminiGenerate(payload, retries = 2, opts = {}) {
             const key = opts.apiKey ?? getApiKey();
-            const model = opts.model ?? getAIModel();
+            const model = (opts.provider && opts.provider !== 'gemini') ? getAIModel() : (opts.model ?? getAIModel());
+            const notify = opts.quiet ? () => {} : notifyAIError;
             if (!key && !IN_GEMINI_CANVAS) {
-                notifyAIError('Chưa có Gemini API key — mở Cài đặt để dán key.');
+                notify('Chưa có Gemini API key — mở Cài đặt để dán key.');
                 throw new Error('NO_API_KEY');
             }
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent${key ? '' : '?key='}`;
@@ -2861,37 +2933,119 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             for (let attempt = 0; attempt <= retries; attempt++) {
                 let res;
                 try {
-                    res = await fetch(url, {
-                        method: 'POST',
-                        headers,
-                        body: JSON.stringify(payload)
-                    });
+                    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
                 } catch (netErr) {
                     if (attempt < retries) { await sleep(Math.pow(2, attempt) * 1200); continue; }
-                    notifyAIError('Không kết nối được tới Gemini — kiểm tra mạng.');
+                    notify('Không kết nối được tới Gemini — kiểm tra mạng.');
                     throw netErr;
                 }
                 if (res.ok) {
                     const data = await res.json();
                     if (!getAIText(data)) {
                         const reason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason;
-                        if (reason && reason !== 'STOP') notifyAIError(`Gemini không trả lời (lý do: ${reason}).`);
+                        if (reason && reason !== 'STOP') notify(`Gemini không trả lời (lý do: ${reason}).`);
                     }
                     return data;
                 }
                 let detail = '';
                 try { detail = (await res.json())?.error?.message || ''; } catch (e) {}
                 if ((res.status === 429 || res.status >= 500) && attempt < retries) { await sleep(Math.pow(2, attempt) * 1500); continue; }
-                const msgMap = {
-                    400: 'Yêu cầu không hợp lệ hoặc API key sai',
-                    401: 'API key không hợp lệ',
-                    403: 'API key không có quyền / bị chặn',
-                    404: `Không tìm thấy model "${model}" — đổi model trong Cài đặt`,
-                    429: 'Vượt hạn mức miễn phí (quota) — thử lại sau ít phút'
-                };
-                notifyAIError(`Gemini lỗi ${res.status}: ${msgMap[res.status] || 'máy chủ đang bận'}${detail ? ' — ' + detail.slice(0, 120) : ''}`);
+                const m = res.status === 404 ? `Không tìm thấy model "${model}" — đổi model trong Cài đặt` : (AI_HTTP_MSG[res.status] || 'máy chủ đang bận');
+                notify(`Gemini lỗi ${res.status}: ${m}${detail ? ' — ' + detail.slice(0, 120) : ''}`);
                 throw new Error(`HTTP ${res.status}`);
             }
+        }
+
+        // Dịch payload Gemini → OpenAI Chat Completions (OpenAI, DeepSeek, OpenRouter dùng chung chuẩn này)
+        function geminiToOpenAIMessages(payload) {
+            const gc = payload.generationConfig || {};
+            const wantJSON = gc.responseMimeType === 'application/json';
+            let sys = (payload.systemInstruction?.parts || []).map(x => x.text || '').join('\n').trim();
+            if (wantJSON) {
+                sys += `\n\nĐỊNH DẠNG BẮT BUỘC: chỉ trả về MỘT đối tượng JSON hợp lệ, không bọc markdown.${gc.responseSchema ? ' Cấu trúc JSON (schema): ' + JSON.stringify(gc.responseSchema) : ''}`;
+            }
+            const messages = [];
+            if (sys.trim()) messages.push({ role: 'system', content: sys.trim() });
+            (payload.contents || []).forEach(c => {
+                const role = c.role === 'model' ? 'assistant' : 'user';
+                const parts = c.parts || [];
+                const media = parts.filter(x => x.inlineData && /^image\//.test(x.inlineData.mimeType || ''));
+                const text = parts.filter(x => typeof x.text === 'string').map(x => x.text).join('\n');
+                if (media.length && role === 'user') {
+                    messages.push({ role, content: [{ type: 'text', text: text || ' ' }, ...media.map(x => ({ type: 'image_url', image_url: { url: `data:${x.inlineData.mimeType};base64,${x.inlineData.data}` } }))] });
+                } else {
+                    messages.push({ role, content: text || ' ' });
+                }
+            });
+            return { messages, wantJSON, temperature: gc.temperature };
+        }
+
+        async function openAICompatGenerate(p, payload, retries = 2, opts = {}) {
+            const prov = AI_PROVIDERS[p];
+            const key = opts.apiKey ?? getProviderKey(p);
+            const model = opts.model ?? getProviderModel(p);
+            const notify = opts.quiet ? () => {} : notifyAIError;
+            const { messages, wantJSON, temperature } = geminiToOpenAIMessages(payload);
+            const body = { model, messages };
+            if (wantJSON) body.response_format = { type: 'json_object' };
+            if (temperature != null && !prov.noTemperature) body.temperature = temperature;
+            for (let attempt = 0; attempt <= retries; attempt++) {
+                let res;
+                try {
+                    res = await fetch(`${prov.base}/chat/completions`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+                        body: JSON.stringify(body)
+                    });
+                } catch (netErr) {
+                    if (attempt < retries) { await sleep(Math.pow(2, attempt) * 1200); continue; }
+                    notify(`Không gọi được ${prov.label} từ trình duyệt (mất mạng hoặc nhà cung cấp chặn web app). Thử OpenRouter hoặc quay về Gemini.`);
+                    throw netErr;
+                }
+                if (res.ok) {
+                    const data = await res.json();
+                    const text = data?.choices?.[0]?.message?.content || '';
+                    if (!text) notify(`${prov.label} không trả lời (lý do: ${data?.choices?.[0]?.finish_reason || 'rỗng'}).`);
+                    // Trả về đúng hình dạng phản hồi Gemini để mọi chỗ gọi dùng getAIText như cũ
+                    return { candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }], _provider: p, _model: data?.model || model };
+                }
+                let detail = '';
+                try { const j = await res.json(); detail = j?.error?.message || (typeof j?.error === 'string' ? j.error : ''); } catch (e) {}
+                if ((res.status === 429 || res.status >= 500) && attempt < retries) { await sleep(Math.pow(2, attempt) * 1500); continue; }
+                const m = res.status === 404 ? `Không tìm thấy model "${model}" — đổi model trong Cài đặt` : (AI_HTTP_MSG[res.status] || 'máy chủ đang bận');
+                notify(`${prov.label} lỗi ${res.status}: ${m}${detail ? ' — ' + String(detail).slice(0, 120) : ''}`);
+                throw new Error(`HTTP ${res.status}`);
+            }
+        }
+
+        // ---- Tra cứu web: Gemini + Google Search (grounding), trả lời kèm nguồn ----
+        async function webSearchAnswer(question, query) {
+            if (!hasGeminiAccess()) {
+                return { text: `Câu này cần tra cứu thông tin mới trên mạng, mà tính năng tra cứu chạy bằng Gemini. ${settings.userTitle} dán **Gemini API key** trong ⚙️ Cài đặt (miễn phí) giúp em nhé.`, sources: [], searchHtml: '' };
+            }
+            const place = (settings.userLocation || 'Hà Nội').trim();
+            const prompt = `Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')} (giờ Việt Nam). Nơi ở mặc định của người hỏi: ${place}, Việt Nam (dùng khi câu hỏi không nêu địa điểm).
+Hãy tra Google Search để trả lời câu hỏi sau bằng thông tin MỚI NHẤT, bằng tiếng Việt, xưng "em", gọi "${settings.userTitle}".
+Yêu cầu: trả lời thẳng vào ý chính trước; nêu số liệu cụ thể kèm thời điểm của số liệu; ngắn gọn, có thể gạch đầu dòng; nếu nguồn mâu thuẫn thì nói rõ; không bịa số khi không tìm thấy.
+Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi ý: ${query})` : ''}`;
+            const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
+            const pref = getProvider() === 'gemini' ? getAIModel() : null;
+            const order = [...new Set([...(settings.searchModel ? [settings.searchModel] : []), ...SEARCH_MODELS, ...(pref ? [pref] : [])])];
+            let lastErr = null;
+            for (let i = 0; i < order.length; i++) {
+                try {
+                    const res = await geminiGenerate(payload, 1, { model: order[i], quiet: i < order.length - 1 });
+                    const text = getAIText(res);
+                    if (!text) continue;
+                    const gm = res?.candidates?.[0]?.groundingMetadata || {};
+                    const seen = new Set();
+                    const sources = (gm.groundingChunks || []).map(c => c.web).filter(w => w && /^https:\/\//.test(w.uri || ''))
+                        .filter(w => { const k = w.title || w.uri; if (seen.has(k)) return false; seen.add(k); return true; })
+                        .slice(0, 6).map(w => ({ title: String(w.title || 'Nguồn').slice(0, 80), uri: w.uri }));
+                    return { text, sources, searchHtml: gm.searchEntryPoint?.renderedContent || '' };
+                } catch (e) { lastErr = e; }
+            }
+            throw lastErr || new Error('Không tra cứu được');
         }
 
         function setAIStatus(text, kind = 'idle') {
@@ -2907,31 +3061,73 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             el.textContent = text;
         }
 
-        function toggleApiKeyVisibility() {
-            const el = document.getElementById('set-api-key');
+        function toggleApiKeyVisibility(id = 'set-api-key') {
+            const el = document.getElementById(id);
             el.type = el.type === 'password' ? 'text' : 'password';
         }
 
-        async function testGeminiConnection() {
-            const key = document.getElementById('set-api-key').value.trim();
-            const model = document.getElementById('set-ai-model').value.trim() || DEFAULT_AI_MODEL;
+        // ---- Cài đặt: đổi nhà cung cấp → đổi ô key, model, danh sách gợi ý ----
+        let settingsDraftModels = {};
+        function fillModelDatalist(list) {
+            document.getElementById('ai-model-list').innerHTML = list.map(n => `<option value="${escapeHTML(n)}">`).join('');
+        }
+        function onAIProviderChange(initial = false) {
+            const sel = document.getElementById('set-ai-provider');
+            const modelEl = document.getElementById('set-ai-model');
+            const prev = sel.dataset.prev;
+            if (!initial && prev) settingsDraftModels[prev] = modelEl.value.trim(); // giữ model đang gõ của nhà cung cấp cũ
+            if (!initial && prev && prev !== 'gemini') settingsDraftModels['key_' + prev] = document.getElementById('set-prov-key').value.trim();
+            const p = sel.value;
+            sel.dataset.prev = p;
+            const prov = AI_PROVIDERS[p];
+            modelEl.value = settingsDraftModels[p] ?? getProviderModel(p);
+            fillModelDatalist(prov.models);
+            const box = document.getElementById('set-prov-key-box');
+            box.classList.toggle('hidden', p === 'gemini');
+            if (p !== 'gemini') {
+                document.getElementById('set-prov-key-label').textContent = `API key ${prov.label}`;
+                const link = document.getElementById('set-prov-key-link');
+                link.href = prov.keyUrl;
+                const keyEl = document.getElementById('set-prov-key');
+                keyEl.placeholder = prov.keyHint;
+                keyEl.type = 'password';
+                keyEl.value = settingsDraftModels['key_' + p] ?? getProviderKey(p);
+            }
+            if (!initial) setAIStatus('Chưa kiểm tra', 'idle');
+        }
+
+        async function testAIConnection() {
+            const p = document.getElementById('set-ai-provider').value;
+            const model = document.getElementById('set-ai-model').value.trim() || AI_PROVIDERS[p].defaultModel;
+            const key = p === 'gemini' ? document.getElementById('set-api-key').value.trim() : document.getElementById('set-prov-key').value.trim();
             const btn = document.getElementById('btn-test-ai');
             if (!key) return setAIStatus('Thiếu API key', 'err');
             btn.disabled = true;
             setAIStatus('Đang kiểm tra...', 'busy');
             try {
                 try { // tải danh sách model tài khoản được dùng
-                    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
-                    if (r.ok) {
-                        const j = await r.json();
-                        const names = (j.models || [])
-                            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-                            .map(m => m.name.replace(/^models\//, ''))
-                            .filter(n => /gemini/i.test(n) && !/tts|image|embedding|live|audio/i.test(n));
-                        if (names.length) document.getElementById('ai-model-list').innerHTML = names.map(n => `<option value="${escapeHTML(n)}">`).join('');
+                    if (p === 'gemini') {
+                        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+                        if (r.ok) {
+                            const names = ((await r.json()).models || [])
+                                .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+                                .map(m => m.name.replace(/^models\//, ''))
+                                .filter(n => /gemini/i.test(n) && !/tts|image|embedding|live|audio|transcribe/i.test(n));
+                            if (names.length) fillModelDatalist(names);
+                        }
+                    } else {
+                        const r = await fetch(`${AI_PROVIDERS[p].base}/models`, { headers: { 'Authorization': `Bearer ${key}` } });
+                        if (r.ok) {
+                            let names = ((await r.json()).data || []).map(m => m.id).filter(Boolean);
+                            if (p === 'openai') names = names.filter(n => /^(gpt|o\d|chat)/i.test(n) && !/audio|realtime|image|tts|transcribe|search|embedding/i.test(n));
+                            if (names.length) fillModelDatalist(names.sort().slice(0, 300));
+                        }
                     }
                 } catch (e) {}
-                const res = await callGeminiAPI({ contents: [{ parts: [{ text: 'Trả lời đúng một từ: OK' }] }] }, 0, { apiKey: key, model });
+                const ping = { contents: [{ role: 'user', parts: [{ text: 'Trả lời đúng một từ: OK' }] }] };
+                const res = p === 'gemini'
+                    ? await geminiGenerate(ping, 0, { apiKey: key, model })
+                    : await openAICompatGenerate(p, ping, 0, { apiKey: key, model });
                 const ok = !!getAIText(res);
                 setAIStatus(ok ? `Kết nối OK · ${model}` : 'Không có phản hồi', ok ? 'ok' : 'err');
             } catch (e) {
@@ -2940,15 +3136,20 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 btn.disabled = false;
             }
         }
+        const testGeminiConnection = testAIConnection; // tên cũ
 
         function updateAISubtitle() {
             const el = document.getElementById('ai-subtitle');
             if (!el) return;
-            if (hasAIAccess()) {
-                el.textContent = `Gemini · ${getAIModel()}${IN_GEMINI_CANVAS && !getApiKey() ? ' (Canvas)' : ''}`;
+            const p = getProvider();
+            if (getProviderKey(p) || (p === 'gemini' && IN_GEMINI_CANVAS)) {
+                el.textContent = `${AI_PROVIDERS[p].label} · ${getProviderModel(p)}${IN_GEMINI_CANVAS && !getApiKey() && p === 'gemini' ? ' (Canvas)' : ''}${settings.webSearch !== 'off' && hasGeminiAccess() ? ' · 🌐' : ''}`;
                 el.className = 'text-[11px] text-emerald-700 dark:text-emerald-400 font-medium truncate';
+            } else if (hasGeminiAccess()) {
+                el.textContent = `⚠️ Chưa có key ${AI_PROVIDERS[p].label} — đang dùng Gemini`;
+                el.className = 'text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer underline truncate';
             } else {
-                el.textContent = '⚠️ Chưa kết nối Gemini — chạm để cài API key';
+                el.textContent = '⚠️ Chưa kết nối AI — chạm để cài API key';
                 el.className = 'text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer underline';
             }
         }
@@ -3039,6 +3240,8 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 const upcomingEvents = events.filter(ev => ev.date >= todayISO).slice(0, 12)
                     .map(ev => `${ev.date} ${ev.time} (${ev.duration || 60}p) ${ev.title}`).join('; ');
 
+                const webOn = settings.webSearch !== 'off';
+                const place = (settings.userLocation || 'Hà Nội').trim();
                 const systemPrompt = `Bạn là "Thư Ký" — Trợ lý Điều hành AI cá nhân của ${settings.userTitle}. Xưng "em", gọi "${settings.userTitle}". Phong cách: ${personaDesc}.
 Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.
 Lịch 8 ngày tới: ${buildDateContext()}.
@@ -3054,7 +3257,8 @@ Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ c�
 3. Lịch họp/sự kiện -> type="create_event": title, date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.
 4. Ghi chú/biên bản -> type="create_note": title, content.
 Quy đổi mốc tương đối theo lịch 8 ngày ở trên ("sáng mai" = 09:00 ngày mai, "chiều nay" = 14:00 hôm nay, "cuối tuần" = Thứ Sáu tuần này nếu là hạn chót). Một câu có thể sinh nhiều action.
-Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, được dùng markdown (**đậm**, gạch đầu dòng). Nếu đã tạo action thì xác nhận lại ngắn gọn ngày giờ đã hiểu.`;
+Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, được dùng markdown (**đậm**, gạch đầu dòng). Nếu đã tạo action thì xác nhận lại ngắn gọn ngày giờ đã hiểu.${webOn ? `
+TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực hoặc mới hơn hiểu biết của bạn (thời tiết, tin tức, giá vàng, tỷ giá, lãi suất, giá cổ phiếu/VN-Index, kết quả thể thao, giờ mở cửa, sự kiện gần đây, văn bản pháp luật mới, thông tin doanh nghiệp/người cụ thể...) thì điền webSearch = câu truy vấn Google ngắn gọn (tiếng Việt, kèm địa điểm "${place}" nếu hỏi thời tiết mà không nêu nơi, kèm ngày nếu cần) và để reply = "Em đang tra cứu...". KHÔNG được bịa số liệu thời gian thực. Câu hỏi không cần tra cứu thì để webSearch rỗng.` : ''}`;
 
                 const contents = buildChatHistoryContents(10);
                 const userParts = [{ text: promptText }];
@@ -3070,6 +3274,7 @@ Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, đ
                             type: "OBJECT",
                             properties: {
                                 reply: { type: "STRING" },
+                                webSearch: { type: "STRING" },
                                 actions: {
                                     type: "ARRAY",
                                     items: {
@@ -3107,12 +3312,27 @@ Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, đ
                     throw new Error('Invalid AI response');
                 }
                 const badges = applyAIActions(parsed.actions);
+                const query = typeof parsed.webSearch === 'string' ? parsed.webSearch.trim() : '';
+                if (query && webOn) {
+                    if (badges.length) appendChatMessage('ai', parsed.reply.replace(/em đang tra cứu\.*/i, '').trim() || 'Dạ em đã ghi nhận.', badges);
+                    const searchId = appendLoadingBubble(`🌐 Đang tra Google: “${query}”...`);
+                    try {
+                        const r = await webSearchAnswer(promptText, query);
+                        removeLoadingBubble(searchId);
+                        appendChatMessage('ai', r.text, [], true, null, { sources: r.sources, searchHtml: r.searchHtml });
+                        if (settings.autoSpeak) speakText(r.text);
+                    } catch (se) {
+                        removeLoadingBubble(searchId);
+                        appendChatMessage('ai', `Dạ em chưa tra cứu được trên mạng lúc này (${se.message}). ${settings.userTitle} thử lại sau giây lát giúp em ạ.`, [], false);
+                    }
+                    return;
+                }
                 appendChatMessage('ai', parsed.reply, badges);
                 if (settings.autoSpeak) speakText(parsed.reply);
             } catch (err) {
                 removeLoadingBubble(loadingId);
                 const msg = err.message === 'NO_API_KEY'
-                    ? `Em chưa được kết nối Gemini ạ. ${settings.userTitle} vào **⚙️ Cài đặt** → dán **Gemini API key** (lấy miễn phí tại aistudio.google.com/apikey) → bấm **Kiểm tra** rồi **Lưu cài đặt** giúp em.`
+                    ? `Em chưa được kết nối AI ạ. ${settings.userTitle} vào **⚙️ Cài đặt** → mục **Bộ não AI** → dán API key (Gemini lấy miễn phí tại aistudio.google.com/apikey) → bấm **Kiểm tra** rồi **Lưu cài đặt** giúp em.`
                     : `Dạ xin lỗi ${settings.userTitle}, kết nối AI đang gián đoạn (${err.message}). ${settings.userTitle} thử lại sau giây lát giúp em ạ.`;
                 appendChatMessage('ai', msg, [], false);
             } finally {
@@ -3287,10 +3507,15 @@ ${pending || 'Trống'}
             window.speechSynthesis.speak(u);
         }
 
-        function appendChatMessage(role, text, badges = [], saveToHistory = true, imageDataUrl = null) {
+        function appendChatMessage(role, text, badges = [], saveToHistory = true, imageDataUrl = null, extras = null) {
             const container = document.getElementById('chat-messages');
+            const sources = (extras?.sources || []).filter(x => x && /^https:\/\//.test(x.uri || ''));
+            const searchHtml = typeof extras?.searchHtml === 'string' ? extras.searchHtml : '';
             if (saveToHistory) {
-                chatHistory.push({ role, text, badges, ts: Date.now() });
+                const entry = { role, text, badges, ts: Date.now() };
+                if (sources.length) entry.sources = sources;
+                if (searchHtml) entry.searchHtml = searchHtml.slice(0, 20000);
+                chatHistory.push(entry);
                 if (chatHistory.length > 40) chatHistory = chatHistory.slice(-40);
                 saveAllData();
             }
@@ -3312,6 +3537,8 @@ ${pending || 'Trống'}
                         <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 shadow-sm max-w-[88%] break-words">
                             ${badgesHTML}
                             <div class="leading-relaxed md-body">${formatMarkdownBasic(text)}</div>
+                            ${sources.length ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"><span class="text-slate-400 font-semibold">Nguồn:</span>${sources.map((x, i) => `<a href="${escapeHTML(x.uri)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 hover:underline max-w-[11rem] truncate">${i + 1}. ${escapeHTML(x.title || 'Nguồn')}</a>`).join('')}</div>` : ''}
+                            ${searchHtml ? `<div class="mt-2 search-chip" data-chip="${msgId}"></div>` : ''}
                             <div class="mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-700 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                                 <button onclick="copyChatMsg('${msgId}')" class="hover:text-emerald-600 flex items-center gap-1 py-1"><i data-lucide="copy" class="w-3 h-3"></i> Sao chép</button>
                                 <button onclick="speakChatMsg('${msgId}')" class="hover:text-emerald-600 flex items-center gap-1 py-1"><i data-lucide="volume-2" class="w-3 h-3"></i> Đọc</button>
@@ -3320,6 +3547,15 @@ ${pending || 'Trống'}
                         </div>
                     </div>
                 `);
+            }
+            if (searchHtml) {
+                // Gợi ý tìm kiếm Google (bắt buộc hiển thị khi dùng Google Search grounding), cách ly CSS bằng Shadow DOM
+                const host = container.querySelector(`[data-chip="${msgId}"]`);
+                if (host && host.attachShadow) {
+                    const root = host.attachShadow({ mode: 'open' });
+                    root.innerHTML = searchHtml.replace(/<script[\s\S]*?<\/script>/gi, '');
+                    root.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+                }
             }
             lucide.createIcons();
             container.scrollTop = container.scrollHeight;
@@ -3334,13 +3570,13 @@ ${pending || 'Trống'}
             showToast('Đã lưu câu trả lời vào Sổ tay!', 'success');
         }
 
-        function appendLoadingBubble() {
+        function appendLoadingBubble(label = 'Thư Ký đang xử lý...') {
             const container = document.getElementById('chat-messages');
             const id = 'load_' + Date.now();
             container.insertAdjacentHTML('beforeend', `
                 <div id="${id}" class="flex items-start gap-2">
                     <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center text-[11px] font-extrabold">TK</div>
-                    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-xs text-slate-500">Thư Ký đang xử lý...</div>
+                    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-xs text-slate-500">${escapeHTML(label)}</div>
                 </div>
             `);
             container.scrollTop = container.scrollHeight;
@@ -3355,13 +3591,13 @@ ${pending || 'Trống'}
         function clearChat(resetStorage = true) {
             document.getElementById('chat-messages').innerHTML = '';
             if (resetStorage) { chatHistory = []; saveAllData(); }
-            appendChatMessage('ai', `Dạ chào ${settings.userTitle}! Em là **Thư Ký** điều hành riêng của ${settings.userTitle}.\n\n${settings.userTitle} có thể ra lệnh tự nhiên như:\n• *"Giao cho @Hùng chốt báo cáo tài chính trước thứ 6"*\n• *"Thêm việc duyệt hồ sơ trước 16h chiều nay"*\n• *"Đặt lịch họp giao ban lúc 9h sáng mai"*${hasAIAccess() ? '' : '\n\n⚠️ **Chưa kết nối Gemini.** Bấm ⚙️ **Cài đặt** → dán API key (lấy miễn phí tại aistudio.google.com/apikey) → **Kiểm tra** → **Lưu cài đặt**.'}`, [], false);
+            appendChatMessage('ai', `Dạ chào ${settings.userTitle}! Em là **Thư Ký** điều hành riêng của ${settings.userTitle}.\n\n${settings.userTitle} có thể ra lệnh tự nhiên như:\n• *"Giao cho @Hùng chốt báo cáo tài chính trước thứ 6"*\n• *"Thêm việc duyệt hồ sơ trước 16h chiều nay"*\n• *"Đặt lịch họp giao ban lúc 9h sáng mai"*\n• *"Thời tiết hôm nay thế nào?"* — em tự tra Google${hasAIAccess() ? '' : '\n\n⚠️ **Chưa kết nối Gemini.** Bấm ⚙️ **Cài đặt** → dán API key (lấy miễn phí tại aistudio.google.com/apikey) → **Kiểm tra** → **Lưu cài đặt**.'}`, [], false);
         }
 
         function renderChatHistory() {
             document.getElementById('chat-messages').innerHTML = '';
             if (!chatHistory || !chatHistory.length) return clearChat(false);
-            chatHistory.forEach(m => appendChatMessage(m.role, m.text, m.badges || [], false));
+            chatHistory.forEach(m => appendChatMessage(m.role, m.text, m.badges || [], false, null, { sources: m.sources, searchHtml: m.searchHtml }));
         }
 
         function applyQuickPrompt(text) {
@@ -4208,14 +4444,20 @@ ${pending || 'Trống'}
             document.getElementById('set-persona').value = settings.persona || 'executive';
             document.getElementById('set-api-key').value = getApiKey();
             document.getElementById('set-api-key').type = 'password';
-            document.getElementById('set-ai-model').value = getAIModel();
+            settingsDraftModels = {};
+            const provSel = document.getElementById('set-ai-provider');
+            provSel.value = getProvider();
+            provSel.dataset.prev = '';
+            onAIProviderChange(true);
+            document.getElementById('set-web-search').value = settings.webSearch === 'off' ? 'off' : 'auto';
+            document.getElementById('set-location').value = settings.userLocation || 'Hà Nội';
             document.getElementById('set-notify').checked = !!settings.meetingNotify;
             document.getElementById('set-speech-rate').value = String(settings.speechRate || 1.3);
             document.getElementById('set-gcal-client').value = settings.gcalClientId || '';
             document.getElementById('set-gcal-remind').value = String(settings.gcalReminderMin || 15);
             document.getElementById('set-gcal-lead').value = String(settings.gcalTaskLeadMin || 60);
             if (window.ThuKySync) ThuKySync.renderSettingsStatus();
-            setAIStatus(getApiKey() ? 'Đã lưu key' : 'Chưa có key', getApiKey() ? 'idle' : 'err');
+            setAIStatus(getProviderKey(getProvider()) ? 'Đã lưu key' : 'Chưa có key', getProviderKey(getProvider()) ? 'idle' : 'err');
             document.getElementById('set-pin-enabled').checked = !!settings.pinEnabled;
             document.getElementById('set-pin-new').value = '';
             document.getElementById('set-pin-confirm').value = '';
@@ -4232,9 +4474,19 @@ ${pending || 'Trống'}
         async function saveSettingsModal() {
             settings.userTitle = document.getElementById('set-user-title').value.trim() || 'Sếp';
             settings.persona = document.getElementById('set-persona').value;
-            const newKey = document.getElementById('set-api-key').value.trim();
-            try { if (newKey) localStorage.setItem(LS_KEY_API, newKey); else localStorage.removeItem(LS_KEY_API); } catch (e) {}
-            settings.aiModel = document.getElementById('set-ai-model').value.trim() || DEFAULT_AI_MODEL;
+            lsSet(LS_KEY_API, document.getElementById('set-api-key').value.trim());
+            const prov = document.getElementById('set-ai-provider').value;
+            onAIProviderChange(); // gom model/key đang gõ vào bản nháp
+            settings.aiProvider = prov;
+            settings.aiModels = settings.aiModels || {};
+            Object.keys(AI_PROVIDERS).forEach(p => {
+                if (p !== 'gemini' && settingsDraftModels['key_' + p] !== undefined) lsSet(AI_PROVIDERS[p].keyLS, settingsDraftModels['key_' + p]);
+                if (settingsDraftModels[p] === undefined) return;
+                const v = settingsDraftModels[p] || AI_PROVIDERS[p].defaultModel;
+                if (p === 'gemini') settings.aiModel = v; else settings.aiModels[p] = v;
+            });
+            settings.webSearch = document.getElementById('set-web-search').value;
+            settings.userLocation = document.getElementById('set-location').value.trim() || 'Hà Nội';
             const wantNotify = document.getElementById('set-notify').checked;
             if (wantNotify && 'Notification' in window && Notification.permission === 'default') {
                 try { await Notification.requestPermission(); } catch (e) {}

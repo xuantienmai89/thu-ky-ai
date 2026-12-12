@@ -1,19 +1,25 @@
 # Thư Ký — Trợ lý Điều hành AI
 
-Web app chạy trên Google Gemini: chat ra lệnh tiếng Việt, giao việc @Tên, công việc và bước con, lịch họp, sổ tay biên bản, tổng kết tuần. Từ v3 có thêm **đồng bộ Google Calendar**, nên điện thoại vẫn nhắc lịch họp và hạn chót khi app đang tắt.
+Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, OpenRouter): chat ra lệnh tiếng Việt, giao việc @Tên, công việc và bước con, lịch họp, sổ tay biên bản, tổng kết tuần. Từ v3 có thêm **đồng bộ Google Calendar**, nên điện thoại vẫn nhắc lịch họp và hạn chót khi app đang tắt.
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
 ## Bắt đầu
 1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.
-2. Vào ⚙️ **Cài đặt**, dán **Gemini API key** (lấy tại https://aistudio.google.com/apikey), bấm **Kiểm tra** rồi **Lưu cài đặt**.
-3. *(Nên làm)* Kết nối Google Calendar theo hướng dẫn bên dưới.
+2. Vào ⚙️ **Cài đặt → Bộ não AI**, dán **Gemini API key** (lấy tại https://aistudio.google.com/apikey), bấm **Kiểm tra** rồi **Lưu cài đặt**.
+3. Vào ⚙️ **Cài đặt → Google Calendar**, bấm **Kết nối Google** (Client ID của app đã có sẵn).
+
+## Bộ não AI
+- **Chọn AI trả lời chat:** Google Gemini (mặc định), ChatGPT (OpenAI), DeepSeek hoặc OpenRouter (một key dùng được Claude, GPT, Llama…). Mỗi nhà cung cấp có ô key riêng, chỉ lưu trên máy.
+- **Tra cứu web:** hỏi thời tiết, tin tức, giá vàng, tỷ giá, chứng khoán… thì Thư Ký tự tra Google (Gemini + Google Search) rồi trả lời kèm nguồn. Ô **Nơi ở** dùng làm địa điểm mặc định khi hỏi thời tiết. Phần tra cứu dùng `gemini-2.5-flash` (dự phòng `gemini-2.5-flash-lite`) vì đây là các model còn được tra Google trên gói miễn phí, khoảng 500 lượt/ngày.
+- **Đọc ảnh và tra cứu web luôn chạy bằng Gemini**, kể cả khi chat dùng AI khác. Nên giữ key Gemini.
+- Nếu một nhà cung cấp chặn gọi trực tiếp từ trình duyệt, app báo lỗi kết nối; khi đó chọn OpenRouter hoặc quay về Gemini.
 
 Dữ liệu, API key và phiên đăng nhập Google chỉ nằm trong trình duyệt của thiết bị đang dùng. Repo này không chứa dữ liệu cá nhân.
 
 ## Kết nối Google Calendar
 
-Làm một lần, khoảng 15 phút. App chỉ xin quyền `calendar.app.created`: nó tự tạo một lịch riêng tên **"Thư Ký"** và chỉ đọc, ghi trên lịch đó, **không đụng tới lịch chính** của bạn.
+App đã có sẵn Client ID nên bạn chỉ cần làm **Bước 4**. Bước 1–3 dành cho ai muốn tự tạo Client ID riêng (ví dụ khi tự host app ở tên miền khác). App chỉ xin quyền `calendar.app.created`: nó tự tạo một lịch riêng tên **"Thư Ký"** và chỉ đọc, ghi trên lịch đó, **không đụng tới lịch chính** của bạn.
 
 ### Bước 1. Tạo dự án và bật Calendar API
 1. Vào https://console.cloud.google.com, đăng nhập bằng tài khoản Google bạn dùng lịch.
@@ -36,7 +42,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 4. Bấm **Create** rồi sao chép **Client ID** (có dạng `…apps.googleusercontent.com`).
 
 ### Bước 4. Kết nối trong app
-1. Trong app, vào ⚙️ **Cài đặt → Google Calendar**, dán Client ID rồi bấm **Kết nối Google**.
+1. Trong app, vào ⚙️ **Cài đặt → Google Calendar**, bấm **Kết nối Google** (ô Client ID để trống là dùng Client ID có sẵn).
 2. Chọn tài khoản. Google sẽ báo *"Google hasn't verified this app"*: bấm **Continue**. Đây là app của chính bạn ở chế độ Testing.
 3. Tick quyền "lịch do Thư Ký tạo" rồi bấm **Continue**. Lịch **"Thư Ký"** sẽ xuất hiện trong Google Calendar.
 4. Nếu bạn dùng app Lịch của iPhone thay cho Google Calendar, hãy bật lịch "Thư Ký" trong **Cài đặt → Lịch → Tài khoản → Gmail** để iPhone nhắc.
