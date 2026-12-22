@@ -84,3 +84,11 @@ test('hạn "trong 48h" không thành 23:00', () => {
     const w = world(); const b = w.S._buildBody('tasks', { id: 't', title: 'x', dueDate: '2026-12-30', deadline: 'trong 48h' }, 'tasks:t');
     assert.match(b.start.dateTime, /T08:30/);
 });
+test('nhắc 7h45: chỉ ngày làm việc, chỉ số lượng, đổi thì cập nhật chứ không nhân đôi', async () => {
+    const w = world(); let text = '☀️ Giao ban: 1 họp'; w.g.ThuKyPlanner = { digest: () => text };
+    w.g.events.push(ev('a')); w.S.onSave(); w.S.connect(); await w.idle(); await wait(400);
+    const dg = () => w.live().filter(e => /Giao ban/.test(e.summary)); const n = dg().length;
+    assert.ok(n >= 9 && n <= 10, 'số ngày ' + n); assert.ok(dg().every(e => /T07:45/.test(e.start.dateTime)));
+    const calls = w.log.length; await w.S.flush(); await wait(100); assert.equal(w.log.length, calls);
+    text = '☀️ Giao ban: 2 họp'; await w.S.flush(); await wait(400); assert.equal(dg().length, n); assert.ok(dg().every(e => /2 họp/.test(e.summary)));
+});

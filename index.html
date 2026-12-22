@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=4.0.0"></script>
+    <script src="js/core.js?v=4.1.0"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -284,6 +284,8 @@
 
                 <!-- Bộ công cụ AI 1 chạm -->
                 <div class="no-scrollbar px-3 py-2 bg-slate-50/90 dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 flex gap-1.5 overflow-x-auto">
+                    <button onclick="ThuKyPlanner.ramble()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#064E3B] text-white">🎙 Xả việc</button>
+                    <button onclick="ThuKyPlanner.minutes()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#064E3B] text-white">📝 Đọc biên bản</button>
                     <button onclick="applyQuickPrompt('Giao cho @Hùng chốt báo cáo tài chính quý 4 trước ngày mai')" class="whitespace-nowrap text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:border-emerald-500 transition shadow-sm">
                         🤝 Giao việc @Tên
                     </button>
@@ -891,6 +893,7 @@
                     <div><label class="block text-slate-500 mb-1">Ưu tiên</label><select id="te-priority" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"><option value="high">🔴 Cao</option><option value="medium">🟡 Trung bình</option><option value="low">🟢 Thấp</option></select></div>
                     <div><label class="block text-slate-500 mb-1">Trạng thái</label><select id="te-status" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"><option value="todo">Chưa làm</option><option value="inprogress">Đang xử lý</option><option value="done">Hoàn thành</option></select></div>
                     <div><label class="block text-slate-500 mb-1">Ngày hạn chót</label><input type="date" id="te-due" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></div>
+                    <div class="col-span-2"><label class="block text-slate-500 mb-1">Lặp lại</label><select id="te-repeat" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"><option value="">Không lặp</option><option value="daily">Hằng ngày</option><option value="weekdays">Thứ 2–6</option><option value="weekly">Hằng tuần</option><option value="biweekly">2 tuần một lần</option><option value="monthly">Hằng tháng</option></select></div>
                     <div class="col-span-2"><label class="block text-slate-500 mb-1">Giờ / ghi chú hạn</label><input type="text" id="te-deadline" placeholder="VD: 17:00, trước họp HĐTD" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></div>
                     <div class="col-span-2"><label class="block text-slate-500 mb-1">Tên hiện trên Google Calendar <span class="text-slate-400">(tùy chọn — dùng khi việc có dữ liệu khách hàng)</span></label><input type="text" id="te-alias" placeholder="VD: Gọi lại · KH Cầu Giấy · bổ sung HS" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></div>
                 </div>
@@ -1107,7 +1110,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v4.0</span>
+                    <span class="text-[11px] text-emerald-200">v4.1</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1618,6 +1621,7 @@
             if (window.ThuKySync) window.ThuKySync.onSave();   // gắn tem v3 + xếp hàng đẩy Google Calendar
             flushLocal();   // ghi ngay, không chờ: iPhone có thể đóng app bất cứ lúc nào
             window.ThuKyVault?.dailySnap().catch(() => {});
+            clearTimeout(window._cardTimer); window._cardTimer = setTimeout(() => ThuKyPlanner.renderCard(), 150);
             if (!skipCloud && typeof window.syncWorkspaceToCloud === 'function') {
                 window.syncWorkspaceToCloud();
             }
@@ -1816,7 +1820,7 @@
             showToast('Đã thêm công việc mới!', 'success');
         }
 
-        function addTaskItem({ title, category = 'Tín dụng/Dự án', priority = 'medium', deadline = '', dueDate = '', isConfidential = false }) {
+        function addTaskItem({ title, category = 'Tín dụng/Dự án', priority = 'medium', deadline = '', dueDate = '', isConfidential = false, repeat = '' }) {
             tasks.unshift({
                 id: uid('t'),
                 title: String(title || '').trim() || 'Công việc mới',
@@ -1827,6 +1831,7 @@
                 status: 'todo',
                 rescheduleCount: 0,
                 isConfidential: !!isConfidential,
+                ...(ThuKyPlanner.RULES[repeat] && normalizeISODate(dueDate) ? { repeat } : {}),
                 subtasks: [],
                 createdAt: new Date().toISOString(),
                 completedAt: ''
@@ -1850,8 +1855,11 @@
         function setTaskStatus(id, status) {
             const t = tasks.find(x => x.id === id);
             if (!t || !['todo', 'inprogress', 'done'].includes(status)) return;
+            const wasDone = t.status === 'done';
             t.status = status;
             t.completedAt = status === 'done' ? (t.completedAt || new Date().toISOString()) : '';
+            if (status === 'done' && !wasDone) { const n = ThuKyPlanner.onTaskDone(t); if (n) showToast(`Kỳ sau: ${fmtDateVN(n.dueDate)}`, 'info'); }
+            if (status !== 'done' && wasDone) ThuKyPlanner.onTaskReopen(t);
             if (status === 'done' && navigator.vibrate) navigator.vibrate(15);
             saveAllData();
             renderTasks();
@@ -1911,6 +1919,7 @@
             document.getElementById('te-status').value = t.status || 'todo';
             document.getElementById('te-due').value = t.dueDate || '';
             document.getElementById('te-deadline').value = t.deadline || '';
+            document.getElementById('te-repeat').value = t.repeat || '';
             document.getElementById('te-confidential').checked = !!t.isConfidential;
             document.getElementById('te-alias').value = t.calendarAlias || '';
             openModal('task-editor-modal');
@@ -1923,7 +1932,10 @@
             if (!title) return showToast('Nội dung công việc không được để trống.', 'error');
             const newDue = document.getElementById('te-due').value || '';
             if (t.dueDate && newDue && newDue > t.dueDate) t.rescheduleCount = (t.rescheduleCount || 0) + 1;
-            const status = document.getElementById('te-status').value;
+            const status = document.getElementById('te-status').value, wasDone = t.status === 'done', repeat = document.getElementById('te-repeat').value;
+            if (repeat && !newDue) return showToast('Việc lặp lại cần có ngày hạn chót.', 'error');
+            if (repeat !== (t.repeat || '') || newDue !== t.dueDate) delete t.repeatDay;
+            if (repeat) t.repeat = repeat; else delete t.repeat;
             Object.assign(t, {
                 title,
                 category: document.getElementById('te-category').value,
@@ -1935,6 +1947,8 @@
                 status,
                 completedAt: status === 'done' ? (t.completedAt || new Date().toISOString()) : ''
             });
+            if (status === 'done' && !wasDone) ThuKyPlanner.onTaskDone(t);
+            if (status !== 'done' && wasDone) ThuKyPlanner.onTaskReopen(t);
             saveAllData();
             renderTasks();
             renderWeeklyReview();
@@ -1943,7 +1957,7 @@
         }
 
         function taskDueBadge(t) {
-            const extra = t.deadline ? ` • ${escapeHTML(t.deadline)}` : '';
+            const extra = (t.deadline ? ` • ${escapeHTML(t.deadline)}` : '') + (t.repeat ? ` • 🔁 ${ThuKyPlanner.RULES[t.repeat]}` : '');
             if (!t.dueDate) {
                 return t.deadline ? `<span class="text-[10px] text-amber-700 dark:text-amber-300 font-medium flex items-center gap-0.5"><i data-lucide="calendar" class="w-3 h-3"></i> ${escapeHTML(t.deadline)}</span>` : '';
             }
@@ -2660,15 +2674,17 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
 
         function sortEvents() { events.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); }
 
-        function addEventItem({ title, date = todayISO, time = '09:00', location = 'Phòng họp / Trực tuyến', duration = 60 }) {
+        function addEventItem({ title, date = todayISO, time = '09:00', location = 'Phòng họp / Trực tuyến', duration = 60, repeat = '' }) {
             events.push({
                 id: uid('e'),
                 title: String(title || '').trim() || 'Cuộc họp',
                 date: normalizeISODate(date) || todayISO,
                 time: normalizeTime(time) || '09:00',
-                location: location || '',
-                duration: Math.max(15, parseInt(duration, 10) || 60)
+                location: String(location || '').trim(),
+                duration: Math.max(15, parseInt(duration, 10) || 60),
+                ...(ThuKyPlanner.RULES[repeat] ? { repeat } : {})
             });
+            if (repeat) ThuKyPlanner.extendSeries();
             sortEvents();
             saveAllData();
             renderSchedule();
@@ -3472,16 +3488,17 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                     addDelegationItem({ title: act.title, assignee, dueDate, priority: act.priority, channel: act.channel === 'Email' ? 'Email' : 'Zalo', note: act.content || '' });
                     badges.push(`🤝 Đã giao cho @${assignee}: "${act.title}" (hạn ${fmtDateVN(dueDate)}${said ? '' : ', em tạm đặt'})`);
                 } else if (act.type === 'create_task') {
-                    addTaskItem({ title: act.title, category: act.category, priority: act.priority, dueDate: act.dueDate || act.date, deadline: act.deadline || '' });
-                    badges.push(`✅ Đã thêm việc: "${act.title}"${normalizeISODate(act.dueDate || act.date) ? ` (hạn ${fmtDateVN(normalizeISODate(act.dueDate || act.date))})` : ''}`);
+                    addTaskItem({ title: act.title, category: act.category, priority: act.priority, dueDate: act.dueDate || act.date, deadline: act.deadline || '', repeat: act.repeat, isConfidential: act.isConfidential });
+                    badges.push(`✅ Đã thêm việc${act.isConfidential ? ' Mật' : ''}: "${act.title}"${tasks[0].dueDate ? ` (hạn ${fmtDateVN(tasks[0].dueDate)}${tasks[0].repeat ? ', lặp ' + ThuKyPlanner.RULES[tasks[0].repeat] : ''})` : ''}`);
+                    if (ThuKyPlanner.RULES[act.repeat] && !tasks[0].repeat) badges.push(`❓ "${act.title}" chưa lặp được vì chưa có ngày bắt đầu.`);
                 } else if (act.type === 'create_event') {
                     const date = normalizeISODate(act.date), time = normalizeTime(act.time);
                     if (!date || !time) {
                         badges.push(`❓ Chưa đặt lịch "${act.title}": em chưa rõ ${!date && !time ? 'ngày giờ' : (!date ? 'ngày' : 'giờ')}. ${settings.userTitle} nói lại giúp em.`);
                         return;
                     }
-                    addEventItem({ title: act.title, date, time, duration: act.duration || 60, location: act.location || 'Phòng họp' });
-                    badges.push(`📅 Đã đặt lịch: ${time} ${fmtDateVN(date)} — "${act.title}"`);
+                    addEventItem({ title: act.title, date, time, duration: act.duration || 60, location: act.location || 'Phòng họp', repeat: act.repeat });
+                    badges.push(`📅 Đã đặt lịch: ${time} ${fmtDateVN(date)} — "${act.title}"${ThuKyPlanner.RULES[act.repeat] ? `, lặp ${ThuKyPlanner.RULES[act.repeat]}` : ''}`);
                 } else if (act.type === 'create_note') {
                     addNoteItem({ title: act.title, content: act.content || act.title, tags: 'AI' });
                     badges.push(`📝 Đã lưu ghi chú: "${act.title}"`);
@@ -3540,6 +3557,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             if (sendBtn.disabled) return;
             if (!userText && !chatAttachedImage) return;
 
+            ThuKyPlanner.collapse();
             const sendAnyway = sensitiveSendOK === userText && !!userText;
             sensitiveSendOK = null;
             if (userText && !sendAnyway && ThuKyCore.needsConfirm(userText)) { inputEl.value = ''; return askSensitiveSend(userText); }
@@ -3583,6 +3601,7 @@ Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ c�
 SỬA MỤC ĐÃ CÓ: dùng đúng mã đứng đầu mục ở trên (T1, E2, D3, N4) trong trường ref.
 - "dời", "đổi giờ", "chuyển sang", "đổi tên"... -> type="update", ref, và CHỈ các trường thay đổi (date/time cho lịch; dueDate/deadline cho việc; title, location, duration, priority, assignee). Với ghi chú, content là phần VIẾT THÊM vào cuối.
 - "xong rồi", "hoàn thành" -> type="complete". "chưa xong, mở lại" -> type="reopen". "xóa", "hủy" -> type="delete".
+- LẶP LẠI (chỉ việc cá nhân và lịch họp): "mỗi thứ hai", "hằng tháng"... -> thêm repeat (daily|weekdays|weekly|biweekly|monthly) và ngày của lần ĐẦU TIÊN. "dừng lặp", "bỏ cả chuỗi" -> type="update", ref, repeat="none". Không lặp thì bỏ trống repeat.
 - Không thấy mục khớp, hoặc không chắc là mục nào: KHÔNG tạo action, hỏi lại trong reply. Tuyệt đối không bịa mã. Đừng tạo mục mới khi ý là sửa mục cũ.
 - App sẽ tự thực hiện và báo kết quả, nên reply chỉ cần một câu ngắn, không liệt kê lại. Không nhắc mã T1, E2 trong reply.
 - Lịch họp mới chưa rõ ngày hoặc giờ thì hỏi lại, không tự đoán. Hỏi về dữ liệu cũ (biên bản, việc đã xong) thì trả lời từ các mục và ghi chú ở trên; không có thì nói là không tìm thấy.
@@ -3623,6 +3642,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                         properties: {
                                             type: { type: "STRING", enum: ["create_task", "create_event", "create_note", "create_delegation", "update", "complete", "reopen", "delete"] },
                                             ref: { type: "STRING" },
+                                            repeat: { type: "STRING", enum: ["none", "daily", "weekdays", "weekly", "biweekly", "monthly"] },
                                             title: { type: "STRING" },
                                             assignee: { type: "STRING" },
                                             dueDate: { type: "STRING" },
@@ -5170,6 +5190,7 @@ ${pending || 'Trống'}
             renderNotes();
             renderWeeklyReview();
             renderChatHistory();
+            ThuKyPlanner.init();
             switchWorkspaceTab(window.innerWidth >= 1024 ? 'tasks' : 'ai');
             if (settings.pinEnabled && settings.pinHash) lockApp();
             resetAutoLockTimer();
@@ -5178,10 +5199,11 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=4.0.0"></script>
-    <script src="js/voice.js?v=4.0.0"></script>
-    <script src="js/commands.js?v=4.0.0"></script>
-    <script src="js/vault.js?v=4.0.0"></script>
+    <script src="js/gcal-sync.js?v=4.1.0"></script>
+    <script src="js/voice.js?v=4.1.0"></script>
+    <script src="js/commands.js?v=4.1.0"></script>
+    <script src="js/vault.js?v=4.1.0"></script>
+    <script src="js/planner.js?v=4.1.0"></script>
 
     <!-- ===================================================================== -->
     <!-- FIREBASE CLOUD SYNC ENGINE (ĐỒNG BỘ CẢ DELEGATIONS & CONTACTS)        -->

@@ -38,7 +38,7 @@
             refs.set(ref, { k, id: r.id });
             const title = aiSafeTitle(r), hit = s > 0 && title !== r.title ? ' (khớp lời nói)' : '', last = lastTouched.includes(r.id) ? ' (vừa thao tác)' : '';
             if (k === 'T') lines.T.push(`${ref} [${r.status}|${r.priority}${r.dueDate ? '|hạn ' + r.dueDate : ''}${r.deadline ? ' ' + aiSafeText(r.deadline) : ''}] ${title}${hit}${last}`);
-            if (k === 'E') lines.E.push(`${ref} ${r.date} ${r.time} (${r.duration || 60}p) ${title}${hit}${last}`);
+            if (k === 'E') lines.E.push(`${ref} ${r.date} ${r.time} (${r.duration || 60}p) ${title}${r.repeat || r.repeatShown ? ' (lặp lại)' : ''}${hit}${last}`);
             if (k === 'D') { const d = getDaysDiff(r.dueDate); lines.D.push(`${ref} @${aiSafeText(r.assignee)}: ${title} [${r.status === 'done' ? 'đã xong' : 'đang chờ'}|hạn ${r.dueDate}${d < 0 && r.status !== 'done' ? '|QUÁ HẠN ' + -d + ' ngày' : ''}]${hit}${last}`); }
             if (k === 'N') lines.N.push(`${ref} (${r.updatedAt || ''}) ${aiSafeText(r.title, r.isConfidential)}: ${snippet(r, ws)}${last}`);
         };
@@ -133,6 +133,11 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (a.assignee && t.k === 'D') p.assignee = String(a.assignee).replace(/^@/, '').trim();
         if (a.content && t.k === 'N') p.content = `${r.content}\n${a.content}`.trim();   // chỉ viết thêm, không bao giờ ghi đè
         if (a.content && t.k === 'D') p.note = [r.note, a.content].filter(Boolean).join('; ');
+        if (a.repeat && (t.k === 'T' || t.k === 'E')) {
+            if (a.repeat !== 'none' && !ThuKyPlanner.RULES[a.repeat]) return `em chưa hiểu kiểu lặp của ${describe(t.k, r)}`;
+            if (a.repeat !== 'none' && t.k === 'T' && !(p.dueDate || r.dueDate)) return `${describe(t.k, r)}, Sếp cho em ngày bắt đầu để lặp`;
+            if (a.repeat !== 'none' || r.repeat || r.seriesId) p.repeat = a.repeat;
+        }
         Object.keys(p).forEach(f => { if (same(p[f], r[f])) delete p[f]; });
         if (!Object.keys(p).length) return `${describe(t.k, r)} vốn đã như vậy, em không đổi gì`;
         op.patch = p;
@@ -144,14 +149,16 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (!r) return `❓ Mục "${op.target.rec.title}" không còn nữa.`;
         const icon = { T: '✅', E: '📅', D: '🤝', N: '📝' }[k];
         if (op.type === 'delete') { list.splice(list.indexOf(r), 1); return `🗑 Đã xóa ${COLL[k].label} "${r.title}"`; }
-        if (op.type === 'complete') { r.status = 'done'; r.completedAt = new Date().toISOString(); return `✅ Đã xong: "${r.title}"${k === 'D' ? ` (@${r.assignee})` : ''}`; }
-        if (op.type === 'reopen') { r.status = k === 'D' ? 'waiting' : 'todo'; r.completedAt = ''; return `↺ Đã mở lại: "${r.title}"`; }
-        const old = clone(r), p = op.patch;
+        if (op.type === 'complete') { r.status = 'done'; r.completedAt = new Date().toISOString(); const n = k === 'T' && ThuKyPlanner.onTaskDone(r); return `✅ Đã xong: "${r.title}"${k === 'D' ? ` (@${r.assignee})` : ''}${n ? `, kỳ sau ${fmtDateVN(n.dueDate)}` : ''}`; }
+        if (op.type === 'reopen') { r.status = k === 'D' ? 'waiting' : 'todo'; r.completedAt = ''; if (k === 'T') ThuKyPlanner.onTaskReopen(r); return `↺ Đã mở lại: "${r.title}"`; }
+        const old = clone(r), p = { ...op.patch }, rule = p.repeat; delete p.repeat;
         if (k === 'T' && p.dueDate && r.dueDate && p.dueDate > r.dueDate) r.rescheduleCount = (r.rescheduleCount || 0) + 1;
         if (p.assignee) ensureContactExists(p.assignee);
         Object.assign(r, p);
         if (k === 'N') r.updatedAt = nowLabel();
         const parts = [];
+        if (rule === 'none') { const gone = k === 'E' ? ThuKyPlanner.stopSeries(r) : 0; delete r.repeat; parts.push(`đã dừng lặp${gone ? `, bỏ ${gone} buổi sau` : ''}`); }
+        else if (rule) { if (k === 'E') ThuKyPlanner.stopSeries(r); r.repeat = rule; delete r.repeatDay; delete r.seriesId; parts.push(`lặp ${ThuKyPlanner.RULES[rule]}`); }
         if (p.date || p.time || p.dueDate || p.deadline) parts.push(`${when(k, old)} → ${when(k, r)}`);
         Object.keys(p).filter(f => FIELD[f]).forEach(f => parts.push(f === 'content' ? 'đã viết thêm vào cuối' : (f === 'title' ? `tên mới "${r.title}"` : `${FIELD[f]}: ${f === 'priority' ? { high: 'cao', medium: 'vừa', low: 'thấp' }[r[f]] : r[f]}`)));
         return `${icon} "${old.title}": ${parts.join('; ')}`;
@@ -165,8 +172,8 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         return COLL[target.k].get().filter(r => r.id !== target.id && (!live || open(r)) && score(r, text) >= s).slice(0, 4);
     }
     /** Trả về {badges, txId, say, ask}. say: câu phải nói thay cho lời AI (khi có việc chưa làm được). */
-    function apply(actions, text, { allowEdits = true } = {}) {
-        const before = snapshot(), badges = [], problems = [], held = [];
+    function apply(actions, text, { allowEdits = true, before: first = null } = {}) {
+        const before = snapshot(), badges = first ? first() : [], problems = [], held = [];
         let choice = null;
         actions = Array.isArray(actions) ? actions.filter(Boolean) : [];
         const ready = [];
@@ -191,7 +198,10 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const say = [badges.length && (ask || problems.length) ? badges.map(b => b.replace(/^\S+\s/, '')).join('. ') + '.' : '', ask ? ask.say : ''].filter(Boolean).join('\n');
         return { badges, txId, say: ask || problems.length ? say : '', ask };
     }
+    /** Cho js/planner.js: chạy fn (tự sửa dữ liệu, trả về các dòng kết quả) như một thao tác có Hoàn tác. */
+    function transact(fn) { const before = snapshot(), badges = fn(); return { badges, txId: finish(before, badges) }; }
     function finish(before, badges) {
+        ThuKyPlanner.extendSeries();
         saveAllData(); renderAll();
         const txId = recordTx(before);
         if (txId && !flushLocal()) badges.push('⚠ Chưa lưu được xuống máy, bộ nhớ đã đầy.');
@@ -260,9 +270,12 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         }
         const a = f.match(/^(?:thu ky oi |em oi )?(hom nay|ngay mai|mai)(?: (?:toi|anh|sep|minh))?(?: (?:co|phai lam|can lam))+ (?:gi|nhung gi|viec gi|lich gi|lich hop gi|nhung viec gi)(?: (?:khong|vay|the|nhi|em|a))*$/);
         if (a) { say(text); appendChatMessage('ai', agenda(a[1] === 'hom nay' ? 0 : 1), [], true, null, { local: true }); return true; }
+        const pl = ThuKyPlanner.handleLocal(f, text);
+        if (pl?.opened) return true;
+        if (pl) { say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask }); return true; }
         return false;
     }
     function say(text) { appendChatMessage('user', text); }
 
-    window.ThuKyCommands = { buildContext, apply, undo, handleLocal, agenda, score, get pending() { return pending; } };
+    window.ThuKyCommands = { buildContext, apply, transact, undo, handleLocal, agenda, score, get pending() { return pending; } };
 })();

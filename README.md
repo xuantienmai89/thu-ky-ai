@@ -4,6 +4,12 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v4.1
+- **Thẻ Hôm nay:** họp, việc đến hạn, quá hạn, cần đôn đốc; cảnh báo khi quá tải. **Kế hoạch sáng** chọn 3 việc chính và gợi ý giờ trống (chỉ đặt lịch khi đồng ý). **Khép ngày** rà việc dở, dời sang mai.
+- **Xả việc:** nói một mạch, danh sách hiện dần, sửa bằng lời rồi lưu. **Đọc biên bản:** giữ nguyên văn, tách người làm và hạn.
+- **Đôn đốc:** hỏi "Hùng còn nợ gì", soạn tin Zalo gộp nhiều việc, đúng xưng hô; chỉ tính là đã nhắc khi bấm "Đã gửi rồi".
+- **Lặp lại** cho việc và lịch họp. **Nhắc 7h45** thứ 2–6 qua Google Calendar, chỉ ghi số lượng; cập nhật mỗi khi app có phiên Google.
+
 ## Có gì mới ở v4.0
 - **Trò chuyện:** bấm "Trò chuyện với Thư Ký" rồi nói qua lại rảnh tay. Chạm vòng tròn để ngắt lời hoặc gửi ngay; nói "thôi nhé em" để dừng.
 - **Ra lệnh bằng lời:** dời, đổi giờ, hoàn thành, mở lại, xóa; một câu nhiều lệnh; hiện cũ → mới và nút Hoàn tác. Trùng tên thì hỏi, xóa thì xác nhận.
@@ -16,7 +22,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` và `node tests/v4.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js` (cần `playwright-core` và Chrome).
 
 ## Bắt đầu
 1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.

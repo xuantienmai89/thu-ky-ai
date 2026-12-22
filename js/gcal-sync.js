@@ -385,7 +385,7 @@
 
     async function flush() {
         if (!meta || !enabled() || flushing) { renderChip(); return; }
-        if (!pendingCount()) { settle(0); return; }
+        if (!pendingCount()) { settle(0); if (tokenValid()) pushDigest().catch(() => {}); return; }
         if (!tokenValid()) {
             setState('needs_auth');
             if (!authToastShown) {
@@ -441,6 +441,7 @@
         }
         if (!fatal) {
             retryDelay = 0;
+            pushDigest().catch(() => {});   // nhắc 7h45: lỗi thì lần sau làm lại, không ảnh hưởng lịch họp
             const left = pendingCount();
             settle(left);
             if (left) scheduleFlush();   // có thay đổi mới trong lúc đang gửi → gửi tiếp
@@ -455,6 +456,29 @@
             retryDelay = Math.min(600e3, retryDelay ? retryDelay * 2 : 30e3);
             scheduleFlush(retryDelay);
         }
+    }
+
+    // Nhắc giao ban 7h45 cho 14 ngày tới (thứ 2–6). Chỉ ghi SỐ LƯỢNG, không có tên việc.
+    let digesting = false;
+    async function pushDigest() {
+        if (digesting || settings.gcalDigest === false || !window.ThuKyPlanner || !meta.calendarId) return;
+        digesting = true;
+        try {
+            const sent = meta.digest || (meta.digest = {}), today = new Date(), base = `/calendars/${encodeURIComponent(meta.calendarId)}/events`;
+            for (let i = 0; i < 14; i++) {
+                const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i), day = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+                if ([0, 6].includes(d.getDay()) || (i === 0 && today.getHours() * 60 + today.getMinutes() >= 465)) continue;
+                const text = ThuKyPlanner.digest(day);
+                if (sent[day] === meta.calendarId + text) continue;
+                const id = eventIdFor('system:digest:' + day);
+                const body = { id, status: 'confirmed', summary: text, description: `Mở Thư Ký: ${appLink()}`, start: { dateTime: day + 'T07:45:00', timeZone: TZ }, end: { dateTime: day + 'T08:00:00', timeZone: TZ }, transparency: 'transparent', reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] } };
+                const r = await gapi('POST', base, body, [409]);
+                if (r.status === 409) await gapi('PUT', `${base}/${id}`, body);
+                sent[day] = meta.calendarId + text;
+            }
+            const now = new Date().toISOString().slice(0, 10);
+            Object.keys(sent).forEach(k => { if (k < now) delete sent[k]; });
+        } finally { digesting = false; saveMeta(); }
     }
 
     function failedRecords() { return [...events, ...tasks, ...delegations].filter(r => r.gcalError); }

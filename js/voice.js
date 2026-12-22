@@ -249,7 +249,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && conv.on) { conv.turn++; session?.cancel(); hush(); setState('paused'); } });
 
     window.ThuKyVoice = {
-        start, end, speakable, chunks,
+        start, end, listen, speakable, chunks,
         get active() { return conv.on; }, get state() { return conv.state; },
         /** index.html gọi khi có câu trả lời hiện ra trong chat */
         onReply(text) { if (conv.on && conv.replies) conv.replies.push(text); },
