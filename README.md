@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v4.2
+- **Trò chuyện hai chiều trên iPhone:** Orion chào thành tiếng, nói xong mới nghe, nghe xong trả lời rồi nghe tiếp. Tránh lỗi mic iPhone "điếc" từ lượt thứ hai (WebKit 321436).
+- Không nghe được thì nói và báo rõ; có ô gõ/đọc bằng micrô bàn phím ngay trong màn hình trò chuyện; có nhật ký lỗi chỉ ghi sự kiện, không ghi lời nói.
+
 ## Có gì mới ở v4.1
 - **Thẻ Hôm nay:** họp, việc đến hạn, quá hạn, cần đôn đốc; cảnh báo khi quá tải. **Kế hoạch sáng** chọn 3 việc chính và gợi ý giờ trống (chỉ đặt lịch khi đồng ý). **Khép ngày** rà việc dở, dời sang mai.
 - **Xả việc:** nói một mạch, danh sách hiện dần, sửa bằng lời rồi lưu. **Đọc biên bản:** giữ nguyên văn, tách người làm và hạn.
@@ -22,7 +26,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js` (cần `playwright-core` và Chrome).
 
 ## Bắt đầu
 1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.

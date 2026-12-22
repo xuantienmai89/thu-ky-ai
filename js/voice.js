@@ -1,5 +1,5 @@
 /*!
- * Thư Ký — Giọng nói & chế độ Trò chuyện (v4.0)
+ * Thư Ký — Giọng nói & chế độ Trò chuyện (v4.2)
  *  - Mỗi lần nghe tạo một bộ nhận dạng MỚI và có đồng hồ canh: iPhone đôi khi "điếc" mà không báo lỗi gì (WebKit 321436).
  *  - Im lặng 2,2 giây mới coi là nói xong, để không gửi nửa câu.
  *  - Trò chuyện: nghe → nghĩ → nói → tự nghe tiếp. iPhone không cho tự bật mic thì hiện nút lớn.
@@ -11,9 +11,77 @@
     const SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
     let session = null;   // phiên nghe đang chạy
 
+    // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
+    const T0 = Date.now(), diary = [];
+    const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
+    const diaryText = () => `Orion v4.2 | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+    /**
+     * iPhone (WebKit 321436): từ lượt nghe thứ hai mic có thể "điếc" mà không báo lỗi. Cách nhiều người báo là chạy được:
+     * trước mỗi lượt có một câu máy nói xong hẳn, chờ 0,4 giây mới bật mic, continuous = false, và để mic TỰ kết thúc, không cắt ngang.
+     */
+    const CUE_GAP = 400;
+    let leaving = null, skipCue = false;   // leaving: mic của lượt trước chưa tắt hẳn
+    const released = () => leaving || Promise.resolve();
+    function listenSoft({ onText, onHint, done, silenceMs = SILENCE_MS, noSpeechMs = 10000, primed }) {
+        if (session) session.cancel();
+        const rec = new (SR())();
+        rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+        let text = '', heard = false, finished = false, started = false, ended = false, reason = '', free, tSilence, tHint, tStart;
+        const clear = () => [tSilence, tHint, tStart].forEach(clearTimeout);
+        const over = () => { if (ended) return; ended = true; note('mic tắt'); free?.(); };
+        const finish = r => {
+            if (finished) return;
+            finished = true; clear();
+            if (session === me) session = null;
+            note(`xong lượt: ${r}, ${text.length} chữ`);
+            if (started && !ended) {   // trả lời ngay, còn mic để nó tự tắt; quá lâu mới phải dừng
+                const p = leaving = new Promise(res => { free = res; });
+                p.then(() => { if (leaving === p) leaving = null; });
+                if (r === 'cancel') { try { rec.abort(); } catch (e) { /* đã dừng */ } setTimeout(over, 300); }
+                else { setTimeout(() => { if (!ended) { note('phải dừng mic'); try { rec.stop(); } catch (e) { /* bỏ qua */ } } }, 2500); setTimeout(() => { if (!ended) { try { rec.abort(); } catch (e) { /* bỏ qua */ } over(); } }, 3500); }
+            }
+            done({ text: text.trim(), reason: r, heard });
+        };
+        rec.onstart = () => { note('mic bật'); clearTimeout(tStart); };
+        rec.onspeechstart = () => { heard = true; note('có tiếng nói'); clearTimeout(tHint); };
+        rec.onresult = ev => {
+            if (finished) return;
+            if (!text) note('có chữ');
+            heard = true; clearTimeout(tHint); clearTimeout(tStart);
+            text = Array.from(ev.results).map(r => r[0].transcript.trim()).join(' ').replace(/\s+/g, ' ');
+            onText?.(text);
+            clearTimeout(tSilence); tSilence = setTimeout(() => finish('ok'), silenceMs);
+        };
+        rec.onerror = ev => {
+            note('mic báo lỗi ' + ev.error);
+            reason = { 'not-allowed': 'denied', 'service-not-allowed': 'denied', network: 'network', 'no-speech': 'silent', 'audio-capture': 'denied', aborted: 'silent' }[ev.error] || 'error';
+            if (reason === 'denied') skipCue = true;   // lần chạm sau bật mic ngay trong cú chạm để iPhone hỏi quyền
+            if (reason === 'denied' || reason === 'network') finish(reason);
+        };
+        rec.onend = () => { over(); finish(text.trim() ? 'ok' : reason || 'silent'); };
+        const go = () => {
+            if (finished) return;
+            started = true; note('gọi mic');
+            try { rec.start(); } catch (e) { note('không gọi được mic'); over(); return finish('error'); }
+            tStart = setTimeout(() => finish('dead'), DEAD_MS);
+            tHint = setTimeout(() => { if (!heard) onHint?.(); }, 5000);
+            tSilence = setTimeout(() => finish('silent'), noSpeechMs);
+        };
+        const me = { stop: () => finish(text.trim() ? 'ok' : 'silent'), cancel: () => { text = ''; finish('cancel'); } };
+        session = me;
+        if (skipCue) { skipCue = false; go(); }
+        else if (primed) setTimeout(go, CUE_GAP);
+        else released().then(() => { if (!finished) speak('Dạ', { onEnd: () => setTimeout(go, CUE_GAP) }); });
+        return me;
+    }
+
     // ---------- Nghe một lượt ----------
     /** cb.done({text, reason}) luôn được gọi đúng MỘT lần. reason: ok | silent | denied | network | dead | error | cancel */
-    function listen({ onText, done, silenceMs = SILENCE_MS, noSpeechMs = NO_SPEECH_MS }) {
+    function listen(opts) {
+        if (SR() && isIOS()) return listenSoft(opts);
+        const { onText, done, silenceMs = SILENCE_MS, noSpeechMs = NO_SPEECH_MS } = opts;
         if (session) session.cancel();
         const Ctor = SR();
         if (!Ctor) { done({ text: '', reason: 'unsupported' }); return null; }
@@ -61,7 +129,7 @@
         return me;
     }
     const REASON_MSG = {
-        denied: 'Chưa dùng được micrô. Vào Cài đặt iPhone → Ứng dụng → Safari → Micrô → Cho phép.',
+        denied: 'Chưa dùng được micrô. Chạm lại và chọn Cho phép. Nếu không thấy hỏi: Cài đặt iPhone → Ứng dụng → Safari → Micrô → Cho phép.',
         network: 'Nhận giọng nói cần mạng. Câu vừa rồi chưa gửi.', dead: 'Micrô chưa phản hồi. Chạm lại giúp em, hoặc dùng micrô trên bàn phím.',
         error: 'Micrô bị gián đoạn. Chạm lại giúp em.', unsupported: 'Trình duyệt chưa hỗ trợ giọng nói. Dùng micrô trên bàn phím giúp em.'
     };
@@ -106,7 +174,7 @@
         });
         return out;
     }
-    let speakRun = 0;
+    let speakRun = 0, keep = null;   // keep: Safari có thể quên báo "đọc xong" nếu câu đọc bị dọn khỏi bộ nhớ
     function speak(text, { rate, onEnd } = {}) {
         const synth = window.speechSynthesis, run = ++speakRun;
         const list = chunks(speakable(text));
@@ -124,7 +192,9 @@
             let moved = false;
             const go = () => { if (!moved) { moved = true; clearTimeout(guard); next(i + 1); } };
             const guard = setTimeout(go, 3500 + list[i].length * 130 / r);   // máy quên báo "đọc xong" thì vẫn đi tiếp
-            u.onstart = () => { started = true; }; u.onend = go; u.onerror = go;
+            keep = u;
+            const mute = i ? 0 : setTimeout(() => { if (started || moved) return; note('loa không phát'); moved = true; clearTimeout(guard); synth.cancel(); onEnd?.(false); }, 3000);
+            u.onstart = () => { started = true; clearTimeout(mute); if (!i) note('bắt đầu nói'); }; u.onend = go; u.onerror = go;
             synth.speak(u);
         };
         next(0);
@@ -137,13 +207,15 @@
     const conv = { on: false, state: 'idle', quiet: 0, replies: null, lock: null, turn: 0 };
     const VIEW = {
         listening: ['Em đang nghe…', '#10b981', 'Chạm khi nói xong'], thinking: ['Em đang nghĩ…', '#f59e0b', ''],
-        speaking: ['Em đang nói…', '#38bdf8', 'Chạm để ngắt lời'], paused: ['Em đang chờ', '#94a3b8', 'Chạm để nói tiếp'], asking: ['Sếp chọn giúp em', '#f59e0b', 'Chạm để nói tiếp']
+        speaking: ['Em đang nói…', '#38bdf8', 'Chạm để ngắt lời'], paused: ['Em đang chờ', '#94a3b8', 'Chạm để nói'], asking: ['Sếp chọn giúp em', '#f59e0b', 'Chạm để nói tiếp']
     };
     function ui() {
         let el = document.getElementById('conv-overlay');
         if (el) return el;
         const st = document.createElement('style');
         st.textContent = `#conv-overlay{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#022C22,#064E3B 60%,#0f766e);color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 20px);-webkit-user-select:none;user-select:none}
+#conv-overlay form{display:flex;gap:8px;margin-bottom:12px}#conv-overlay input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:0 14px;font-size:16px;-webkit-user-select:text;user-select:text}#conv-overlay input::placeholder{color:#a7f3d0}
+#conv-overlay .diary{align-self:center;background:none;border:0;color:#a7f3d0;font-size:13px;text-decoration:underline;padding:12px;display:none}#conv-overlay[data-s=paused] .diary{display:block}
 #conv-overlay .log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px 0;font-size:18px;line-height:1.5}
 #conv-overlay .me{align-self:flex-end;max-width:88%;color:#a7f3d0;font-size:16px}#conv-overlay .tk{max-width:96%}
 #conv-overlay .orb{width:132px;height:132px;border-radius:50%;border:0;margin:0 auto;display:flex;align-items:center;justify-content:center;background:var(--c);box-shadow:0 0 0 14px color-mix(in srgb,var(--c) 28%,transparent),0 0 0 30px color-mix(in srgb,var(--c) 12%,transparent);color:#fff;font-size:15px;font-weight:700;padding:14px;line-height:1.3;transition:background .3s}
@@ -153,10 +225,18 @@
         document.head.appendChild(st);
         el = document.createElement('div');
         el.id = 'conv-overlay'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Trò chuyện với Orion');
-        el.innerHTML = `<div style="font-weight:800;font-size:17px">Trò chuyện với Orion</div><div class="log" aria-live="polite"></div><button type="button" class="orb" id="conv-orb"></button><div class="st" id="conv-state"></div><button type="button" class="end" id="conv-end">Kết thúc</button>`;
+        el.innerHTML = `<div style="font-weight:800;font-size:17px">Trò chuyện với Orion</div><div class="log" aria-live="polite"></div><button type="button" class="orb" id="conv-orb"></button><div class="st" id="conv-state"></div><form id="conv-form"><input id="conv-text" autocomplete="off" enterkeyhint="send" aria-label="Gõ cho Orion" placeholder="Gõ, hoặc đọc bằng micrô bàn phím"><button type="submit" class="end">Gửi</button></form><button type="button" class="diary" id="conv-diary">Mic không chạy? Chép nhật ký lỗi</button><button type="button" class="end" id="conv-end">Kết thúc</button>`;
         document.body.appendChild(el);
         el.querySelector('#conv-orb').onclick = tap;
         el.querySelector('#conv-end').onclick = () => end();
+        const box = el.querySelector('#conv-text');
+        box.onfocus = () => { if (conv.state === 'thinking') return; conv.turn++; session?.cancel(); hush(); setState('paused', 'Sếp gõ hoặc đọc rồi bấm Gửi'); };
+        el.querySelector('#conv-form').onsubmit = e => {
+            e.preventDefault(); const t = box.value.trim();
+            if (!t || conv.state === 'thinking') return;
+            box.value = ''; box.blur(); conv.quiet = 0; line('me', t); think(t);
+        };
+        el.querySelector('#conv-diary').onclick = async () => { try { await navigator.clipboard.writeText(diaryText()); showToast('Đã chép nhật ký, không có nội dung Sếp nói.', 'success'); } catch (e) { showToast('Chưa chép được.', 'error'); } };
         return el;
     }
     function setState(s, note) {
@@ -178,10 +258,16 @@
         if (!SR()) return showToast(REASON_MSG.unsupported, 'error');
         conv.on = true; conv.quiet = 0;
         ui().querySelector('.log').innerHTML = '';
-        // Mở khóa giọng đọc ngay trong lần chạm này (iPhone chỉ cho phép phát tiếng sau khi người dùng chạm)
-        try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) { /* bỏ qua */ }
         navigator.wakeLock?.request('screen').then(l => { conv.lock = l; if (!conv.on) l.release(); }).catch(() => {});
-        hear();
+        note('mở trò chuyện');
+        // Chào thành tiếng ngay trong cú chạm: vừa mở khóa loa, vừa là câu máy nói trước khi bật mic (iPhone cần)
+        tell(`Dạ, em nghe đây ${settings.userTitle || 'Sếp'}.`);
+    }
+    /** Orion nói một câu rồi tự nghe */
+    function tell(text) {
+        const turn = ++conv.turn;
+        line('tk', text); setState('speaking');
+        speak(text, { onEnd: ok => { if (conv.on && turn === conv.turn) hear({ primed: true, mute: !ok }); } });
     }
     function end(say) {
         conv.on = false; conv.turn++;
@@ -196,19 +282,20 @@
         if (conv.state === 'speaking') { hush(); return hear(); }
         if (conv.state === 'paused' || conv.state === 'asking') { conv.quiet = 0; return hear(); }
     }
-    function hear() {
+    function hear({ primed = false, mute = false } = {}) {
         if (!conv.on) return;
         const turn = ++conv.turn;
-        setState('listening');
+        setState('listening', mute ? 'Em đang nghe… (loa chưa phát được tiếng)' : '');
         let d = null;
         listen({
-            onText: t => { if (turn !== conv.turn) return; d = d || line('me', ''); d.textContent = t; d.parentNode.scrollTop = 1e6; },
+            primed, onHint: () => { if (turn === conv.turn) setState('listening', 'Em chưa nghe thấy tiếng Sếp…'); },
+            onText: t => { if (turn !== conv.turn) return; if (!d) { d = line('me', ''); setState('listening'); } d.textContent = t; d.parentNode.scrollTop = 1e6; },
             done: ({ text, reason }) => {
                 if (!conv.on || turn !== conv.turn) return;
                 if (text && reason === 'ok') { conv.quiet = 0; return think(text); }
                 if (d) d.style.opacity = .5;
-                if (reason === 'silent' && ++conv.quiet < 2) return setTimeout(() => turn === conv.turn && hear(), 250);
-                setState('paused', REASON_MSG[reason] || 'Em đang chờ, Sếp cần thì chạm vào em');
+                if ((reason === 'silent' || reason === 'dead') && ++conv.quiet < 2) return released().then(() => { if (conv.on && turn === conv.turn) tell('Em chưa nghe được, Sếp nói lại giúp em.'); });
+                setState('paused', REASON_MSG[reason] || 'Em vẫn chưa nghe được. Chạm để thử lại, hoặc bấm ô bên dưới rồi đọc bằng micrô của bàn phím. Nếu vẫn vậy, đóng hẳn app rồi mở lại.');
             }
         });
     }
@@ -230,11 +317,13 @@
             d.appendChild(b);
         });
         d.parentNode.scrollTop = 1e6;
+        await released();   // mic cũ tắt hẳn rồi mới nói, để máy không nghe tiếng của chính mình
+        if (!conv.on || turn !== conv.turn) return;
         setState('speaking');
-        speak(reply, { onEnd: () => {
+        speak(reply, { onEnd: ok => {
             if (!conv.on || turn !== conv.turn || conv.state !== 'speaking') return;
             if (ask && !ask.voice) return setState('asking');
-            setTimeout(() => conv.on && turn === conv.turn && hear(), 350);   // chờ loa tắt hẳn để mic không nghe tiếng của em
+            setTimeout(() => conv.on && turn === conv.turn && hear({ primed: true, mute: !ok }), isIOS() ? 0 : 350);   // chờ loa tắt hẳn
         } });
     }
     async function choose(o) {
@@ -244,12 +333,12 @@
         const reply = (conv.replies || []).join('\n') || 'Dạ được ạ.'; conv.replies = null;
         if (!conv.on || turn !== conv.turn) return;
         line('tk', reply.replace(/[*#`]/g, '')); setState('speaking');
-        speak(reply, { onEnd: () => conv.on && turn === conv.turn && conv.state === 'speaking' && setTimeout(() => turn === conv.turn && hear(), 350) });
+        speak(reply, { onEnd: () => conv.on && turn === conv.turn && conv.state === 'speaking' && setTimeout(() => turn === conv.turn && hear({ primed: true }), 350) });
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden && conv.on) { conv.turn++; session?.cancel(); hush(); setState('paused'); } });
 
     window.ThuKyVoice = {
-        start, end, listen, speakable, chunks,
+        start, end, listen, speakable, chunks, diaryText,
         get active() { return conv.on; }, get state() { return conv.state; },
         /** index.html gọi khi có câu trả lời hiện ra trong chat */
         onReply(text) { if (conv.on && conv.replies) conv.replies.push(text); },

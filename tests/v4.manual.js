@@ -78,7 +78,7 @@ const FAKE = () => {
     console.log('— Trò chuyện —'); sent.length = 0;
     const st = s => p.waitForFunction(x => ThuKyVoice.state === x, s, { timeout: 9000 }).then(() => true, () => false);
     reply = () => ({ reply: 'Dạ hôm nay Sếp mệt à? Họp lúc 15:00, **nghỉ** chút đi ạ 😊' });
-    await p.click('#btn-conv'); ok(await st('listening'), 'chạm một lần là nghe'); await p.waitForTimeout(50);
+    await p.click('#btn-conv'); ok(await st('listening') && /em nghe đây/.test(await G(() => __spoken.splice(0).join(' '))), 'chạm một lần: Orion chào thành tiếng rồi nghe'); await p.waitForTimeout(50);
     await G(() => __say('hôm nay anh')); await p.waitForTimeout(1500); ok(sent.length === 0, 'ngập ngừng 1,5 giây chưa bị gửi'); await G(() => __say('hôm nay anh hơi mệt em ạ'));
     await p.screenshot({ path: '/tmp/v4_conv.png' }); await p.waitForFunction(() => __spoken.length > 0, null, { timeout: 9000 });
     const sp = await G(() => __spoken.join(' ')); ok(/15 giờ/.test(sp) && !/\*|😊/.test(sp), 'trả lời thành tiếng, đọc giờ tự nhiên: ' + sp);
@@ -91,7 +91,7 @@ const FAKE = () => {
     await p.click('#conv-overlay >> text=Lưu thành việc Mật'); ok(await st('listening') && await G(() => tasks[0].isConfidential), 'chọn xong nói tiếp được');
     await p.waitForTimeout(50); reply = x => ({ reply: 'ok', actions: [{ type: 'delete', ref: ref(x, /(T\d+) \[[^\]]*\] Mua hoa/) }] }); await G(() => __say('xóa việc mua hoa')); await p.waitForTimeout(2600); ok(await st('listening'), 'hỏi xác nhận xong tự nghe câu trả lời'); await p.waitForTimeout(50); await G(() => __say('đồng ý')); await p.waitForTimeout(2600); ok(await G(() => !tasks.some(t => t.id === 't2')), 'xác nhận xóa bằng lời');
     await st('listening'); await p.waitForTimeout(50); await G(() => __say('thôi nhé em')); await p.waitForTimeout(2600); ok(!await G(() => ThuKyVoice.active), 'nói "thôi nhé em" thì kết thúc');
-    await G(() => { __mode = 'dead'; }); await p.click('#btn-conv'); await p.waitForTimeout(4300); ok(await G(() => ThuKyVoice.state) === 'paused' && /chưa phản hồi/.test(await p.innerText('#conv-state')), 'mic iPhone bị điếc: báo rõ sau 4 giây'); await G(() => { __mode = 'ok'; }); await p.click('#conv-orb'); ok(await st('listening'), 'chạm lại là chạy');
+    await G(() => { __mode = 'dead'; }); await p.click('#btn-conv'); await p.waitForTimeout(8800); ok(await G(() => ThuKyVoice.state) === 'paused' && /chưa phản hồi/.test(await p.innerText('#conv-state')), 'mic iPhone bị điếc: nói lại một lần rồi báo rõ'); await G(() => { __mode = 'ok'; }); await p.click('#conv-orb'); ok(await st('listening'), 'chạm lại là chạy');
     await p.waitForTimeout(50); await G(() => { __mode = 'nostop'; __say('alo em'); }); ok(await st('speaking') || await st('listening'), 'mic quên báo dừng vẫn đi tiếp'); await G(() => { __mode = 'ok'; ThuKyVoice.end(); });
     await G(() => { __mode = 'denied'; }); await p.click('#btn-mic'); await p.waitForTimeout(100); ok(/Chưa dùng được micrô/.test(await p.innerText('#toast-container')), 'không có quyền mic thì chỉ cách bật'); await G(() => { __mode = 'ok'; });
 
