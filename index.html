@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Thư Ký">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#064E3B">
+    <meta name="theme-color" content="#0B4A7A">
 
     <!-- Chính sách bảo mật nội dung (CSP): chỉ cho phép gửi dữ liệu tới các máy chủ Google cần thiết -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=4.3.0"></script>
+    <script src="js/core.js?v=4.4.0"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -65,7 +65,7 @@
         .md-body li{margin:.12rem 0}
         .md-body h4{font-weight:800;margin:.5rem 0 .2rem}
         .md-body code{font-family:ui-monospace,monospace;font-size:.85em;background:rgba(100,116,139,.15);padding:0 .25rem;border-radius:.25rem}
-        .kanban-col.drag-over{outline:2px dashed #10B981;outline-offset:2px}
+        .kanban-col.drag-over{outline:2px dashed #1F86DB;outline-offset:2px}
         .toast-action{margin-left:.6rem;text-decoration:underline;font-weight:800}
         /* Tối ưu điện thoại: safe-area (tai thỏ / thanh home) & chống iOS tự phóng to khi gõ */
         header.app-header{padding-top:env(safe-area-inset-top)}
@@ -87,7 +87,7 @@
     <!-- ===================================================================== -->
     <!-- HEADER EXECUTIVE & DASHBOARD TỔNG QUAN                                -->
     <!-- ===================================================================== -->
-    <header class="app-header bg-gradient-to-br from-[#022C22] via-[#064E3B] to-emerald-800 text-white shadow-xl sticky top-0 z-30 border-b border-emerald-700/40">
+    <header class="app-header bg-gradient-to-br from-[#062A47] via-[#0B4A7A] to-emerald-800 text-white shadow-xl sticky top-0 z-30 border-b border-emerald-700/40">
         <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6">
             <div class="flex items-center justify-between gap-2">
                 <!-- Thương hiệu & Biểu tượng Ngọn núi phủ tuyết -->
@@ -96,18 +96,18 @@
                         <svg viewBox="0 0 120 120" class="w-full h-full">
                             <defs>
                                 <linearGradient id="headerSky" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stop-color="#064E3B"/>
-                                    <stop offset="100%" stop-color="#10B981"/>
+                                    <stop offset="0%" stop-color="#0B4A7A"/>
+                                    <stop offset="100%" stop-color="#1F86DB"/>
                                 </linearGradient>
                                 <linearGradient id="headerMtn" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stop-color="#15803D"/>
-                                    <stop offset="100%" stop-color="#022C22"/>
+                                    <stop offset="0%" stop-color="#115696"/>
+                                    <stop offset="100%" stop-color="#062A47"/>
                                 </linearGradient>
                             </defs>
                             <rect width="120" height="120" fill="url(#headerSky)"/>
                             <path d="M6 108 L48 35 L74 68 L88 50 L116 108 Z" fill="url(#headerMtn)"/>
                             <path d="M48 35 L35 58 L43 53 L48 61 L54 53 L62 59 Z" fill="#FFFFFF"/>
-                            <path d="M88 50 L80 62 L85 59 L88 64 L92 59 L97 62 Z" fill="#F0FDF4"/>
+                            <path d="M88 50 L80 62 L85 59 L88 64 L92 59 L97 62 Z" fill="#EFF8FF"/>
                         </svg>
                     </div>
                     <div class="min-w-0">
@@ -217,7 +217,7 @@
     <div class="hidden lg:block bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-[106px] z-20 shadow-sm">
         <div class="max-w-7xl mx-auto px-6 py-2 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <button onclick="switchWorkspaceTab('tasks')" id="nav-tab-tasks" class="py-2 px-4 rounded-xl text-xs font-semibold flex items-center gap-2 bg-[#064E3B] text-white shadow-sm transition">
+                <button onclick="switchWorkspaceTab('tasks')" id="nav-tab-tasks" class="py-2 px-4 rounded-xl text-xs font-semibold flex items-center gap-2 bg-[#0B4A7A] text-white shadow-sm transition">
                     <i data-lucide="check-square" class="w-4 h-4"></i>
                     <span>Công việc</span>
                 </button>
@@ -261,7 +261,7 @@
                 <!-- Header Khung Chat AI -->
                 <div class="p-3.5 bg-gradient-to-r from-emerald-50 to-teal-50/40 dark:from-emerald-950/60 dark:to-slate-900 border-b border-emerald-100 dark:border-slate-800 flex items-center justify-between">
                     <div class="flex items-center gap-2.5">
-                        <div class="w-8 h-8 rounded-xl bg-[#064E3B] text-white flex items-center justify-center shadow-sm">
+                        <div class="w-8 h-8 rounded-xl bg-[#0B4A7A] text-white flex items-center justify-center shadow-sm">
                             <i data-lucide="sparkles" class="w-4 h-4"></i>
                         </div>
                         <div>
@@ -284,8 +284,8 @@
 
                 <!-- Bộ công cụ AI 1 chạm -->
                 <div class="no-scrollbar px-3 py-2 bg-slate-50/90 dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 flex gap-1.5 overflow-x-auto">
-                    <button onclick="ThuKyPlanner.ramble()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#064E3B] text-white">🎙 Xả việc</button>
-                    <button onclick="ThuKyPlanner.minutes()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#064E3B] text-white">📝 Đọc biên bản</button>
+                    <button onclick="ThuKyPlanner.ramble()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎙 Xả việc</button>
+                    <button onclick="ThuKyPlanner.minutes()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📝 Đọc biên bản</button>
                     <button onclick="applyQuickPrompt('Giao cho @Hùng chốt báo cáo tài chính quý 4 trước ngày mai')" class="whitespace-nowrap text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:border-emerald-500 transition shadow-sm">
                         🤝 Giao việc @Tên
                     </button>
@@ -317,7 +317,7 @@
                         <button type="button" onclick="clearChatImage()" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
                     </div>
 
-                    <button type="button" onclick="ThuKyVoice.start()" id="btn-conv" class="w-full mb-2 h-11 rounded-xl bg-[#064E3B] text-white font-bold text-sm flex items-center justify-center gap-1.5 transition shadow-sm">
+                    <button type="button" onclick="ThuKyVoice.start()" id="btn-conv" class="w-full mb-2 h-11 rounded-xl bg-[#0B4A7A] text-white font-bold text-sm flex items-center justify-center gap-1.5 transition shadow-sm">
                         <i data-lucide="mic" class="w-4 h-4"></i> Trò chuyện với Orion
                     </button>
                     <form id="chat-form" onsubmit="handleChatSubmit(event)" class="flex items-end gap-1.5 sm:gap-2">
@@ -329,7 +329,7 @@
                             <i data-lucide="mic" id="mic-icon" class="w-4 h-4"></i>
                         </button>
                         <textarea id="chat-input" rows="2" enterkeyhint="send" placeholder="Nhập lệnh hoặc hỏi em…" class="flex-1 min-w-0 resize-none rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 transition bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800" onkeydown="handleChatKeydown(event)" onpaste="handleChatPaste(event)"></textarea>
-                        <button type="submit" id="chat-send-btn" class="h-11 px-3.5 sm:px-4 rounded-xl bg-[#064E3B] hover:bg-emerald-800 active:scale-95 text-white font-semibold text-sm flex items-center justify-center gap-1.5 transition shadow-sm flex-shrink-0">
+                        <button type="submit" id="chat-send-btn" class="h-11 px-3.5 sm:px-4 rounded-xl bg-[#0B4A7A] hover:bg-emerald-800 active:scale-95 text-white font-semibold text-sm flex items-center justify-center gap-1.5 transition shadow-sm flex-shrink-0">
                             <i data-lucide="send" class="w-4 h-4"></i>
                         </button>
                     </form>
@@ -347,7 +347,7 @@
                 <section id="workspace-tasks" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5">
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                         <div class="flex items-center gap-2.5">
-                            <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-[#064E3B] dark:text-emerald-400 flex items-center justify-center">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-[#0B4A7A] dark:text-emerald-400 flex items-center justify-center">
                                 <i data-lucide="check-circle-2" class="w-5 h-5"></i>
                             </div>
                             <div>
@@ -392,7 +392,7 @@
                     <form onsubmit="handleAddTask(event)" class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 mb-4 space-y-2.5">
                         <div class="flex gap-2">
                             <input type="text" id="task-title-input" required placeholder="Nhập việc mới (VD: Rà soát hợp đồng cùng @Hùng)..." class="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-emerald-600">
-                            <button type="submit" class="bg-[#064E3B] hover:bg-emerald-800 active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition shadow-sm flex-shrink-0">
+                            <button type="submit" class="bg-[#0B4A7A] hover:bg-emerald-800 active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition shadow-sm flex-shrink-0">
                                 <i data-lucide="plus" class="w-4 h-4"></i>
                                 <span>Thêm</span>
                             </button>
@@ -461,7 +461,7 @@
                             <select id="del-filter-assignee" onchange="renderDelegations()" class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none">
                                 <option value="all">Tất cả người phụ trách</option>
                             </select>
-                            <button onclick="toggleDelegationForm()" class="ml-auto bg-[#064E3B] hover:bg-emerald-800 active:scale-95 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
+                            <button onclick="toggleDelegationForm()" class="ml-auto bg-[#0B4A7A] hover:bg-emerald-800 active:scale-95 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
                                 <i data-lucide="plus" class="w-3.5 h-3.5"></i> Giao việc mới
                             </button>
                         </div>
@@ -495,7 +495,7 @@
                             </div>
                             <div class="flex justify-end gap-2">
                                 <button type="button" onclick="toggleDelegationForm(false)" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Hủy</button>
-                                <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#064E3B] hover:bg-emerald-800 text-white">Lưu giao việc</button>
+                                <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#0B4A7A] hover:bg-emerald-800 text-white">Lưu giao việc</button>
                             </div>
                         </form>
 
@@ -510,7 +510,7 @@
                                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
                                 <input type="text" id="contact-search-input" oninput="renderContacts()" placeholder="Tìm theo tên hoặc chức vụ..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-600">
                             </div>
-                            <button onclick="toggleContactForm()" class="bg-[#064E3B] hover:bg-emerald-800 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                            <button onclick="toggleContactForm()" class="bg-[#0B4A7A] hover:bg-emerald-800 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm">
                                 <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Thêm nhân sự
                             </button>
                         </div>
@@ -525,7 +525,7 @@
                             </div>
                             <div class="flex justify-end gap-2">
                                 <button type="button" onclick="toggleContactForm(false)" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300">Hủy</button>
-                                <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#064E3B] hover:bg-emerald-800 text-white">Lưu hồ sơ</button>
+                                <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#0B4A7A] hover:bg-emerald-800 text-white">Lưu hồ sơ</button>
                             </div>
                         </form>
 
@@ -567,7 +567,7 @@
                     <form onsubmit="handleAddEvent(event)" class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
                         <div class="flex gap-2">
                             <input type="text" id="event-title-input" required placeholder="Tên cuộc họp / Sự kiện (VD: Họp đối tác cùng @Hùng)..." class="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-emerald-600">
-                            <button type="submit" class="bg-[#064E3B] hover:bg-emerald-800 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 flex-shrink-0">
+                            <button type="submit" class="bg-[#0B4A7A] hover:bg-emerald-800 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5 flex-shrink-0">
                                 <i data-lucide="plus" class="w-4 h-4"></i> Đặt lịch
                             </button>
                         </div>
@@ -597,7 +597,7 @@
                                 <p class="text-xs text-slate-500 dark:text-slate-400">Tự động chuẩn hóa biên bản & trích xuất đầu việc bằng 1 chạm</p>
                             </div>
                         </div>
-                        <button onclick="openNoteEditor()" class="bg-[#064E3B] hover:bg-emerald-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                        <button onclick="openNoteEditor()" class="bg-[#0B4A7A] hover:bg-emerald-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm">
                             <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tạo ghi chú mới
                         </button>
                     </div>
@@ -622,7 +622,7 @@
                             </div>
                             <div class="flex gap-2">
                                 <button type="button" onclick="closeNoteEditor()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Hủy</button>
-                                <button type="button" onclick="saveNote()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#064E3B] hover:bg-emerald-800 text-white">Lưu ghi chú</button>
+                                <button type="button" onclick="saveNote()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#0B4A7A] hover:bg-emerald-800 text-white">Lưu ghi chú</button>
                             </div>
                         </div>
                     </div>
@@ -637,7 +637,7 @@
                     <!-- Header Tổng kết tuần -->
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-2.5">
-                            <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-[#064E3B] dark:text-emerald-400 flex items-center justify-center">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-[#0B4A7A] dark:text-emerald-400 flex items-center justify-center">
                                 <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
                             </div>
                             <div>
@@ -664,7 +664,7 @@
                             <div class="relative w-24 h-24 flex-shrink-0">
                                 <svg viewBox="0 0 100 100" class="w-full h-full -rotate-90">
                                     <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="10" class="text-emerald-200/70 dark:text-slate-700"/>
-                                    <circle id="weekly-donut-arc" cx="50" cy="50" r="40" fill="none" stroke="#059669" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2" class="transition-all duration-700"/>
+                                    <circle id="weekly-donut-arc" cx="50" cy="50" r="40" fill="none" stroke="#136BBA" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2" class="transition-all duration-700"/>
                                 </svg>
                                 <div class="absolute inset-0 flex flex-col items-center justify-center">
                                     <span id="weekly-rate-pct" class="text-lg font-extrabold text-emerald-900 dark:text-emerald-300">0%</span>
@@ -712,7 +712,7 @@
                                 <button onclick="saveCurrentWeeklyToNotes()" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-emerald-500 flex items-center gap-1 transition">
                                     <i data-lucide="notebook-pen" class="w-3 h-3"></i> Lưu Sổ tay
                                 </button>
-                                <button onclick="exportCurrentWeeklyMarkdown()" class="px-2.5 py-1 rounded-lg bg-[#064E3B] text-white text-[11px] font-semibold hover:bg-emerald-800 flex items-center gap-1 transition">
+                                <button onclick="exportCurrentWeeklyMarkdown()" class="px-2.5 py-1 rounded-lg bg-[#0B4A7A] text-white text-[11px] font-semibold hover:bg-emerald-800 flex items-center gap-1 transition">
                                     <i data-lucide="download" class="w-3 h-3"></i> Xuất .md
                                 </button>
                             </div>
@@ -745,7 +745,7 @@
     <!-- THANH ĐIỀU HƯỚNG DƯỚI CÙNG CHO ĐIỆN THOẠI (MOBILE BOTTOM NAV)         -->
     <!-- ===================================================================== -->
     <nav class="mobile-nav lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-1.5 flex items-center justify-around shadow-lg">
-        <button onclick="switchWorkspaceTab('ai')" id="mob-tab-ai" class="relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[#064E3B] dark:text-emerald-400 font-bold text-[10px]">
+        <button onclick="switchWorkspaceTab('ai')" id="mob-tab-ai" class="relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[#0B4A7A] dark:text-emerald-400 font-bold text-[10px]">
             <i data-lucide="sparkles" class="w-4 h-4"></i><span>Trợ lý</span>
         </button>
         <button onclick="switchWorkspaceTab('tasks')" id="mob-tab-tasks" class="relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-slate-500 dark:text-slate-400 font-medium text-[10px]">
@@ -771,7 +771,7 @@
     <!-- ===================================================================== -->
     <div id="briefing-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full max-h-[88dvh] shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
-            <div class="p-4 bg-gradient-to-r from-[#022C22] to-emerald-800 text-white flex items-center justify-between">
+            <div class="p-4 bg-gradient-to-r from-[#062A47] to-emerald-800 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="sunrise" class="w-5 h-5 text-amber-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Báo cáo Giao ban Sáng AI</h3>
@@ -783,7 +783,7 @@
                 <button onclick="speakBriefing()" class="px-3.5 py-2 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-1.5">
                     <i data-lucide="volume-2" class="w-4 h-4"></i> Nghe báo cáo
                 </button>
-                <button onclick="closeModal('briefing-modal')" class="px-4 py-2 rounded-xl bg-[#064E3B] text-white text-xs font-bold">Đóng</button>
+                <button onclick="closeModal('briefing-modal')" class="px-4 py-2 rounded-xl bg-[#0B4A7A] text-white text-xs font-bold">Đóng</button>
             </div>
         </div>
     </div>
@@ -812,7 +812,7 @@
                         <button type="button" onclick="selectFollowupChannel('Zalo')" id="chan-btn-Zalo" class="px-3 py-1 rounded-lg text-xs font-semibold">💬 Zalo</button>
                         <button type="button" onclick="selectFollowupChannel('Email')" id="chan-btn-Email" class="px-3 py-1 rounded-lg text-xs font-semibold">✉️ Email</button>
                     </div>
-                    <button type="button" onclick="generateFollowupDraft()" id="btn-gen-followup" class="px-3 py-1.5 rounded-xl bg-[#064E3B] text-white text-xs font-bold flex items-center gap-1.5">
+                    <button type="button" onclick="generateFollowupDraft()" id="btn-gen-followup" class="px-3 py-1.5 rounded-xl bg-[#0B4A7A] text-white text-xs font-bold flex items-center gap-1.5">
                         <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Soạn lại AI
                     </button>
                 </div>
@@ -825,7 +825,7 @@
                 <button type="button" onclick="openFollowupChannel()" class="px-3.5 py-2 rounded-xl bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 text-xs font-bold flex items-center gap-1.5">
                     <i data-lucide="send" class="w-3.5 h-3.5"></i> Mở Zalo / Email
                 </button>
-                <button type="button" onclick="markDelegationReminded()" class="px-4 py-2 rounded-xl bg-[#064E3B] text-white text-xs font-bold flex items-center gap-1.5">
+                <button type="button" onclick="markDelegationReminded()" class="px-4 py-2 rounded-xl bg-[#0B4A7A] text-white text-xs font-bold flex items-center gap-1.5">
                     <i data-lucide="check" class="w-3.5 h-3.5"></i> Đã gửi & Tăng bộ đếm
                 </button>
             </div>
@@ -837,7 +837,7 @@
     <!-- ===================================================================== -->
     <div id="contact360-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[90dvh] shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
-            <div class="p-4 bg-gradient-to-r from-[#022C22] to-emerald-800 text-white flex items-center justify-between">
+            <div class="p-4 bg-gradient-to-r from-[#062A47] to-emerald-800 text-white flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <div id="c360-avatar" class="w-10 h-10 rounded-xl bg-emerald-400/25 border border-emerald-300/40 flex items-center justify-center font-extrabold text-base">H</div>
                     <div>
@@ -881,7 +881,7 @@
     <!-- MODAL: CHỈNH SỬA CÔNG VIỆC -->
     <div id="task-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div class="p-4 bg-gradient-to-r from-[#022C22] to-emerald-800 text-white flex items-center justify-between">
+            <div class="p-4 bg-gradient-to-r from-[#062A47] to-emerald-800 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2 font-bold text-sm"><i data-lucide="pencil" class="w-4 h-4 text-emerald-300"></i><span>Chỉnh sửa công việc</span></div>
                 <button onclick="closeModal('task-editor-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -900,7 +900,7 @@
                 <label class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer select-none"><input type="checkbox" id="te-confidential" class="rounded text-rose-600"> 🔒 Việc <strong>Mật</strong> (che mờ & không gửi nội dung cho AI tổng hợp)</label>
                 <div class="flex justify-end gap-2 pt-1">
                     <button type="button" onclick="closeModal('task-editor-modal')" class="px-3.5 py-2 rounded-xl font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Hủy</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl font-bold bg-[#064E3B] hover:bg-emerald-800 text-white">Lưu thay đổi</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl font-bold bg-[#0B4A7A] hover:bg-emerald-800 text-white">Lưu thay đổi</button>
                 </div>
             </form>
         </div>
@@ -910,7 +910,7 @@
     <!-- ===================================================================== -->
     <div id="install-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div class="p-4 bg-gradient-to-r from-[#022C22] to-emerald-800 text-white flex items-center justify-between">
+            <div class="p-4 bg-gradient-to-r from-[#062A47] to-emerald-800 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2 font-bold text-sm">
                     <i data-lucide="smartphone" class="w-4 h-4 text-emerald-300"></i>
                     <span>Ghim "Thư Ký" ra màn hình chính</span>
@@ -922,7 +922,7 @@
                 <p><strong>iPhone / iPad (Safari):</strong> Bấm nút <strong>Chia sẻ (Share)</strong> ở giữa cạnh dưới → kéo xuống chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong>.</p>
             </div>
             <div class="p-3 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-                <button onclick="closeModal('install-modal')" class="px-4 py-1.5 rounded-xl bg-[#064E3B] text-white text-xs font-bold">Đã hiểu</button>
+                <button onclick="closeModal('install-modal')" class="px-4 py-1.5 rounded-xl bg-[#0B4A7A] text-white text-xs font-bold">Đã hiểu</button>
             </div>
         </div>
     </div>
@@ -930,7 +930,7 @@
     <!-- ===================================================================== -->
     <!-- FLOATING ACTION BUTTON (FAB) — THANH LỆNH NHANH (GIAI ĐOẠN 3)         -->
     <!-- ===================================================================== -->
-    <button onclick="openQuickCaptureModal('capture')" id="quick-capture-fab" class="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#064E3B] to-emerald-600 hover:from-emerald-800 hover:to-emerald-500 active:scale-95 text-white shadow-xl shadow-emerald-900/30 border border-emerald-400/40 flex items-center justify-center transition-all duration-200 group" title="Nạp nhanh AI & Tìm kiếm (Ctrl+K / Cmd+K)">
+    <button onclick="openQuickCaptureModal('capture')" id="quick-capture-fab" class="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-[#0B4A7A] to-emerald-600 hover:from-emerald-800 hover:to-emerald-500 active:scale-95 text-white shadow-xl shadow-emerald-900/30 border border-emerald-400/40 flex items-center justify-center transition-all duration-200 group" title="Nạp nhanh AI & Tìm kiếm (Ctrl+K / Cmd+K)">
         <i data-lucide="zap" class="w-6 h-6 text-amber-300 group-hover:scale-110 transition-transform"></i>
     </button>
 
@@ -940,7 +940,7 @@
     <div id="vision-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-4xl w-full max-h-[92dvh] shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
             <!-- Header Vision Modal -->
-            <div class="p-4 bg-gradient-to-r from-[#022C22] to-emerald-800 text-white flex items-center justify-between flex-shrink-0">
+            <div class="p-4 bg-gradient-to-r from-[#062A47] to-emerald-800 text-white flex items-center justify-between flex-shrink-0">
                 <div class="flex items-center gap-2.5">
                     <div class="w-8 h-8 rounded-xl bg-emerald-400/20 border border-emerald-400/40 flex items-center justify-center">
                         <i data-lucide="scan-line" class="w-4 h-4 text-emerald-200"></i>
@@ -958,7 +958,7 @@
                 <!-- Chọn ngữ cảnh ảnh -->
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">Ngữ cảnh:</span>
-                    <button type="button" onclick="setVisionContext('auto')" id="vctx-auto" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#064E3B] text-white transition">✨ Tự động nhận diện</button>
+                    <button type="button" onclick="setVisionContext('auto')" id="vctx-auto" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#0B4A7A] text-white transition">✨ Tự động nhận diện</button>
                     <button type="button" onclick="setVisionContext('invite')" id="vctx-invite" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition">📩 Giấy mời họp</button>
                     <button type="button" onclick="setVisionContext('zalo')" id="vctx-zalo" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition">💬 Tin nhắn Zalo/Chat</button>
                     <button type="button" onclick="setVisionContext('board')" id="vctx-board" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition">📋 Bảng trắng / Biên bản</button>
@@ -969,13 +969,13 @@
                     <input type="file" id="vision-file-input" accept="image/*" onchange="handleVisionFileSelect(event)" class="hidden">
                     <input type="file" id="vision-camera-input" accept="image/*" capture="environment" onchange="handleVisionFileSelect(event)" class="hidden">
                     <div class="flex flex-col items-center gap-2.5">
-                        <div class="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-[#064E3B] dark:text-emerald-400 flex items-center justify-center">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-[#0B4A7A] dark:text-emerald-400 flex items-center justify-center">
                             <i data-lucide="image-up" class="w-6 h-6"></i>
                         </div>
                         <p class="text-sm font-bold text-slate-700 dark:text-slate-200">Kéo thả ảnh vào đây hoặc nhấn <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-xs font-mono">Ctrl+V</kbd> để dán ảnh</p>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Hỗ trợ ảnh chụp màn hình Zalo, giấy mời họp, biên bản viết tay (tự động nén nhẹ)</p>
                         <div class="flex flex-wrap items-center justify-center gap-2 mt-1">
-                            <button type="button" onclick="document.getElementById('vision-camera-input').click()" class="px-3.5 py-2 rounded-xl bg-[#064E3B] hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+                            <button type="button" onclick="document.getElementById('vision-camera-input').click()" class="px-3.5 py-2 rounded-xl bg-[#0B4A7A] hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
                                 <i data-lucide="camera" class="w-4 h-4"></i> Chụp ảnh trực tiếp
                             </button>
                             <button type="button" onclick="document.getElementById('vision-file-input').click()" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition">
@@ -1015,7 +1015,7 @@
                 <span id="vision-selected-count" class="text-xs font-semibold text-slate-600 dark:text-slate-300">Đã chọn 0 mục</span>
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="closeModal('vision-modal')" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800">Đóng</button>
-                    <button type="button" onclick="commitExtractedItems('vision')" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#064E3B] hover:bg-emerald-800 active:scale-95 text-white flex items-center gap-1.5 shadow-sm transition">
+                    <button type="button" onclick="commitExtractedItems('vision')" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#0B4A7A] hover:bg-emerald-800 active:scale-95 text-white flex items-center gap-1.5 shadow-sm transition">
                         <i data-lucide="check-check" class="w-4 h-4"></i> Lưu tất cả vào hệ thống (1 chạm)
                     </button>
                 </div>
@@ -1031,7 +1031,7 @@
             <!-- Header Chuyển 2 chế độ -->
             <div class="p-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                 <div class="flex bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
-                    <button type="button" onclick="switchQuickCaptureMode('capture')" id="qc-tab-capture" class="px-3 py-1.5 rounded-lg bg-[#064E3B] text-white shadow-sm flex items-center gap-1.5 transition">
+                    <button type="button" onclick="switchQuickCaptureMode('capture')" id="qc-tab-capture" class="px-3 py-1.5 rounded-lg bg-[#0B4A7A] text-white shadow-sm flex items-center gap-1.5 transition">
                         <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i> Nạp nhanh AI
                     </button>
                     <button type="button" onclick="switchQuickCaptureMode('search')" id="qc-tab-search" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5 transition">
@@ -1073,7 +1073,7 @@
                             <i data-lucide="scan-line" class="w-3.5 h-3.5 text-emerald-600"></i> Quét ảnh chi tiết
                         </button>
                     </div>
-                    <button type="button" onclick="runSmartCapture()" id="btn-qc-run" class="px-4 py-2 rounded-xl bg-[#064E3B] hover:bg-emerald-800 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                    <button type="button" onclick="runSmartCapture()" id="btn-qc-run" class="px-4 py-2 rounded-xl bg-[#0B4A7A] hover:bg-emerald-800 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
                         <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i> Phân loại & Lưu tự động
                     </button>
                 </div>
@@ -1106,11 +1106,11 @@
     <!-- ===================================================================== -->
     <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full max-h-[90dvh] shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
-            <div class="p-4 bg-gradient-to-r from-[#022C22] to-emerald-800 text-white flex items-center justify-between">
+            <div class="p-4 bg-gradient-to-r from-[#062A47] to-emerald-800 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v4.3</span>
+                    <span class="text-[11px] text-emerald-200">v4.4</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1151,7 +1151,7 @@
                         <div class="flex gap-1.5">
                             <input type="text" id="set-ai-model" list="ai-model-list" spellcheck="false" class="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
                             <datalist id="ai-model-list"></datalist>
-                            <button type="button" onclick="testAIConnection()" id="btn-test-ai" class="px-3 rounded-xl bg-[#064E3B] hover:bg-emerald-800 text-white font-bold flex items-center gap-1 flex-shrink-0"><i data-lucide="plug-zap" class="w-3.5 h-3.5"></i> Kiểm tra</button>
+                            <button type="button" onclick="testAIConnection()" id="btn-test-ai" class="px-3 rounded-xl bg-[#0B4A7A] hover:bg-emerald-800 text-white font-bold flex items-center gap-1 flex-shrink-0"><i data-lucide="plug-zap" class="w-3.5 h-3.5"></i> Kiểm tra</button>
                         </div>
                         <p class="text-[10px] text-slate-500 mt-1">Chạm ô Model để chọn nhanh. Bấm "Kiểm tra" để xác nhận key và tải đủ danh sách model.</p>
                     </div>
@@ -1204,7 +1204,7 @@
                     <input type="password" id="set-vault-pass2" autocomplete="new-password" placeholder="Nhập lại mật khẩu" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">
                     <p id="set-vault-status" class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"></p>
                     <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="ThuKyVault.enable()" class="px-3 py-2 rounded-xl bg-[#064E3B] text-white font-bold">Bật và sao lưu ngay</button>
+                        <button type="button" onclick="ThuKyVault.enable()" class="px-3 py-2 rounded-xl bg-[#0B4A7A] text-white font-bold">Bật và sao lưu ngay</button>
                         <button type="button" onclick="ThuKyVault.openRestore()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold">Khôi phục…</button>
                         <button type="button" onclick="ThuKyVault.disable()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold">Tắt</button>
                     </div>
@@ -1325,7 +1325,7 @@
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa dữ liệu
                         </button>
                     </div>
-                    <button type="button" onclick="saveSettingsModal()" class="px-4 py-2 rounded-xl bg-[#064E3B] hover:bg-emerald-800 text-white font-bold shadow-sm">
+                    <button type="button" onclick="saveSettingsModal()" class="px-4 py-2 rounded-xl bg-[#0B4A7A] hover:bg-emerald-800 text-white font-bold shadow-sm">
                         Lưu cài đặt
                     </button>
                 </div>
@@ -1336,15 +1336,15 @@
     <!-- ===================================================================== -->
     <!-- MÀN HÌNH KHÓA MÃ PIN 4 SỐ TOÀN MÀN HÌNH (GLASSMORPHISM - GIAI ĐOẠN 4) -->
     <!-- ===================================================================== -->
-    <div id="pin-lock-overlay" class="hidden fixed inset-0 z-[100] bg-gradient-to-br from-[#022C22]/95 via-emerald-950/95 to-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-4 text-white select-none">
+    <div id="pin-lock-overlay" class="hidden fixed inset-0 z-[100] bg-gradient-to-br from-[#062A47]/95 via-emerald-950/95 to-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-4 text-white select-none">
         <div id="pin-lock-card" class="w-full max-w-xs bg-white/10 border border-white/20 rounded-3xl p-6 shadow-2xl backdrop-blur-md flex flex-col items-center space-y-5">
             <!-- Logo Ngọn núi phủ tuyết -->
             <div class="w-14 h-14 rounded-2xl shadow-lg overflow-hidden border border-emerald-400/50 bg-emerald-900">
                 <svg viewBox="0 0 120 120" class="w-full h-full">
-                    <rect width="120" height="120" fill="#064E3B"/>
-                    <path d="M6 108 L48 35 L74 68 L88 50 L116 108 Z" fill="#15803D"/>
+                    <rect width="120" height="120" fill="#0B4A7A"/>
+                    <path d="M6 108 L48 35 L74 68 L88 50 L116 108 Z" fill="#115696"/>
                     <path d="M48 35 L35 58 L43 53 L48 61 L54 53 L62 59 Z" fill="#FFFFFF"/>
-                    <path d="M88 50 L80 62 L85 59 L88 64 L92 59 L97 62 Z" fill="#F0FDF4"/>
+                    <path d="M88 50 L80 62 L85 59 L88 64 L92 59 L97 62 Z" fill="#EFF8FF"/>
                 </svg>
             </div>
             <div class="text-center">
@@ -1675,7 +1675,7 @@
                     const btn = document.getElementById(`nav-tab-${k}`);
                     if (btn) {
                         if (k === rightTab) {
-                            btn.className = 'py-2 px-4 rounded-xl text-xs font-semibold flex items-center gap-2 bg-[#064E3B] text-white shadow-sm transition';
+                            btn.className = 'py-2 px-4 rounded-xl text-xs font-semibold flex items-center gap-2 bg-[#0B4A7A] text-white shadow-sm transition';
                         } else {
                             btn.className = 'py-2 px-4 rounded-xl text-xs font-semibold flex items-center gap-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition';
                         }
@@ -1688,7 +1688,7 @@
                     const mBtn = document.getElementById(`mob-tab-${k}`);
                     if (mBtn) {
                         if (k === tab) {
-                            mBtn.className = 'relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[#064E3B] dark:text-emerald-400 font-bold text-[10px]';
+                            mBtn.className = 'relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[#0B4A7A] dark:text-emerald-400 font-bold text-[10px]';
                         } else {
                             mBtn.className = 'relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-slate-500 dark:text-slate-400 font-medium text-[10px]';
                         }
@@ -2298,7 +2298,7 @@
                         <div class="flex items-start justify-between gap-2">
                             <div class="space-y-1 min-w-0">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <button onclick="openContact360(${jsArg(d.assignee)})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#064E3B] text-white text-xs font-bold hover:bg-emerald-700 transition" title="Mở Hồ sơ 360°">
+                                    <button onclick="openContact360(${jsArg(d.assignee)})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#0B4A7A] text-white text-xs font-bold hover:bg-emerald-700 transition" title="Mở Hồ sơ 360°">
                                         @${escapeHTML(d.assignee)}
                                     </button>
                                     ${deadlineBadge}
@@ -2536,7 +2536,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                     <div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:border-emerald-400 transition flex flex-col justify-between gap-2.5">
                         <div class="flex items-start justify-between gap-2">
                             <div onclick="openContact360(${jsArg(c.name)})" class="flex items-center gap-2.5 cursor-pointer min-w-0">
-                                <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-[#064E3B] dark:text-emerald-300 font-extrabold text-sm flex items-center justify-center flex-shrink-0">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-[#0B4A7A] dark:text-emerald-300 font-extrabold text-sm flex items-center justify-center flex-shrink-0">
                                     ${escapeHTML(c.name.charAt(0).toUpperCase())}
                                 </div>
                                 <div class="min-w-0">
@@ -2785,7 +2785,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 return `
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl border ${isToday ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70' : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'} ${isPast ? 'opacity-60' : ''} ${inConflict ? 'ring-2 ring-rose-300 dark:ring-rose-800' : ''}">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="px-2.5 py-1.5 rounded-xl bg-[#064E3B] text-white text-center flex-shrink-0 min-w-[64px]">
+                            <div class="px-2.5 py-1.5 rounded-xl bg-[#0B4A7A] text-white text-center flex-shrink-0 min-w-[64px]">
                                 <div class="text-xs font-extrabold">${escapeHTML(ev.time)}</div>
                                 <div class="text-[10px] text-emerald-200">${escapeHTML(displayDate)}</div>
                             </div>
@@ -3520,13 +3520,13 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             const box = document.getElementById('chat-messages');
             box.insertAdjacentHTML('beforeend', `
                 <div id="${id}" class="flex items-start gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">O</div>
+                    <div class="w-7 h-7 rounded-lg bg-[#0B4A7A] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">O</div>
                     <div class="bg-white dark:bg-slate-800 border border-amber-300 rounded-2xl px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 shadow-sm max-w-[88%] break-words">
                         <p class="font-bold">🔒 Em chưa gửi câu này cho AI</p>
                         <p class="mt-1">Câu này có vẻ chứa dữ liệu khách hàng hoặc ngân hàng:</p>
                         <p class="mt-1 text-xs text-slate-500 italic">“${escapeHTML(text)}”</p>
                         <div class="mt-2 flex flex-col gap-1.5 text-xs font-bold">
-                            <button type="button" onclick="answerSensitive('${id}','local')" class="px-3 py-2 rounded-lg bg-[#064E3B] text-white">Lưu thành việc Mật, không qua AI</button>
+                            <button type="button" onclick="answerSensitive('${id}','local')" class="px-3 py-2 rounded-lg bg-[#0B4A7A] text-white">Lưu thành việc Mật, không qua AI</button>
                             <button type="button" onclick="answerSensitive('${id}','edit')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Để tôi sửa lại câu</button>
                             <button type="button" onclick="answerSensitive('${id}','send')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-rose-700 dark:text-rose-300">Vẫn gửi cho AI</button>
                         </div>
@@ -3930,7 +3930,7 @@ ${pending || 'Trống'}
                 const imgHTML = imageDataUrl ? `<img src="${imageDataUrl}" alt="Ảnh đính kèm" class="max-h-44 rounded-xl mb-2 border border-emerald-400/40 object-contain">` : '';
                 container.insertAdjacentHTML('beforeend', `
                     <div class="flex items-start justify-end gap-2">
-                        <div class="bg-[#064E3B] text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm shadow-sm max-w-[85%] whitespace-pre-line break-words">${imgHTML}${escapeHTML(text)}</div>
+                        <div class="bg-[#0B4A7A] text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm shadow-sm max-w-[85%] whitespace-pre-line break-words">${imgHTML}${escapeHTML(text)}</div>
                     </div>
                 `);
             } else {
@@ -3939,7 +3939,7 @@ ${pending || 'Trống'}
                 const badgesHTML = badges.length ? `<div class="mb-2 space-y-1">${badges.map(b => `<div class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">${escapeHTML(b)}</div>`).join('')}</div>` : '';
                 container.insertAdjacentHTML('beforeend', `
                     <div class="flex items-start gap-2">
-                        <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">O</div>
+                        <div class="w-7 h-7 rounded-lg bg-[#0B4A7A] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">O</div>
                         <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 shadow-sm max-w-[88%] break-words">
                             ${badgesHTML}
                             <div class="leading-relaxed md-body">${formatMarkdownBasic(text)}</div>
@@ -3962,7 +3962,7 @@ ${pending || 'Trống'}
             const addTool = (label, fn, main) => {
                 const b = document.createElement('button');
                 b.type = 'button'; b.textContent = label;
-                b.style.cssText = `display:block;width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;text-align:left;border:1px solid #10b981;${main ? 'background:#064E3B;color:#fff' : 'background:transparent;color:inherit'}`;
+                b.style.cssText = `display:block;width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;text-align:left;border:1px solid #1F86DB;${main ? 'background:#0B4A7A;color:#fff' : 'background:transparent;color:inherit'}`;
                 b.onclick = fn; tools.appendChild(b);
             };
             if (tools && extras?.txId && undoLog.some(t => t.id === extras.txId)) addTool('↩ Hoàn tác', () => { if (ThuKyCommands.undo(extras.txId)) tools.innerHTML = '<p style="margin-top:8px;font-size:12px;opacity:.7">Đã hoàn tác</p>'; });
@@ -4012,7 +4012,7 @@ ${pending || 'Trống'}
             const id = 'load_' + Date.now();
             container.insertAdjacentHTML('beforeend', `
                 <div id="${id}" class="flex items-start gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center text-[11px] font-extrabold">O</div>
+                    <div class="w-7 h-7 rounded-lg bg-[#0B4A7A] text-white flex items-center justify-center text-[11px] font-extrabold">O</div>
                     <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-xs text-slate-500">${escapeHTML(label)}</div>
                 </div>
             `);
@@ -4164,7 +4164,7 @@ ${pending || 'Trống'}
                 const btn = document.getElementById(`vctx-${k}`);
                 if (!btn) return;
                 btn.className = k === ctx
-                    ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#064E3B] text-white transition'
+                    ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#0B4A7A] text-white transition'
                     : 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition';
             });
         }
@@ -4374,12 +4374,12 @@ ${pending || 'Trống'}
             const seaBtn = document.getElementById('qc-tab-search');
             if (mode === 'capture') {
                 capDiv.classList.remove('hidden'); seaDiv.classList.add('hidden');
-                capBtn.className = 'px-3 py-1.5 rounded-lg bg-[#064E3B] text-white shadow-sm flex items-center gap-1.5 transition';
+                capBtn.className = 'px-3 py-1.5 rounded-lg bg-[#0B4A7A] text-white shadow-sm flex items-center gap-1.5 transition';
                 seaBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5 transition';
                 setTimeout(() => document.getElementById('qc-input')?.focus(), 50);
             } else {
                 capDiv.classList.add('hidden'); seaDiv.classList.remove('hidden');
-                seaBtn.className = 'px-3 py-1.5 rounded-lg bg-[#064E3B] text-white shadow-sm flex items-center gap-1.5 transition';
+                seaBtn.className = 'px-3 py-1.5 rounded-lg bg-[#0B4A7A] text-white shadow-sm flex items-center gap-1.5 transition';
                 capBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 flex items-center gap-1.5 transition';
                 renderQuickSearchResults();
                 setTimeout(() => document.getElementById('qc-search-input')?.focus(), 50);
@@ -4674,7 +4674,7 @@ ${pending || 'Trống'}
             const bars = [
                 { label: 'Chưa làm', val: todoCount, color: '#94A3B8' },
                 { label: 'Đang làm', val: inprogCount, color: '#0EA5E9' },
-                { label: 'Xong (kỳ)', val: doneCount, color: '#10B981' },
+                { label: 'Xong (kỳ)', val: doneCount, color: '#1F86DB' },
                 { label: 'Ưu tiên Cao', val: highCount, color: '#F43F5E' }
             ];
             const maxVal = Math.max(...bars.map(b => b.val), 1);
@@ -5205,12 +5205,12 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=4.3.0"></script>
-    <script src="js/ear.js?v=4.3.0"></script>
-    <script src="js/voice.js?v=4.3.0"></script>
-    <script src="js/commands.js?v=4.3.0"></script>
-    <script src="js/vault.js?v=4.3.0"></script>
-    <script src="js/planner.js?v=4.3.0"></script>
+    <script src="js/gcal-sync.js?v=4.4.0"></script>
+    <script src="js/ear.js?v=4.4.0"></script>
+    <script src="js/voice.js?v=4.4.0"></script>
+    <script src="js/commands.js?v=4.4.0"></script>
+    <script src="js/vault.js?v=4.4.0"></script>
+    <script src="js/planner.js?v=4.4.0"></script>
 
     <!-- ===================================================================== -->
     <!-- FIREBASE CLOUD SYNC ENGINE (ĐỒNG BỘ CẢ DELEGATIONS & CONTACTS)        -->

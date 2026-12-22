@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v4.4
+- Đổi màu chủ đạo sang xanh nước biển (bảng màu ở `tools/tailwind.config.js`).
+
 ## Có gì mới ở v4.3
 - **Bộ nghe tiếng Việt chạy ngay trên iPhone** (`js/ear.js`, `js/asr-worker.js`, `asr/`), thay mic hay điếc của Safari. Miễn phí, tiếng nói không rời máy. Tải một lần ~94 MB sau khi bấm đồng ý. Dùng cho Trò chuyện, nút mic, Xả việc, Đọc biên bản.
 

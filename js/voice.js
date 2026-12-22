@@ -14,7 +14,7 @@
     // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
     const T0 = Date.now(), diary = [];
     const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
-    const diaryText = () => `Orion v4.3 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const diaryText = () => `Orion v4.4 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
     const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
     /**
@@ -208,19 +208,19 @@
     const STOP_RE = /^(?:thôi|dừng|kết thúc|tắt|nghỉ|tạm biệt|chào em|hết rồi|xong rồi)(?: (?:nhé|nha|nghe|em|đi|lại|trò chuyện|cuộc trò chuyện|ở đây|em nhé|cảm ơn em|thư ký|orion))*[.!]?$/iu;
     const conv = { on: false, state: 'idle', quiet: 0, replies: null, lock: null, turn: 0 };
     const VIEW = {
-        listening: ['Em đang nghe…', '#10b981', 'Chạm khi nói xong'], thinking: ['Em đang nghĩ…', '#f59e0b', ''],
-        speaking: ['Em đang nói…', '#38bdf8', 'Chạm để ngắt lời'], paused: ['Em đang chờ', '#94a3b8', 'Chạm để nói'], asking: ['Sếp chọn giúp em', '#f59e0b', 'Chạm để nói tiếp']
+        listening: ['Em đang nghe…', '#1F86DB', 'Chạm khi nói xong'], thinking: ['Em đang nghĩ…', '#f59e0b', ''],
+        speaking: ['Em đang nói…', '#6366f1', 'Chạm để ngắt lời'], paused: ['Em đang chờ', '#94a3b8', 'Chạm để nói'], asking: ['Sếp chọn giúp em', '#f59e0b', 'Chạm để nói tiếp']
     };
     function ui() {
         let el = document.getElementById('conv-overlay');
         if (el) return el;
         const st = document.createElement('style');
-        st.textContent = `#conv-overlay{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#022C22,#064E3B 60%,#0f766e);color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 20px);-webkit-user-select:none;user-select:none}
+        st.textContent = `#conv-overlay{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#062A47,#0B4A7A 60%,#1470B0);color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 20px);-webkit-user-select:none;user-select:none}
 #conv-overlay .warn{margin-top:8px;font-size:13.5px;color:#fde68a}#conv-overlay .orb{outline:calc(var(--lv,0)*26px) solid rgba(255,255,255,.28)}
-#conv-overlay form{display:flex;gap:8px;margin-bottom:12px}#conv-overlay input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:0 14px;font-size:16px;-webkit-user-select:text;user-select:text}#conv-overlay input::placeholder{color:#a7f3d0}
-#conv-overlay .diary{align-self:center;background:none;border:0;color:#a7f3d0;font-size:13px;text-decoration:underline;padding:12px;display:none}#conv-overlay[data-s=paused] .diary{display:block}
+#conv-overlay form{display:flex;gap:8px;margin-bottom:12px}#conv-overlay input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:0 14px;font-size:16px;-webkit-user-select:text;user-select:text}#conv-overlay input::placeholder{color:#B9DEFC}
+#conv-overlay .diary{align-self:center;background:none;border:0;color:#B9DEFC;font-size:13px;text-decoration:underline;padding:12px;display:none}#conv-overlay[data-s=paused] .diary{display:block}
 #conv-overlay .log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px 0;font-size:18px;line-height:1.5}
-#conv-overlay .me{align-self:flex-end;max-width:88%;color:#a7f3d0;font-size:16px}#conv-overlay .tk{max-width:96%}
+#conv-overlay .me{align-self:flex-end;max-width:88%;color:#B9DEFC;font-size:16px}#conv-overlay .tk{max-width:96%}
 #conv-overlay .orb{width:132px;height:132px;border-radius:50%;border:0;margin:0 auto;display:flex;align-items:center;justify-content:center;background:var(--c);box-shadow:0 0 0 14px color-mix(in srgb,var(--c) 28%,transparent),0 0 0 30px color-mix(in srgb,var(--c) 12%,transparent);color:#fff;font-size:15px;font-weight:700;padding:14px;line-height:1.3;transition:background .3s}
 #conv-overlay[data-s=listening] .orb{animation:convp 1.5s ease-in-out infinite}@keyframes convp{50%{transform:scale(1.07)}}@media(prefers-reduced-motion:reduce){#conv-overlay .orb{animation:none!important}}
 #conv-overlay .st{text-align:center;font-weight:700;margin:42px 0 14px;font-size:16px}#conv-overlay .end{align-self:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:14px;padding:12px 26px;font-weight:700;font-size:15px}
