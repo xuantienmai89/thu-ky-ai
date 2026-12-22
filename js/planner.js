@@ -1,5 +1,5 @@
 /*!
- * Thư Ký — Kế hoạch & thói quen (v4.1)
+ * Thư Ký — Kế hoạch & thói quen (v5.0)
  *  Thẻ Hôm nay, Kế hoạch sáng, Khép ngày, cảnh báo quá tải, gợi ý giờ trống, Xả việc, Biên bản đọc bằng giọng, Đôn đốc theo người, việc và lịch lặp lại.
  *  Phần tính toán (calc) chạy trên máy, không gọi AI và kiểm thử được bằng Node.
  */
@@ -67,7 +67,7 @@
         while (due && due <= todayISO && guard++ < 800) due = nextDate(due, t.repeat, anchor);   // bỏ qua các kỳ đã lỡ
         if (!due) return null;
         const n = { ...JSON.parse(JSON.stringify(t)), id: uid('t'), status: 'todo', dueDate: due, repeatDay: anchor, rescheduleCount: 0, completedAt: '', createdAt: new Date().toISOString(), subtasks: (t.subtasks || []).map(s => ({ ...s, done: false })) };
-        ['gcal', 'gcalPending', 'gcalError', 'nextId', 'modifiedAt'].forEach(k => delete n[k]);
+        ['gcal', 'gcalPending', 'gcalError', 'nextId', 'modifiedAt', 'sourceId'].forEach(k => delete n[k]);
         t.nextId = n.id; tasks.unshift(n);
         return n;
     }
@@ -127,6 +127,7 @@
     const row = (box, text, sub, ...bs) => { const d = document.createElement('div'); d.className = 'pl-row'; d.innerHTML = `<div class="g">${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>`; d.append(...bs); box.appendChild(d); return d; };
 
     // ---------- Thẻ Hôm nay ----------
+    const promise = t => t.promisedTo ? `Hứa với ${t.promisedTo} · ` : '';
     function renderCard() {
         const chat = document.getElementById('chat-messages'); if (!chat) return;
         let el = document.getElementById('pl-today');
@@ -137,9 +138,9 @@
         if (load.over) bd.insertAdjacentHTML('beforeend', `<div class="pl-warn">Hôm nay ${hours(load.meet)} họp và khoảng ${hours(load.work)} việc. Nên dời bớt.</div>`);
         const top = topTasks(); if (top.length) row(bd, '⭐ ' + top.map(t => (open(t) ? '' : '✓ ') + t.title).join('  ·  '), 'Việc chính hôm nay');
         const next = ev.find(e => mins(e.time) + (e.duration || 60) > mins(now));
-        if (next) { const rel = related(next); row(bd, `${next.time} ${next.title}`, rel.length ? 'Liên quan: ' + rel.map(r => r.title).join('; ') : (next.location || 'Lịch họp kế tiếp'), ...(rel.length ? [btn('Chuẩn bị', () => prep(next))] : [])); }
-        late.slice(0, 3).forEach(t => row(bd, t.title, `Quá hạn ${Math.abs(getDaysDiff(t.dueDate))} ngày`, btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
-        due.slice(0, 3).forEach(t => row(bd, t.title, 'Hạn hôm nay' + (t.deadline ? ' ' + t.deadline : ''), btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
+        if (next) row(bd, `${next.time} ${next.title}`, next.location || 'Lịch họp kế tiếp', btn('Chuẩn bị', () => ThuKyOffice.prep(next)));
+        late.slice(0, 3).forEach(t => row(bd, t.title, `${promise(t)}Quá hạn ${Math.abs(getDaysDiff(t.dueDate))} ngày`, btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
+        due.slice(0, 3).forEach(t => row(bd, t.title, promise(t) + 'Hạn hôm nay' + (t.deadline ? ' ' + t.deadline : ''), btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         [...new Set(chase.map(d => d.assignee))].slice(0, 3).forEach(n => row(bd, `${n}: ${chase.filter(d => d.assignee === n).length} việc cần đôn đốc`, '', btn('Nhắn nhắc', () => chaseSheet(n))));
         const evening = new Date().getHours() >= 16;
         acts(bd, evening ? btn('🌙 Khép ngày', evening_, 'p') : btn(plan() ? '☀️ Xem lại kế hoạch' : '☀️ Lên kế hoạch', morning, plan() ? '' : 'p'));
@@ -148,11 +149,6 @@
     function collapse() { const el = document.getElementById('pl-today'); if (el?.open) { el.dataset.auto = 1; el.open = false; } }
     const sheetStyle = () => { sheet(''); closeSheet(); };
     function related(ev) { return [...notes.filter(n => !n.isConfidential), ...delegations.filter(open)].map(r => ({ r, s: ThuKyCommands.score(r, ev.title) })).filter(x => x.s >= 1).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.r); }
-    function prep(ev) {
-        const box = sheet(`Chuẩn bị: ${ev.title}`); row(box, `${ev.time}, ${ev.duration || 60} phút`, ev.location);
-        related(ev).forEach(r => row(box, r.title, r.content ? r.content.slice(0, 300) : `@${r.assignee}, hạn ${fmtDateVN(r.dueDate)}`));
-        acts(box, btn('📝 Đọc biên bản cuộc họp này', () => minutes(ev), 'p'));
-    }
     const done = t => change(() => { t.status = 'done'; t.completedAt = new Date().toISOString(); const n = onTaskDone(t); return [`✅ Đã xong: "${t.title}"${n ? `, kỳ sau ${fmtDateVN(n.dueDate)}` : ''}`]; }, 'Dạ xong ạ.');
     const move = (list, date) => change(() => list.map(t => { const o = t.dueDate; if (date > o) t.rescheduleCount = (t.rescheduleCount || 0) + 1; t.dueDate = date; return `✅ "${t.title}": hạn ${fmtDateVN(o)} → ${fmtDateVN(date)}`; }), 'Dạ em đã dời ạ.');
 
@@ -181,6 +177,9 @@
         box.insertAdjacentHTML('beforeend', `<p><b>Hôm nay xong ${today.length} việc</b>${top.length ? `, việc chính đạt ${top.filter(t => !open(t)).length}/${top.length}` : ''}.</p>`);
         today.slice(0, 6).forEach(t => row(box, '✓ ' + t.title));
         if (left.length) { head(box, `Còn dở ${left.length} việc`); left.slice(0, 10).forEach(t => { const r = row(box, t.title, (t.rescheduleCount || 0) >= 3 ? `Đã dời ${t.rescheduleCount} lần, nên giao lại hoặc bỏ` : '', btn('Xong', () => { done(t); r.remove(); }), btn('Dời mai', () => { move([t], tm); r.remove(); })); }); acts(box, btn('Dời hết sang mai', () => { closeSheet(); move(left.filter(open), tm); }, 'p')); }
+        const said = tasks.filter(t => open(t) && t.promisedTo && t.dueDate > todayISO && t.dueDate <= addDays(todayISO, 2)).sort(byUrgency);
+        head(box, 'Lời Sếp đã hứa'); said.forEach(t => row(box, t.title, `${promise(t)}hạn ${fmtDateVN(t.dueDate)}`));
+        row(box, 'Hôm nay Sếp có hứa thêm gì với ai không?', '', btn('🎙 Nói cho em ghi', ramble));
         const ev = events.filter(e => e.date === tm).sort((a, b) => a.time.localeCompare(b.time)), l = dayLoad(events, tasks, tm);
         head(box, 'Ngày mai'); if (l.over) box.insertAdjacentHTML('beforeend', `<div class="pl-warn">Mai đã ${hours(l.meet)} họp và khoảng ${hours(l.work)} việc.</div>`);
         ev.length ? ev.forEach(e => row(box, `${e.time} ${e.title}`)) : row(box, 'Chưa có lịch họp trong Thư Ký');
@@ -230,12 +229,12 @@
     const DONE_RE = /^(?:xong|hết|xong rồi|hết rồi|thế thôi|vậy thôi|lưu lại|thôi)(?: (?:nhé|em|đi|rồi|ạ))*[.!]?$/iu;
 
     // ---------- Xả việc: nói một mạch, danh sách hiện dần, sửa bằng lời ----------
-    const ITEM_SCHEMA = { type: 'ARRAY', items: { type: 'OBJECT', properties: { type: { type: 'STRING', enum: ['task', 'event', 'delegation', 'note'] }, title: { type: 'STRING' }, date: { type: 'STRING' }, time: { type: 'STRING' }, assignee: { type: 'STRING' }, priority: { type: 'STRING' }, repeat: { type: 'STRING', enum: ['none', ...Object.keys(RULES)] } }, required: ['type', 'title'] } };
-    function itemsToActions(list) { return list.map(x => x.type === 'event' ? { type: 'create_event', title: x.title, date: x.date, time: x.time, repeat: x.repeat, location: ' ' } : x.type === 'delegation' && x.assignee ? { type: 'create_delegation', title: x.title, assignee: x.assignee, dueDate: x.date, priority: x.priority } : x.type === 'note' ? { type: 'create_note', title: x.title } : { type: 'create_task', title: x.title, dueDate: x.date, deadline: x.time, priority: x.priority, repeat: x.repeat, isConfidential: x.secret }); }
+    const ITEM_SCHEMA = { type: 'ARRAY', items: { type: 'OBJECT', properties: { type: { type: 'STRING', enum: ['task', 'event', 'delegation', 'note'] }, title: { type: 'STRING' }, date: { type: 'STRING' }, time: { type: 'STRING' }, assignee: { type: 'STRING' }, promisedTo: { type: 'STRING' }, priority: { type: 'STRING' }, repeat: { type: 'STRING', enum: ['none', ...Object.keys(RULES)] } }, required: ['type', 'title'] } };
+    function itemsToActions(list, sourceId) { return list.map(x => x.type === 'event' ? { type: 'create_event', title: x.title, date: x.date, time: x.time, repeat: x.repeat, location: ' ' } : x.type === 'delegation' && x.assignee ? { type: 'create_delegation', title: x.title, assignee: x.assignee, dueDate: x.date, priority: x.priority } : x.type === 'note' ? { type: 'create_note', title: x.title } : { type: 'create_task', title: x.title, dueDate: x.date, deadline: x.time, priority: x.priority, repeat: x.repeat, promisedTo: x.promisedTo, isConfidential: x.secret }).map(a => ({ ...a, sourceId })); }
     function drawItems(host, list, redraw) {
         host.innerHTML = ''; const icon = { task: '✅', event: '📅', delegation: '🤝', note: '📝' };
         list.forEach((x, i) => {
-            const r = row(host, `${x.secret ? '🔒' : icon[x.type]} ${x.title}`, [x.assignee && '@' + x.assignee, x.repeat && x.repeat !== 'none' && '🔁 ' + RULES[x.repeat]].filter(Boolean).join(' '), btn('Bỏ', () => { list.splice(i, 1); redraw(); }));
+            const r = row(host, `${x.secret ? '🔒' : icon[x.type]} ${x.title}`, [x.assignee && '@' + x.assignee, x.promisedTo && '🤝 hứa với ' + x.promisedTo, x.repeat && x.repeat !== 'none' && '🔁 ' + RULES[x.repeat]].filter(Boolean).join(' '), btn('Bỏ', () => { list.splice(i, 1); redraw(); }));
             if (x.type === 'note') return;
             const w = document.createElement('div'); w.style.cssText = 'display:flex;gap:6px;margin-top:6px';
             const d = document.createElement('input'); d.type = 'date'; d.value = Core.validISODate(x.date) ? x.date : ''; d.setAttribute('aria-label', 'Ngày'); d.onchange = () => { x.date = d.value; redraw(); }; w.appendChild(d);
@@ -262,7 +261,7 @@
                 live.textContent = 'Em đang sắp xếp…';
                 try {
                     const secret = list.filter(x => x.secret), cur = list.filter(x => !x.secret);
-                    const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}. Người đã biết: ${contacts.map(c => aiSafeText(c.name)).join(', ')}.\nDANH SÁCH HIỆN CÓ: ${JSON.stringify(cur)}\nLỜI NÓI MỚI (nhận bằng giọng, có thể sai chữ): "${text}"\nTrả về TOÀN BỘ danh sách sau khi cập nhật: thêm các mục mới; nếu lời nói là sửa hoặc bỏ mục cũ thì sửa hoặc bỏ. Giữ nguyên các mục không được nhắc tới. type: task = việc của tôi, event = lịch họp hoặc hẹn có giờ, delegation = giao cho người khác (assignee), note = điều cần nhớ. date dạng YYYY-MM-DD, time HH:MM, chỉ điền khi được nói tới, KHÔNG đoán. title ngắn gọn, không chứa ngày giờ.` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { items: ITEM_SCHEMA }, required: ['items'] } } }, 1, { fast: true });
+                    const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}. Người đã biết: ${contacts.map(c => aiSafeText(c.name)).join(', ')}.\nDANH SÁCH HIỆN CÓ: ${JSON.stringify(cur)}\nLỜI NÓI MỚI (nhận bằng giọng, có thể sai chữ): "${text}"\nTrả về TOÀN BỘ danh sách sau khi cập nhật: thêm các mục mới; nếu lời nói là sửa hoặc bỏ mục cũ thì sửa hoặc bỏ. Giữ nguyên các mục không được nhắc tới. type: task = việc của tôi, event = lịch họp hoặc hẹn có giờ, delegation = giao cho người khác (assignee), note = điều cần nhớ. date dạng YYYY-MM-DD, time HH:MM, chỉ điền khi được nói tới, KHÔNG đoán. title ngắn gọn, không chứa ngày giờ. "Tôi hứa gửi Lan…", "nhận với Hùng sẽ…" → type=task, promisedTo = tên người được hứa.` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { items: ITEM_SCHEMA }, required: ['items'] } } }, 1, { fast: true });
                     const out = safeParseJSON(getAIText(res))?.items; if (!Array.isArray(out)) throw new Error('empty');
                     list.splice(0, list.length, ...out.filter(x => x && x.title), ...secret);
                 } catch (e) { list.push({ type: 'task', title: text }); showToast('AI chưa trả lời, em giữ nguyên câu nói thành một việc.', 'info'); }   // không bao giờ làm mất lời đã nói
@@ -280,17 +279,18 @@
         ThuKyVoice.end(); if (!ev?.title) ev = events.find(e => e.date === todayISO && mins(e.time) <= mins(nowHM()) && mins(e.time) + (e.duration || 60) + 60 > mins(nowHM()));
         const box = sheet('Đọc biên bản'); box.insertAdjacentHTML('beforeend', `<input id="pl-mt" aria-label="Tên cuộc họp" value="${esc(ev ? ev.title : 'Biên bản ' + nowLabel())}"><p style="margin:8px 0">Đọc các ý chính sau cuộc họp. Lời Sếp đọc luôn được giữ nguyên văn. Có thể gõ sửa trực tiếp.</p><textarea rows="9" aria-label="Nội dung"></textarea><div class="pl-live" aria-live="polite"></div>`);
         const ta = box.querySelector('textarea'), live = box.querySelector('.pl-live'), title = () => box.querySelector('#pl-mt').value.trim() || 'Biên bản';
+        const met = t => ({ title: t, date: ev?.date || todayISO, ...(ev?.id ? { eventId: ev.id } : {}), ...(ev?.seriesId ? { seriesId: ev.seriesId } : {}) });
         const add = t => { ta.value = (ta.value.trim() + '\n' + t.charAt(0).toUpperCase() + t.slice(1)).trim(); ta.scrollTop = 1e6; };
         const micB = btn('⏸ Dừng nghe', () => micB.dataset.on ? L.stop() : L.resume());
-        const raw = async () => { L.stop(); await sleep(1700); if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.needsConfirmSpoken(title() + ' ' + text), t = title(); closeSheet(); change(() => { notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, updatedAt: nowLabel() }); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
+        const raw = async () => { L.stop(); await sleep(1700); if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.needsConfirmSpoken(title() + ' ' + text), t = title(); closeSheet(); change(() => { notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, meeting: met(t), updatedAt: nowLabel() }); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
         const ai = async force => {
             L.stop(); await sleep(1700); const text = ta.value.trim(), t = title(); if (!text) return showToast('Chưa có nội dung.', 'info');
             if (force !== true && Core.needsConfirmSpoken(t + ' ' + text)) return showToast('Biên bản có vẻ chứa dữ liệu khách hàng. Nên chọn "Lưu nguyên văn". Vẫn gửi cho AI?', 'error', { label: 'Vẫn gửi', fn: () => ai(true) });
             live.textContent = 'Em đang viết biên bản…';
             try {
-                const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}.\nViết biên bản họp "${t}" từ lời đọc sau (nhận bằng giọng, có thể sai chữ). Gồm các phần có nội dung: Kết luận, Nội dung chính, Vấn đề còn mở. CHỈ dùng thông tin trong lời đọc, không thêm. Chỗ không chắc ghi [?].\nitems: các việc cần làm. Có người làm rõ ràng thì type="delegation" và assignee; việc của người đọc thì type="task". date YYYY-MM-DD chỉ khi được nói tới.\nLỜI ĐỌC:\n${text}` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { minutes: { type: 'STRING' }, items: ITEM_SCHEMA }, required: ['minutes', 'items'] } } });
+                const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}.\nViết biên bản họp "${t}" từ lời đọc sau (nhận bằng giọng, có thể sai chữ). Gồm các phần có nội dung: Kết luận, Nội dung chính, Vấn đề còn mở. CHỈ dùng thông tin trong lời đọc, không thêm. Chỗ không chắc ghi [?].\nitems: các việc cần làm. Có người làm rõ ràng thì type="delegation" và assignee; việc của người đọc thì type="task", nếu người đọc hứa với ai thì thêm promisedTo = tên người đó. date YYYY-MM-DD chỉ khi được nói tới.\nLỜI ĐỌC:\n${text}` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { minutes: { type: 'STRING' }, items: ITEM_SCHEMA }, required: ['minutes', 'items'] } } });
                 const p = safeParseJSON(getAIText(res)); if (!p?.minutes) throw new Error('empty');
-                review(t, text, p.minutes, (p.items || []).filter(x => x && x.title));
+                review(t, text, p.minutes, (p.items || []).filter(x => x && x.title), met(t));
             } catch (e) { live.textContent = 'AI chưa trả lời. Nội dung vẫn còn nguyên, Sếp có thể lưu nguyên văn.'; }
         };
         acts(box, btn('Viết biên bản', () => ai(), 'p'), btn('Lưu nguyên văn', raw), micB);
@@ -298,12 +298,12 @@
         sheetClose = () => { L.kill(); const left = ta.value.trim(); if (left && !box.dataset.ok) { settings.minutesDraft = { title: title(), text: left, at: Date.now() }; saveAllData(); } };
         const dr = settings.minutesDraft; if (dr && Date.now() - dr.at < 864e5) { ta.value = dr.text; box.querySelector('#pl-mt').value = dr.title; showToast('Em mở lại bản nháp chưa lưu lúc trước.', 'info'); }
     }
-    function review(title, raw, text, items) {
+    function review(title, raw, text, items, meeting) {
         const box = sheet('Xem lại biên bản'); box.insertAdjacentHTML('beforeend', `<b>${esc(title)}</b><textarea rows="10" aria-label="Biên bản">${esc(text)}</textarea>`); const ta = box.querySelector('textarea'), host = document.createElement('div'); head(box, 'Việc cần làm'); box.appendChild(host);
         const draw = () => drawItems(host, items, draw); draw(); delete settings.minutesDraft;
         acts(box, btn('Lưu biên bản và việc', () => {
-            const note = { id: uid('n'), title, tags: 'Biên bản', content: ta.value.trim(), originalContent: raw, pinned: false, isConfidential: false, updatedAt: nowLabel() };
-            const r = ThuKyCommands.apply(itemsToActions(items), title, { before: () => { notes.unshift(note); return [`📝 Đã lưu biên bản "${title}", giữ cả bản gốc`]; } });
+            const note = { id: uid('n'), title, tags: 'Biên bản', content: ta.value.trim(), originalContent: raw, pinned: false, isConfidential: false, meeting, updatedAt: nowLabel() };
+            const r = ThuKyCommands.apply(itemsToActions(items, note.id), title, { before: () => { notes.unshift(note); return [`📝 Đã lưu biên bản "${title}", giữ cả bản gốc`]; } });
             box.dataset.ok = 1; sheetClose = null; closeSheet(); appendChatMessage('ai', 'Dạ em đã lưu biên bản ạ.', r.badges, true, null, { txId: r.txId, local: true }); renderCard();
         }, 'p'), btn('Bỏ', () => { settings.minutesDraft = { title, text: raw, at: Date.now() }; saveAllData(); closeSheet(); }));
     }
@@ -325,5 +325,5 @@
         return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
     }
     function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) saveAllData(); } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }
-    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handleLocal, digest, chaseText, closeSheet };
+    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handleLocal, digest, chaseText, closeSheet, ui: { sheet, btn, acts, head, row, change, done, findPerson, related } };
 })(typeof window !== 'undefined' ? window : globalThis);

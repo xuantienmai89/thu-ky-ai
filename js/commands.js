@@ -14,10 +14,10 @@
     };
     const STOP = new Set('anh em sep toi minh cho cua va la thi ma o tai voi den sang vao ngay gio hom nay mai mot hai ba cai nay kia do nhe nha giup di roi xong doi xoa huy sua them viec lich hop cuoc ghi chu nhac giao cho chieu toi trua tuan thang thu duoc khong co gi nao het lai luc'.split(' '));
     const words = t => fold(t).split(/[^a-z0-9]+/).filter(w => w.length > 1 && !STOP.has(w));
-    const hay = r => ` ${fold([r.title, r.assignee && '@ ' + r.assignee, r.location, r.tags].filter(Boolean).join(' ')).replace(/[^a-z0-9]+/g, ' ')} `;
+    const hay = r => ` ${fold([r.title, r.assignee && '@ ' + r.assignee, r.promisedTo, r.location, r.tags].filter(Boolean).join(' ')).replace(/[^a-z0-9]+/g, ' ')} `;
     // Điểm khớp: đúng dấu được ưu tiên hơn không dấu
     function score(rec, text) {
-        const h = hay(rec), exact = ` ${String([rec.title, rec.assignee, rec.location].filter(Boolean).join(' ')).normalize('NFC').toLowerCase()} `;
+        const h = hay(rec), exact = ` ${String([rec.title, rec.assignee, rec.promisedTo, rec.location].filter(Boolean).join(' ')).normalize('NFC').toLowerCase()} `;
         let s = 0;
         const raw = String(text).normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}]+/u);
         new Set(words(text)).forEach(w => { if (h.includes(` ${w} `)) s += 1; });
@@ -37,7 +37,7 @@
             const ref = k + (++n[k]);
             refs.set(ref, { k, id: r.id });
             const title = aiSafeTitle(r), hit = s > 0 && title !== r.title ? ' (khớp lời nói)' : '', last = lastTouched.includes(r.id) ? ' (vừa thao tác)' : '';
-            if (k === 'T') lines.T.push(`${ref} [${r.status}|${r.priority}${r.dueDate ? '|hạn ' + r.dueDate : ''}${r.deadline ? ' ' + aiSafeText(r.deadline) : ''}] ${title}${hit}${last}`);
+            if (k === 'T') lines.T.push(`${ref} [${r.status}|${r.priority}${r.dueDate ? '|hạn ' + r.dueDate : ''}${r.deadline ? ' ' + aiSafeText(r.deadline) : ''}${r.promisedTo ? '|đã hứa với ' + aiSafeText(r.promisedTo) : ''}] ${title}${hit}${last}`);
             if (k === 'E') lines.E.push(`${ref} ${r.date} ${r.time} (${r.duration || 60}p) ${title}${r.repeat || r.repeatShown ? ' (lặp lại)' : ''}${hit}${last}`);
             if (k === 'D') { const d = getDaysDiff(r.dueDate); lines.D.push(`${ref} @${aiSafeText(r.assignee)}: ${title} [${r.status === 'done' ? 'đã xong' : 'đang chờ'}|hạn ${r.dueDate}${d < 0 && r.status !== 'done' ? '|QUÁ HẠN ' + -d + ' ngày' : ''}]${hit}${last}`); }
             if (k === 'N') lines.N.push(`${ref} (${r.updatedAt || ''}) ${aiSafeText(r.title, r.isConfidential)}: ${snippet(r, ws)}${last}`);
@@ -131,6 +131,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (t.k === 'E') { if (a.duration > 0) p.duration = Math.max(15, a.duration); if (a.location) p.location = a.location; }
         if (a.priority && (t.k === 'T' || t.k === 'D')) p.priority = normalizePriority(a.priority);
         if (a.assignee && t.k === 'D') p.assignee = String(a.assignee).replace(/^@/, '').trim();
+        if (a.promisedTo && t.k === 'T') p.promisedTo = String(a.promisedTo).replace(/^@/, '').trim();
         if (a.content && t.k === 'N') p.content = `${r.content}\n${a.content}`.trim();   // chỉ viết thêm, không bao giờ ghi đè
         if (a.content && t.k === 'D') p.note = [r.note, a.content].filter(Boolean).join('; ');
         if (a.repeat && (t.k === 'T' || t.k === 'E')) {
@@ -143,7 +144,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         op.patch = p;
         return null;
     }
-    const FIELD = { title: 'tên', duration: 'thời lượng', location: 'địa điểm', priority: 'ưu tiên', assignee: 'người làm', content: 'nội dung', note: 'ghi chú' };
+    const FIELD = { title: 'tên', duration: 'thời lượng', location: 'địa điểm', priority: 'ưu tiên', assignee: 'người làm', promisedTo: 'hứa với', content: 'nội dung', note: 'ghi chú' };
     function run(op) {
         const { k, id } = op.target, list = COLL[k].get(), r = list.find(x => x.id === id);
         if (!r) return `❓ Mục "${op.target.rec.title}" không còn nữa.`;
@@ -153,7 +154,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (op.type === 'reopen') { r.status = k === 'D' ? 'waiting' : 'todo'; r.completedAt = ''; if (k === 'T') ThuKyPlanner.onTaskReopen(r); return `↺ Đã mở lại: "${r.title}"`; }
         const old = clone(r), p = { ...op.patch }, rule = p.repeat; delete p.repeat;
         if (k === 'T' && p.dueDate && r.dueDate && p.dueDate > r.dueDate) r.rescheduleCount = (r.rescheduleCount || 0) + 1;
-        if (p.assignee) ensureContactExists(p.assignee);
+        if (p.assignee || p.promisedTo) ensureContactExists(p.assignee || p.promisedTo);
         Object.assign(r, p);
         if (k === 'N') r.updatedAt = nowLabel();
         const parts = [];
@@ -261,6 +262,11 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
                 if (i < 0) { const s = p.options.map(r => words(text + ' ').filter(w => ` ${fold(describe(p.k, r)).replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${w} `)).length), max = Math.max(...s); if (max > 0 && s.filter(x => x === max).length === 1) i = s.indexOf(max); }
                 if (p.options[i]) { say(text); p.pickOne(p.options[i]); return true; }
             }
+            if (p.kind === 'quick') {   // câu hỏi kèm lựa chọn: trả lời bằng lời, bằng số thứ tự hoặc "đồng ý"
+                const m = f.match(/^(?:cai |cuoc |so |chon |thu )*(nhat|dau tien|dau|mot|hai|ba|tu|bon|\d)(?: (?:nhe|em|di|nha))*$/), i = m ? ORD.findIndex(o => o.includes(m[1])) : -1;
+                const o = p.options.find(x => x.re?.test(f)) || (YES.test(f) && p.options.find(x => x.yes)) || p.options[i];
+                if (o) { pending = null; say(text); o.run(); return true; }
+            }
             pending = null;   // Sếp nói sang chuyện khác
         }
         if (/^(?:hoan tac|quay lai|tra lai nhu cu|huy lenh vua roi)(?: (?:di|em|nhe|giup|lenh vua roi))*$/.test(f)) {
@@ -270,12 +276,14 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         }
         const a = f.match(/^(?:thu ky oi |em oi |orion oi |orion )?(hom nay|ngay mai|mai)(?: (?:toi|anh|sep|minh))?(?: (?:co|phai lam|can lam))+ (?:gi|nhung gi|viec gi|lich gi|lich hop gi|nhung viec gi)(?: (?:khong|vay|the|nhi|em|a))*$/);
         if (a) { say(text); appendChatMessage('ai', agenda(a[1] === 'hom nay' ? 0 : 1), [], true, null, { local: true }); return true; }
-        const pl = ThuKyPlanner.handleLocal(f, text);
+        const pl = ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
         if (pl?.opened) return true;
-        if (pl) { say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask }); return true; }
+        if (pl) { if (pl.ask) expect(pl.ask); say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask }); return true; }
         return false;
     }
     function say(text) { appendChatMessage('user', text); }
+    /** Chờ câu trả lời bằng lời cho một câu hỏi có sẵn lựa chọn */
+    function expect(ask) { if (ask?.options?.some(o => o.re || o.yes) || ask?.options?.length > 1) pending = { kind: 'quick', at: Date.now(), options: ask.options }; }
 
-    window.ThuKyCommands = { buildContext, apply, transact, undo, handleLocal, agenda, score, get pending() { return pending; } };
+    window.ThuKyCommands = { buildContext, apply, transact, undo, handleLocal, agenda, score, expect, get pending() { return pending; } };
 })();

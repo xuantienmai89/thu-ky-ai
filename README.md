@@ -4,6 +4,13 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.0
+Ba thói quen giúp Orion làm thư ký tốt hơn, tính ngay trên máy, không gọi AI (`js/office.js`):
+- **Lời Sếp đã hứa:** nói "anh hứa gửi Lan bản kế hoạch thứ Năm" là được ghi, có hạn và được nhắc. Hỏi "anh đang hứa gì với ai", "anh còn nợ Lan gì". Lọc "Tôi đã hứa" trong Công việc. Mục "đã hứa với ai" không được đẩy lên Google Calendar.
+- **Kết luận họp gắn với việc:** việc sinh ra từ biên bản tự nối về cuộc họp. Hỏi "họp hôm thứ Hai chốt gì, xong tới đâu". Sổ tay hiện số việc đã xong. Biên bản Mật chỉ mở trên màn hình, không đọc ra.
+- **Giao ban 1 phút:** nút mặt trời ở đầu app, hoặc nói "giao ban": họp, việc chính, điều đáng lo nhất, một câu cần quyết.
+- Nút "Chuẩn bị" trước họp nay có: lần trước chốt gì, họ còn nợ gì, Sếp đã hứa gì, cần chốt gì.
+
 ## Có gì mới ở v4.4
 - Đổi màu chủ đạo sang xanh nước biển (bảng màu ở `tools/tailwind.config.js`).
 
@@ -32,7 +39,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js` (cần `playwright-core` và Chrome).
 
 ## Bắt đầu
 1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.
