@@ -18,7 +18,9 @@
     const META_KEY = 'thuky_sync_meta_v3';
     const DATA_KEY = 'thuky_workspace_v2';
     const SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+    const DRIVE = 'https://www.googleapis.com/auth/drive.file';   // chỉ xin khi bật sao lưu Drive; chỉ thấy file do app tạo
     const API = 'https://www.googleapis.com/calendar/v3';
+    let driveOK = false;
     const TZ = 'Asia/Ho_Chi_Minh';
     const CAL_NAME = 'Thư Ký';
     const STAMP_FIELDS = new Set(['modifiedAt', 'deviceId', 'gcal', 'gcalPending', 'gcalError']);
@@ -169,10 +171,11 @@
     function getTokenClient() {
         const cid = clientId();
         if (!window.google?.accounts?.oauth2 || !cid) return null;
-        if (tokenClient && tokenClientFor === cid) return tokenClient;
+        const want = settings.driveBackup ? SCOPE + ' ' + DRIVE : SCOPE;
+        if (tokenClient && tokenClientFor === cid + want) return tokenClient;
         tokenClient = google.accounts.oauth2.initTokenClient({
             client_id: cid,
-            scope: SCOPE,
+            scope: want,
             callback: onToken,
             error_callback: err => {
                 setState(pendingCount() ? 'needs_auth' : 'off');
@@ -180,7 +183,7 @@
                 showToast('Không mở được cửa sổ đăng nhập Google. Kiểm tra trình duyệt có chặn popup không.', 'error');
             }
         });
-        tokenClientFor = cid;
+        tokenClientFor = cid + want;
         return tokenClient;
     }
 
@@ -211,6 +214,8 @@
             return;
         }
         token = resp.access_token;
+        driveOK = String(resp.scope || '').includes(DRIVE);
+        if (settings.driveBackup && !driveOK) showToast('Chưa được phép lưu file vào Drive. Kết nối lại và tick quyền Google Drive.', 'error');
         tokenExp = Date.now() + Math.max(60, (Number(resp.expires_in) || 3600) - 60) * 1000;
         authToastShown = false;
         meta.consented = true;
@@ -223,8 +228,9 @@
             persistLocal();
         }
         saveMeta();
-        showToast('Đã kết nối Google Calendar!', 'success');
+        showToast('Đã kết nối Google!', 'success');
         flush();
+        window.ThuKyVault?.auto();
     }
 
     function disconnect() {
@@ -468,6 +474,7 @@
         document.addEventListener('click', function handler(ev) {
             autoArmed = false;
             if (ev.target?.closest?.('#gcal-chip')) return; // chạm vào chip đã tự xử lý
+            if (ev.target?.closest?.('#btn-mic,#btn-conv,#btn-qc-mic,#conv-overlay')) { setTimeout(armAutoReauth, 0); return; } // đang định nói: không chen cửa sổ Google vào
             if (tokenValid() || !enabled() || !pendingCount()) return;
             lastAutoAuth = Date.now();
             const client = getTokenClient();
@@ -545,6 +552,8 @@
         init, onSave, connect, disconnect, flush, markAllPending, onChipClick, loadGIS,
         renderSettingsStatus, pendingCount, isT3,
         get state() { return state; },
+        get connected() { return tokenValid(); },
+        get driveToken() { return tokenValid() && driveOK ? token : null; },
         get meta() { return meta; },
         _eventIdFor: eventIdFor, _buildBody: buildBody
     };

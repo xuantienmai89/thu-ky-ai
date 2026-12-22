@@ -4,13 +4,19 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v4.0
+- **Trò chuyện:** bấm "Trò chuyện với Thư Ký" rồi nói qua lại rảnh tay. Chạm vòng tròn để ngắt lời hoặc gửi ngay; nói "thôi nhé em" để dừng.
+- **Ra lệnh bằng lời:** dời, đổi giờ, hoàn thành, mở lại, xóa; một câu nhiều lệnh; hiện cũ → mới và nút Hoàn tác. Trùng tên thì hỏi, xóa thì xác nhận.
+- **Lưu trọn dữ liệu:** toàn bộ lịch sử chat nằm trên máy (IndexedDB), tự giữ bản sao 14 ngày. Sao lưu lên Google Drive, mã hóa bằng mật khẩu riêng trước khi gửi (`js/vault.js`). Dự án Google Cloud phải bật **Google Drive API**.
+- File "Sao lưu" tải về máy KHÔNG mã hóa.
+
 ## Có gì mới ở v3.7 (vá an toàn)
 - Câu nói có dấu hiệu dữ liệu khách hàng được giữ lại và hỏi trước, chưa gửi cho AI. Tên việc, lịch họp, việc đã giao và ghi chú nhạy cảm được thay bằng mã; số CCCD, tài khoản, điện thoại cũng vậy. Bộ lọc dựa trên từ khóa nên **không bắt được mọi trường hợp**; ảnh gửi cho AI không được kiểm tra.
 - Đồng bộ lịch: không còn mất thay đổi khi sửa trong lúc đang gửi, không để sự kiện ma, không tạo lịch trùng; lỗi được báo trên chip.
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` và `node tests/v4.manual.js` (cần `playwright-core` và Chrome).
 
 ## Bắt đầu
 1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.

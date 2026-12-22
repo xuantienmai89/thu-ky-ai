@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=3.7.0"></script>
+    <script src="js/core.js?v=4.0.0"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -315,6 +315,9 @@
                         <button type="button" onclick="clearChatImage()" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
                     </div>
 
+                    <button type="button" onclick="ThuKyVoice.start()" id="btn-conv" class="w-full mb-2 h-11 rounded-xl bg-[#064E3B] text-white font-bold text-sm flex items-center justify-center gap-1.5 transition shadow-sm">
+                        <i data-lucide="mic" class="w-4 h-4"></i> Trò chuyện với Thư Ký
+                    </button>
                     <form id="chat-form" onsubmit="handleChatSubmit(event)" class="flex items-end gap-1.5 sm:gap-2">
                         <input type="file" id="chat-image-input" accept="image/*" onchange="handleChatImageSelect(event)" class="hidden">
                         <button type="button" onclick="document.getElementById('chat-image-input').click()" class="h-11 w-10 sm:w-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-slate-600 dark:text-slate-300 hover:text-emerald-700 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition flex-shrink-0" title="Đính kèm ảnh hỏi AI (hoặc dán Ctrl+V)">
@@ -323,7 +326,7 @@
                         <button type="button" onclick="toggleVoiceRecognition()" id="btn-mic" class="h-11 w-10 sm:w-11 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-slate-600 dark:text-slate-300 hover:text-emerald-700 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition flex-shrink-0" title="Nhập lệnh bằng giọng nói tiếng Việt">
                             <i data-lucide="mic" id="mic-icon" class="w-4 h-4"></i>
                         </button>
-                        <textarea id="chat-input" rows="2" enterkeyhint="send" placeholder="Nhập lệnh, dán ảnh (Ctrl+V), hoặc hỏi AI..." class="flex-1 min-w-0 resize-none rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 transition bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800" onkeydown="handleChatKeydown(event)" onpaste="handleChatPaste(event)"></textarea>
+                        <textarea id="chat-input" rows="2" enterkeyhint="send" placeholder="Nhập lệnh hoặc hỏi em…" class="flex-1 min-w-0 resize-none rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 transition bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800" onkeydown="handleChatKeydown(event)" onpaste="handleChatPaste(event)"></textarea>
                         <button type="submit" id="chat-send-btn" class="h-11 px-3.5 sm:px-4 rounded-xl bg-[#064E3B] hover:bg-emerald-800 active:scale-95 text-white font-semibold text-sm flex items-center justify-center gap-1.5 transition shadow-sm flex-shrink-0">
                             <i data-lucide="send" class="w-4 h-4"></i>
                         </button>
@@ -1104,7 +1107,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v3.7</span>
+                    <span class="text-[11px] text-emerald-200">v4.0</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1190,6 +1193,21 @@
                     </div>
                 </div>
 
+                <!-- Sao lưu Google Drive (js/vault.js) -->
+                <div class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 space-y-2.5">
+                    <p class="font-bold text-slate-800 dark:text-white">Sao lưu lên Google Drive</p>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">Toàn bộ việc, lịch, ghi chú, trí nhớ và lịch sử chat được <strong>mã hóa ngay trên máy</strong> rồi mới đưa lên Drive của bạn, tối đa 6 giờ một lần khi có phiên Google. <strong>Quên mật khẩu thì không ai mở lại được.</strong></p>
+                    <input type="password" id="set-vault-pass" autocomplete="new-password" placeholder="Mật khẩu sao lưu (từ 8 ký tự)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">
+                    <input type="password" id="set-vault-pass2" autocomplete="new-password" placeholder="Nhập lại mật khẩu" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">
+                    <p id="set-vault-status" class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"></p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="ThuKyVault.enable()" class="px-3 py-2 rounded-xl bg-[#064E3B] text-white font-bold">Bật và sao lưu ngay</button>
+                        <button type="button" onclick="ThuKyVault.openRestore()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold">Khôi phục…</button>
+                        <button type="button" onclick="ThuKyVault.disable()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold">Tắt</button>
+                    </div>
+                    <div id="vault-list" class="hidden space-y-1.5 text-[11px]"></div>
+                </div>
+
                 <!-- Cá nhân hóa Trợ lý -->
                 <div class="space-y-2.5">
                     <h4 class="font-bold text-slate-800 dark:text-white uppercase tracking-wider text-[11px]">Cá nhân hóa Trợ lý</h4>
@@ -1213,7 +1231,7 @@
                     </label>
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                         <input type="checkbox" id="set-voice-autosend" class="rounded text-emerald-700 w-4 h-4">
-                        <span>🎙️ Nói xong tự gửi <span class="text-slate-400">(im lặng khoảng 1 giây là gửi, không cần bấm)</span></span>
+                        <span>🎙️ Nói xong tự gửi <span class="text-slate-400">(im lặng khoảng 2 giây là gửi, không cần bấm)</span></span>
                     </label>
                     <div>
                         <label class="block text-slate-500 mb-1">🔊 Tốc độ giọng đọc</label>
@@ -1390,6 +1408,7 @@
         let delegations = [];
 
         let chatHistory = [];
+        let undoLog = [];   // các thao tác gần đây để Hoàn tác (js/commands.js)
         let weeklyReviews = [];
         let currentWeeklyReport = null;
         let settings = {
@@ -1587,6 +1606,7 @@
                 if (Array.isArray(d.contacts)) contacts = d.contacts;
                 if (Array.isArray(d.weeklyReviews)) weeklyReviews = d.weeklyReviews;
                 if (Array.isArray(d.chatHistory)) chatHistory = d.chatHistory;
+                if (Array.isArray(d.undoLog)) undoLog = d.undoLog;
                 if (d.settings) settings = { ...settings, ...d.settings };
                 return true;
             } catch (e) { return false; }
@@ -1597,6 +1617,7 @@
             updateDashboardStats();
             if (window.ThuKySync) window.ThuKySync.onSave();   // gắn tem v3 + xếp hàng đẩy Google Calendar
             flushLocal();   // ghi ngay, không chờ: iPhone có thể đóng app bất cứ lúc nào
+            window.ThuKyVault?.dailySnap().catch(() => {});
             if (!skipCloud && typeof window.syncWorkspaceToCloud === 'function') {
                 window.syncWorkspaceToCloud();
             }
@@ -2988,12 +3009,15 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             return openAICompatGenerate(p, payload, retries, opts);
         }
 
+        const noFastModels = new Set();
         // Gọi Gemini: key gửi qua header (không lộ trên URL), chỉ thử lại khi lỗi tạm thời (429/5xx/mạng)
         async function geminiGenerate(payload, retries = 2, opts = {}) {
             const key = opts.apiKey ?? getApiKey();
             const model = (opts.provider && opts.provider !== 'gemini') ? getAIModel() : (opts.model ?? getAIModel());
             const notify = opts.quiet ? () => {} : notifyAIError;
             const guard = guardPayload(payload);
+            const thinking = opts.fast && !noFastModels.has(model) ? (/^gemini-3/.test(model) ? { thinkingLevel: 'low' } : (/^gemini-2\.5-flash/.test(model) ? { thinkingBudget: 0 } : null)) : null;
+            if (thinking) guard.safe.generationConfig = { ...(guard.safe.generationConfig || {}), thinkingConfig: thinking };
             if (!key && !IN_GEMINI_CANVAS) {
                 notify('Chưa có Gemini API key — mở Cài đặt để dán key.');
                 throw new Error('NO_API_KEY');
@@ -3020,6 +3044,9 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 }
                 let detail = '';
                 try { detail = (await res.json())?.error?.message || ''; } catch (e) {}
+                if (res.status === 400 && guard.safe.generationConfig?.thinkingConfig && !noFastModels.has(model)) {
+                    noFastModels.add(model); delete guard.safe.generationConfig.thinkingConfig; attempt--; continue;
+                }
                 if ((res.status === 429 || res.status >= 500) && attempt < retries) { await sleep(Math.pow(2, attempt) * 1500); continue; }
                 const m = res.status === 404 ? `Không tìm thấy model "${model}" — đổi model trong Cài đặt` : (AI_HTTP_MSG[res.status] || 'máy chủ đang bận');
                 notify(`Gemini lỗi ${res.status}: ${m}${detail ? ' — ' + detail.slice(0, 120) : ''}`);
@@ -3152,7 +3179,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const place = (settings.userLocation || 'Hà Nội').trim();
             const prompt = `Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')} (giờ Việt Nam). Nơi ở mặc định của người hỏi: ${place}, Việt Nam (dùng khi câu hỏi không nêu địa điểm).
 Hãy tra Google Search để trả lời câu hỏi sau bằng thông tin MỚI NHẤT, bằng tiếng Việt, xưng "em", gọi "${settings.userTitle}".
-${memoryPromptBlock(25)}Yêu cầu: trả lời thẳng vào ý chính trước; nêu số liệu cụ thể kèm thời điểm của số liệu; ngắn gọn, có thể gạch đầu dòng; nếu nguồn mâu thuẫn thì nói rõ; không bịa số khi không tìm thấy.
+${memoryPromptBlock(25)}${ThuKyVoice.active ? 'Câu trả lời sẽ được đọc thành tiếng: 2–4 câu tự nhiên, không markdown, không gạch đầu dòng.\n' : ''}Yêu cầu: trả lời thẳng vào ý chính trước; nêu số liệu cụ thể kèm thời điểm của số liệu; ngắn gọn, có thể gạch đầu dòng; nếu nguồn mâu thuẫn thì nói rõ; không bịa số khi không tìm thấy.
 Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi ý: ${query})` : ''}`;
             const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
             // Ưu tiên model Gemini anh chọn (vd Pro). Gói API miễn phí không cho Gemini 3 tra Google →
@@ -3485,6 +3512,12 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                     </div>
                 </div>`);
             box.scrollTop = box.scrollHeight;
+            if (ThuKyVoice.active) {
+                ThuKyVoice.onAsk({ voice: false, say: 'Câu này có vẻ có dữ liệu khách hàng nên em chưa gửi đi đâu cả. Sếp chọn giúp em nhé.', options: [
+                    { label: 'Lưu thành việc Mật, không qua AI', run: () => { answerSensitive(id, 'local'); ThuKyVoice.onReply('Dạ em đã lưu thành việc Mật.'); } },
+                    { label: 'Bỏ câu này', run: () => { delete sensitiveAsk[id]; document.getElementById(id)?.remove(); ThuKyVoice.onReply('Dạ em bỏ qua câu đó.'); } },
+                    { label: 'Vẫn gửi cho AI', run: () => answerSensitive(id, 'send') }] });
+            }
         }
         function answerSensitive(id, choice) {
             const text = sensitiveAsk[id];
@@ -3496,7 +3529,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 addTaskItem({ title: text, isConfidential: true });
                 showToast('Đã lưu thành việc Mật, chưa có ngày hạn.', 'success', { label: 'Đặt hạn', fn: () => { switchWorkspaceTab('tasks'); openTaskEditor(tasks[0].id); } });
             } else if (choice === 'edit') { input.value = text; input.focus(); }
-            else { input.value = text; sensitiveSendOK = text; handleChatSubmit(); }
+            else { input.value = text; sensitiveSendOK = text; return handleChatSubmit(); }
         }
 
         async function handleChatSubmit(e) {
@@ -3511,6 +3544,11 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             sensitiveSendOK = null;
             if (userText && !sendAnyway && ThuKyCore.needsConfirm(userText)) { inputEl.value = ''; return askSensitiveSend(userText); }
             aiReplyPrivate = sendAnyway;
+            if (userText && !chatAttachedImage && ThuKyCommands.handleLocal(userText)) {
+                inputEl.value = '';
+                if (settings.autoSpeak && !ThuKyVoice.active) speakText(chatHistory.at(-1).text);
+                return;
+            }
 
             const currentImg = chatAttachedImage;
             const promptText = userText || 'Hãy phân tích ảnh này và trích xuất các thông tin quan trọng (lịch họp, đầu việc, giao việc @Tên hoặc ghi chú) giúp tôi.';
@@ -3529,12 +3567,8 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                     strict: 'quyết đoán, ngắn gọn, tập trung cao độ vào hiệu suất và deadline'
                 }[settings.persona] || 'chuẩn mực';
 
-                const openTasks = tasks.filter(t => t.status !== 'done').slice(0, 15)
-                    .map(t => `[${t.status}|${t.priority}${t.dueDate ? '|hạn ' + t.dueDate : ''}] ${aiSafeTitle(t)}`).join('; ');
-                const activeDels = delegations.filter(d => d.status !== 'done').slice(0, 15)
-                    .map(d => `@${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (hạn ${d.dueDate}${getDaysDiff(d.dueDate) < 0 ? ', QUÁ HẠN ' + Math.abs(getDaysDiff(d.dueDate)) + ' ngày' : ''})`).join('; ');
-                const upcomingEvents = events.filter(ev => ev.date >= todayISO).slice(0, 12)
-                    .map(ev => `${ev.date} ${ev.time} (${ev.duration || 60}p) ${aiSafeTitle(ev)}`).join('; ');
+                const dataContext = ThuKyCommands.buildContext(promptText);
+                const talking = ThuKyVoice.active;
 
                 const webOn = settings.webSearch !== 'off';
                 const place = (settings.userLocation || 'Hà Nội').trim();
@@ -3542,12 +3576,16 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
 Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.
 Lịch 8 ngày tới: ${buildDateContext()}.
 Nhân sự đã có hồ sơ: ${contacts.map(c => c.name).join(', ') || 'chưa có'}.
-Việc cá nhân đang mở: ${openTasks || 'Không có'}
-Việc đã giao đang chờ: ${activeDels || 'Không có'}
-Lịch họp sắp tới: ${upcomingEvents || 'Trống'}
+${dataContext}
 
 NHIỆM VỤ:
-Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn tạo mới; với câu hỏi, tra cứu, soạn thảo, phân tích thì để actions rỗng. Bạn CHƯA sửa, dời, hoàn thành hay xóa được mục đã có: nếu được yêu cầu, nói thật là chưa làm được bằng lời và chỉ chỗ sửa trong tab tương ứng, tuyệt đối không nói là đã làm. Lịch họp chưa rõ ngày hoặc giờ thì hỏi lại trong reply, không tự đoán.
+Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn; với câu hỏi, tra cứu, soạn thảo, phân tích, tâm sự thì để actions rỗng.
+SỬA MỤC ĐÃ CÓ: dùng đúng mã đứng đầu mục ở trên (T1, E2, D3, N4) trong trường ref.
+- "dời", "đổi giờ", "chuyển sang", "đổi tên"... -> type="update", ref, và CHỈ các trường thay đổi (date/time cho lịch; dueDate/deadline cho việc; title, location, duration, priority, assignee). Với ghi chú, content là phần VIẾT THÊM vào cuối.
+- "xong rồi", "hoàn thành" -> type="complete". "chưa xong, mở lại" -> type="reopen". "xóa", "hủy" -> type="delete".
+- Không thấy mục khớp, hoặc không chắc là mục nào: KHÔNG tạo action, hỏi lại trong reply. Tuyệt đối không bịa mã. Đừng tạo mục mới khi ý là sửa mục cũ.
+- App sẽ tự thực hiện và báo kết quả, nên reply chỉ cần một câu ngắn, không liệt kê lại. Không nhắc mã T1, E2 trong reply.
+- Lịch họp mới chưa rõ ngày hoặc giờ thì hỏi lại, không tự đoán. Hỏi về dữ liệu cũ (biên bản, việc đã xong) thì trả lời từ các mục và ghi chú ở trên; không có thì nói là không tìm thấy.
 1. Giao việc cho người khác ("giao cho @Hùng...", "nhờ Lan...") -> type="create_delegation": assignee (tên không có @), title, dueDate (YYYY-MM-DD), priority (high|medium|low), channel (Zalo|Email), content (ghi chú cam kết nếu có).
 2. Việc cá nhân -> type="create_task": title, category (Tín dụng/Dự án | Nội bộ | Cá nhân | Khẩn cấp), priority, dueDate (YYYY-MM-DD nếu xác định được), deadline (giờ/ghi chú ngắn, VD "17:00").
 3. Lịch họp/sự kiện -> type="create_event": title, date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.
@@ -3557,9 +3595,10 @@ TRỢ LÝ ĐA NĂNG: ngoài quản lý công việc, hãy trả lời ĐẦY Đ�
 Quy đổi mốc tương đối theo lịch 8 ngày ở trên ("sáng mai" = 09:00 ngày mai, "chiều nay" = 14:00 hôm nay, "cuối tuần" = Thứ Sáu tuần này nếu là hạn chót). Một câu có thể sinh nhiều action.
 Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, được dùng markdown (**đậm**, gạch đầu dòng). Nếu đã tạo action thì xác nhận lại ngắn gọn ngày giờ đã hiểu.${webOn ? `
 TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực hoặc mới hơn hiểu biết của bạn (thời tiết, tin tức, giá vàng, tỷ giá, lãi suất, giá cổ phiếu/VN-Index, kết quả thể thao, giờ mở cửa, sự kiện gần đây, văn bản pháp luật mới, thông tin doanh nghiệp/người cụ thể...) thì điền webSearch = câu truy vấn Google ngắn gọn (tiếng Việt, kèm địa điểm "${place}" nếu hỏi thời tiết mà không nêu nơi, kèm ngày nếu cần) và để reply = "Em đang tra cứu...". KHÔNG được bịa số liệu thời gian thực. Câu hỏi không cần tra cứu thì để webSearch rỗng.` : ''}
-THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng, có nên mang áo mưa/áo ấm... thì điền weatherPlace = tên địa điểm (không nêu nơi thì dùng "${place}"), để webSearch rỗng, reply = "Em đang xem thời tiết...". Câu khác để weatherPlace rỗng.`;
+THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng, có nên mang áo mưa/áo ấm... thì điền weatherPlace = tên địa điểm (không nêu nơi thì dùng "${place}"), để webSearch rỗng, reply = "Em đang xem thời tiết...". Câu khác để weatherPlace rỗng.${talking ? `
+ĐANG TRÒ CHUYỆN BẰNG GIỌNG NÓI: reply sẽ được đọc thành tiếng. Nói như một người thư ký thân tín đang ngồi cạnh: tự nhiên, ấm áp, 1–4 câu ngắn, KHÔNG markdown, KHÔNG gạch đầu dòng, không đọc đường link. Biết hưởng ứng, góp ý thẳng thắn khi thấy chưa ổn, thi thoảng hỏi lại một câu để hiểu thêm, không nịnh. Câu nói nhận bằng giọng nên có thể sai chữ: tự hiểu theo ngữ cảnh, chỗ nào quan trọng mà mơ hồ thì hỏi lại. Câu hỏi cần giải thích dài thì nói ý chính trước rồi hỏi có muốn nghe kỹ hơn không.` : ''}`;
 
-                const contents = buildChatHistoryContents(10);
+                const contents = buildChatHistoryContents(talking ? 20 : 10);
                 const userParts = [{ text: promptText }];
                 if (currentImg) userParts.push({ inlineData: { mimeType: currentImg.mimeType, data: currentImg.base64 } });
                 contents.push({ role: 'user', parts: userParts });
@@ -3582,7 +3621,8 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                     items: {
                                         type: "OBJECT",
                                         properties: {
-                                            type: { type: "STRING", enum: ["create_task", "create_event", "create_note", "create_delegation"] },
+                                            type: { type: "STRING", enum: ["create_task", "create_event", "create_note", "create_delegation", "update", "complete", "reopen", "delete"] },
+                                            ref: { type: "STRING" },
                                             title: { type: "STRING" },
                                             assignee: { type: "STRING" },
                                             dueDate: { type: "STRING" },
@@ -3596,7 +3636,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                             channel: { type: "STRING" },
                                             content: { type: "STRING" }
                                         },
-                                        required: ["type", "title"]
+                                        required: ["type"]
                                     }
                                 }
                             },
@@ -3605,7 +3645,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     }
                 };
 
-                const res = await callGeminiAPI(payload);
+                const res = await callGeminiAPI(payload, 2, { fast: talking });
                 removeLoadingBubble(loadingId);
                 const raw = getAIText(res);
                 const parsed = safeParseJSON(raw);
@@ -3613,10 +3653,16 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     if (raw) { appendChatMessage('ai', raw); return; }
                     throw new Error('Invalid AI response');
                 }
-                const badges = [...applyAIActions(parsed.actions), ...applyMemoryOps(parsed)];
+                const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg });
+                const badges = [...done.badges, ...applyMemoryOps(parsed)];
+                if (done.say) {   // có mục chưa làm được hoặc cần chọn → nói đúng sự thật, bỏ lời hứa của AI
+                    appendChatMessage('ai', done.say, badges, true, null, { txId: done.txId, ask: done.ask });
+                    if (settings.autoSpeak && !talking) speakText(done.say);
+                    return;
+                }
                 const wPlace = typeof parsed.weatherPlace === 'string' ? parsed.weatherPlace.trim() : '';
                 if (wPlace) {
-                    if (badges.length) appendChatMessage('ai', 'Dạ em đã ghi nhận.', badges);
+                    if (badges.length) appendChatMessage('ai', 'Dạ em đã ghi nhận.', badges, true, null, { txId: done.txId });
                     const wId = appendLoadingBubble(`🌤️ Đang xem thời tiết ${wPlace}...`);
                     try {
                         const w = await fetchWeather(wPlace);
@@ -3631,7 +3677,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                         } catch (e) {}
                         removeLoadingBubble(wId);
                         appendChatMessage('ai', text, [], true, null, { sources: [{ title: 'Open-Meteo · ' + w.place, uri: w.link }] });
-                        if (settings.autoSpeak) speakText(text);
+                        if (settings.autoSpeak && !talking) speakText(text);
                     } catch (we) {
                         removeLoadingBubble(wId);
                         appendChatMessage('ai', `Dạ em chưa lấy được thời tiết (${we.message}). ${settings.userTitle} thử lại giúp em ạ.`, [], false);
@@ -3640,13 +3686,13 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                 }
                 const query = typeof parsed.webSearch === 'string' ? parsed.webSearch.trim() : '';
                 if (query && webOn) {
-                    if (badges.length) appendChatMessage('ai', parsed.reply.replace(/em đang tra cứu\.*/i, '').trim() || 'Dạ em đã ghi nhận.', badges);
+                    if (badges.length) appendChatMessage('ai', parsed.reply.replace(/em đang tra cứu\.*/i, '').trim() || 'Dạ em đã ghi nhận.', badges, true, null, { txId: done.txId });
                     const searchId = appendLoadingBubble(`🌐 Đang tra Google: “${query}”...`);
                     try {
                         const r = await webSearchAnswer(promptText, query);
                         removeLoadingBubble(searchId);
                         appendChatMessage('ai', r.text, [], true, null, { sources: r.sources, searchHtml: r.searchHtml });
-                        if (settings.autoSpeak) speakText(r.text);
+                        if (settings.autoSpeak && !talking) speakText(r.text);
                     } catch (se) {
                         removeLoadingBubble(searchId);
                         const quota = /HTTP (400|403|404|429)/.test(se.message);
@@ -3669,8 +3715,8 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     }
                     return;
                 }
-                appendChatMessage('ai', parsed.reply, badges);
-                if (settings.autoSpeak) speakText(parsed.reply);
+                appendChatMessage('ai', parsed.reply, badges, true, null, { txId: done.txId });
+                if (settings.autoSpeak && !talking) speakText(parsed.reply);
             } catch (err) {
                 removeLoadingBubble(loadingId);
                 const msg = err.message === 'NO_API_KEY'
@@ -3813,77 +3859,7 @@ ${pending || 'Trống'}
         // ==========================================
         // 10. GIỌNG NÓI TIẾNG VIỆT & CHAT UI
         // ==========================================
-        // Nhận giọng nói: hiện chữ ngay khi đang nói (interim), tự dừng khi im ~1,2 giây, nói xong tự gửi.
-        // Dùng lại MỘT bộ nhận dạng cho cả phiên để iPhone hạn chế hỏi quyền micrô nhiều lần.
-        let recognition = null;
-        let isRecording = false;
-        const voice = { rec: null, active: null, base: '', finalText: '', silenceTimer: null, gotSpeech: false };
-
-        function getRecognizer() {
-            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SR) return null;
-            if (voice.rec) return voice.rec;
-            const rec = new SR();
-            rec.lang = 'vi-VN';
-            rec.interimResults = true;
-            rec.continuous = false;
-            rec.maxAlternatives = 1;
-            rec.onresult = (ev) => {
-                const cfg = voice.active; if (!cfg) return;
-                let interim = '';
-                for (let i = ev.resultIndex; i < ev.results.length; i++) {
-                    const r = ev.results[i];
-                    if (r.isFinal) voice.finalText += r[0].transcript;
-                    else interim += r[0].transcript;
-                }
-                voice.gotSpeech = true;
-                const el = document.getElementById(cfg.inputId);
-                el.value = (voice.base ? voice.base + ' ' : '') + (voice.finalText + interim).trim();
-                clearTimeout(voice.silenceTimer);
-                voice.silenceTimer = setTimeout(() => { try { rec.stop(); } catch (e) {} }, 1200);
-            };
-            rec.onerror = (ev) => {
-                if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') showToast('Chưa được phép dùng micrô. Vào Cài đặt iPhone → Safari → Micrô → Cho phép.', 'error');
-                else if (ev.error === 'network') showToast('Nhận giọng nói cần mạng — kiểm tra kết nối.', 'error');
-            };
-            rec.onend = () => {
-                clearTimeout(voice.silenceTimer);
-                const cfg = voice.active;
-                voice.active = null;
-                isRecording = false;
-                if (!cfg) return;
-                cfg.btn?.classList.remove('bg-rose-600', 'text-white', 'animate-pulse');
-                const el = document.getElementById(cfg.inputId);
-                el.placeholder = cfg.ph;
-                if (voice.gotSpeech && cfg.onDone && el.value.trim()) cfg.onDone();
-            };
-            voice.rec = rec;
-            return rec;
-        }
-
-        function startVoice(inputId, btnId, onDone) {
-            const rec = getRecognizer();
-            if (!rec) return showToast('Trình duyệt chưa hỗ trợ giọng nói.', 'error');
-            if (voice.active) { try { rec.stop(); } catch (e) {} return; } // bấm lần nữa = dừng
-            const el = document.getElementById(inputId);
-            const btn = document.getElementById(btnId);
-            voice.active = { inputId, btn, onDone, ph: el.placeholder };
-            voice.base = el.value.trim();
-            voice.finalText = '';
-            voice.gotSpeech = false;
-            isRecording = true;
-            btn?.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
-            el.placeholder = '🎙️ Đang nghe... nói xong im lặng là em tự gửi';
-            try { rec.start(); }
-            catch (e) { try { rec.abort(); } catch (x) {} setTimeout(() => { try { rec.start(); } catch (x) { voice.active = null; btn?.classList.remove('bg-rose-600', 'text-white', 'animate-pulse'); } }, 250); }
-            clearTimeout(voice.silenceTimer);
-            voice.silenceTimer = setTimeout(() => { if (!voice.gotSpeech) { try { rec.stop(); } catch (x) {} } }, 7000); // không nói gì 7 giây thì tắt
-        }
-
-        function toggleVoiceRecognition() {
-            startVoice('chat-input', 'btn-mic', () => { if (settings.voiceAutoSend !== false) handleChatSubmit(); });
-        }
-
+        // Nghe, đọc và chế độ Trò chuyện nằm ở js/voice.js
         function toggleAutoSpeak() {
             settings.autoSpeak = !settings.autoSpeak;
             updateAutoSpeakUI();
@@ -3901,17 +3877,6 @@ ${pending || 'Trống'}
             speakText(`Dạ chào ${settings.userTitle}, em đang đọc ở tốc độ ${String(r).replace('.', ',')} lần. Hôm nay ${settings.userTitle} có ba cuộc họp và hai việc cần đôn đốc.`, r);
         }
 
-        function speakText(text, rateOverride) {
-            if (!('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel();
-            const u = new SpeechSynthesisUtterance(String(text || '').replace(/[*#_`>]/g, ''));
-            u.lang = 'vi-VN';
-            const vi = window.speechSynthesis.getVoices().find(v => /^vi/i.test(v.lang));
-            if (vi) u.voice = vi;
-            u.rate = Math.min(2, Math.max(0.5, rateOverride || parseFloat(settings.speechRate) || 1.3));
-            window.speechSynthesis.speak(u);
-        }
-
         let lastUserQuestion = '';
         const chatQStore = {};
         function appendChatMessage(role, text, badges = [], saveToHistory = true, imageDataUrl = null, extras = null) {
@@ -3920,11 +3885,17 @@ ${pending || 'Trống'}
             const searchHtml = typeof extras?.searchHtml === 'string' ? extras.searchHtml : '';
             if (saveToHistory) {
                 const entry = { role, text, badges, ts: Date.now() };
-                if (extras?.priv || (role !== 'user' && aiReplyPrivate)) entry.priv = true;
+                // Câu soạn trên máy có thể chứa tên thật của mục nhạy cảm → không gửi lại cho AI
+                if (extras?.priv || (role !== 'user' && (aiReplyPrivate || ((extras?.local || extras?.ask || extras?.txId) && ThuKyCore.isSensitive(text))))) entry.priv = true;
                 if (sources.length) entry.sources = sources;
                 if (searchHtml) entry.searchHtml = searchHtml.slice(0, 20000);
+                if (extras?.txId) entry.txId = extras.txId;
                 chatHistory.push(entry);
-                if (chatHistory.length > 40) chatHistory = chatHistory.slice(-40);
+                if (chatHistory.length > 40) chatHistory = chatHistory.slice(-40);   // màn hình giữ 40 tin; toàn bộ nằm ở js/vault.js
+                chatHistory.slice(0, -3).forEach(m => delete m.searchHtml);
+                window.ThuKyVault?.archive(entry);
+                if (role !== 'user') window.ThuKyVoice?.onReply(text);
+                if (extras?.ask) window.ThuKyVoice?.onAsk(extras.ask);
                 saveAllData();
             }
             const msgId = uid('m');
@@ -3948,6 +3919,7 @@ ${pending || 'Trống'}
                         <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 shadow-sm max-w-[88%] break-words">
                             ${badgesHTML}
                             <div class="leading-relaxed md-body">${formatMarkdownBasic(text)}</div>
+                            <div data-tools="${msgId}"></div>
                             ${sources.length ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"><span class="text-slate-400 font-semibold">Nguồn:</span>${sources.map((x, i) => `<a href="${escapeHTML(x.uri)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 hover:underline max-w-[11rem] truncate">${i + 1}. ${escapeHTML(x.title || 'Nguồn')}</a>`).join('')}</div>` : ''}
                             ${searchHtml ? `<div class="mt-2 search-chip" data-chip="${msgId}"></div>` : ''}
                             <div class="mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-700 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
@@ -3962,6 +3934,15 @@ ${pending || 'Trống'}
                     </div>
                 `);
             }
+            const tools = container.querySelector(`[data-tools="${msgId}"]`);
+            const addTool = (label, fn, main) => {
+                const b = document.createElement('button');
+                b.type = 'button'; b.textContent = label;
+                b.style.cssText = `display:block;width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;text-align:left;border:1px solid #10b981;${main ? 'background:#064E3B;color:#fff' : 'background:transparent;color:inherit'}`;
+                b.onclick = fn; tools.appendChild(b);
+            };
+            if (tools && extras?.txId && undoLog.some(t => t.id === extras.txId)) addTool('↩ Hoàn tác', () => { if (ThuKyCommands.undo(extras.txId)) tools.innerHTML = '<p style="margin-top:8px;font-size:12px;opacity:.7">Đã hoàn tác</p>'; });
+            if (tools && extras?.ask) extras.ask.options.forEach((o, i) => addTool(o.label, () => { tools.innerHTML = ''; o.run(); }, i === 0));
             if (searchHtml) {
                 // Gợi ý tìm kiếm Google (bắt buộc hiển thị khi dùng Google Search grounding), cách ly CSS bằng Shadow DOM
                 const host = container.querySelector(`[data-chip="${msgId}"]`);
@@ -4029,7 +4010,30 @@ ${pending || 'Trống'}
         function renderChatHistory() {
             document.getElementById('chat-messages').innerHTML = '';
             if (!chatHistory || !chatHistory.length) return clearChat(false);
-            chatHistory.forEach(m => appendChatMessage(m.role, m.text, m.badges || [], false, null, { sources: m.sources, searchHtml: m.searchHtml }));
+            chatHistory.forEach(m => appendChatMessage(m.role, m.text, m.badges || [], false, null, { sources: m.sources, searchHtml: m.searchHtml, txId: m.txId }));
+            addOlderButton(chatHistory[0]?.id);
+        }
+
+        // Nút xem lại tin nhắn cũ hơn (đọc từ kho trên máy)
+        async function addOlderButton(beforeId) {
+            const box = document.getElementById('chat-messages');
+            document.getElementById('chat-older')?.remove();
+            if (!beforeId || !window.ThuKyVault) return;
+            const { items, more } = await ThuKyVault.older(beforeId).catch(() => ({ items: [], more: false }));
+            if (!items.length) return;
+            const b = document.createElement('button');
+            b.id = 'chat-older'; b.type = 'button'; b.textContent = 'Xem tin cũ hơn';
+            b.className = 'w-full py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400';
+            b.onclick = () => {
+                const shown = [...box.children].filter(x => x !== b), h = box.scrollHeight, q = lastUserQuestion;
+                box.innerHTML = '';
+                items.forEach(m => appendChatMessage(m.role, m.text, m.badges || [], false, null, { sources: m.sources }));
+                shown.forEach(x => box.appendChild(x));
+                lastUserQuestion = q;
+                box.scrollTop = box.scrollHeight - h;
+                if (more) addOlderButton(items[0].id);
+            };
+            box.prepend(b);
         }
 
         function applyQuickPrompt(text) {
@@ -4900,6 +4904,7 @@ ${pending || 'Trống'}
             document.getElementById('set-autolock-mins').value = String(settings.autoLockMinutes || 0);
             togglePinInputsVisibility();
             openModal('settings-modal');
+            ThuKyVault.renderStatus();
         }
 
         function togglePinInputsVisibility() {
@@ -5059,9 +5064,9 @@ ${pending || 'Trống'}
         window.addEventListener('pagehide', flushLocal);
         window.addEventListener('beforeunload', flushLocal);
 
-        function exportBackupJSON() {
-            const payload = { tasks, events, notes, delegations, contacts, weeklyReviews, settings, exportedAt: new Date().toISOString() };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        // File này KHÔNG mã hóa: gồm mọi dữ liệu, trí nhớ và toàn bộ lịch sử chat; không có API key
+        async function exportBackupJSON() {
+            const blob = new Blob([JSON.stringify(await ThuKyVault.collect(), null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url; a.download = `ThuKy_Backup_${todayISO}.json`; a.click();
@@ -5087,18 +5092,12 @@ ${pending || 'Trống'}
             e.target.value = '';
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = () => {
+            reader.onload = async () => {
                 try {
-                    const data = JSON.parse(reader.result);
-                    if (!data || (!Array.isArray(data.tasks) && !Array.isArray(data.events) && !Array.isArray(data.notes))) throw new Error('bad');
-                    const backup = JSON.parse(JSON.stringify(window.getWorkspaceSnapshot()));
-                    window.applyWorkspaceSnapshot(data);
-                    saveAllData();
+                    const undoData = await ThuKyVault.restore(JSON.parse(reader.result));
                     closeModal('settings-modal');
-                    showToast(`Đã khôi phục dữ liệu từ ${file.name}.`, 'success', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); showToast('Đã hoàn tác khôi phục.', 'info'); } });
-                } catch (err) {
-                    showToast('File sao lưu không hợp lệ.', 'error');
-                }
+                    showToast(`Đã khôi phục dữ liệu từ ${file.name}.`, 'success', { label: 'Hoàn tác', fn: () => ThuKyVault.restore(undoData).then(() => showToast('Đã hoàn tác khôi phục.', 'info')) });
+                } catch (err) { showToast('File sao lưu không hợp lệ.', 'error'); }
             };
             reader.readAsText(file);
         }
@@ -5118,17 +5117,18 @@ ${pending || 'Trống'}
             resetArmedUntil = 0;
             btn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa dữ liệu';
             const backup = JSON.parse(JSON.stringify(window.getWorkspaceSnapshot()));
+            const vaultSaved = ThuKyVault.wipe().catch(() => null);
             window.applyWorkspaceSnapshot({ tasks: [], events: [], notes: [], delegations: [], contacts: [], weeklyReviews: [], chatHistory: [] });
             saveAllData();
             closeModal('settings-modal');
-            showToast('Đã xóa toàn bộ dữ liệu công việc.', 'info', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); showToast('Đã khôi phục lại dữ liệu.', 'success'); } });
+            showToast('Đã xóa toàn bộ dữ liệu công việc.', 'info', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); vaultSaved.then(v => v && ThuKyVault.putBack(v)); showToast('Đã khôi phục lại dữ liệu.', 'success'); } });
         }
 
         // Cầu nối an toàn cho Firebase Cloud Sync Module
         window.getWorkspaceSnapshot = function () {
             return {
                 tasks, events, notes, delegations, contacts, weeklyReviews, settings,
-                chatHistory: chatHistory.slice(-40)
+                chatHistory: chatHistory.slice(-40), undoLog
             };
         };
 
@@ -5141,6 +5141,7 @@ ${pending || 'Trống'}
             if (Array.isArray(data.contacts)) contacts = data.contacts;
             if (Array.isArray(data.weeklyReviews)) weeklyReviews = data.weeklyReviews;
             if (Array.isArray(data.chatHistory)) chatHistory = data.chatHistory;
+            undoLog = Array.isArray(data.undoLog) ? data.undoLog : [];
             if (data.settings) settings = { ...settings, ...data.settings };
 
             applyTheme(); applyPrivacyShieldUI(); updateAutoSpeakUI(); updateClockAndGreeting();
@@ -5152,6 +5153,7 @@ ${pending || 'Trống'}
             loadLocalWorkspace();   // nạp dữ liệu đã lưu trên máy (nếu có)
             if (window.ThuKySync) window.ThuKySync.init();   // schema v3 + Google Calendar
             loadMemories();
+            ThuKyVault.init().then(() => addOlderButton(chatHistory[0]?.id));
             sortEvents();
             document.getElementById('event-date-input').value = todayISO;
             updateAISubtitle();
@@ -5176,7 +5178,10 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=3.7.0"></script>
+    <script src="js/gcal-sync.js?v=4.0.0"></script>
+    <script src="js/voice.js?v=4.0.0"></script>
+    <script src="js/commands.js?v=4.0.0"></script>
+    <script src="js/vault.js?v=4.0.0"></script>
 
     <!-- ===================================================================== -->
     <!-- FIREBASE CLOUD SYNC ENGINE (ĐỒNG BỘ CẢ DELEGATIONS & CONTACTS)        -->

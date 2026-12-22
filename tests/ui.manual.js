@@ -25,7 +25,7 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
 
     let p = await open(seed);
     // 1. câu thường: gửi được, nhưng ngữ cảnh đã che
-    await say(p, 'Hôm nay tôi có gì?');
+    await say(p, 'Tóm tắt tình hình giúp tôi');
     ok(sent.length === 1 && !/Vidu Xyz|iải ngân đợt/i.test(sent[0]) && /Mục nhạy cảm #/.test(sent[0]), 'ngữ cảnh gửi AI không còn tên khách hàng');
     ok(/quà sinh nhật/.test(sent[0]), 'việc bình thường vẫn được gửi đủ');
     // 2. AI nhắc mã → máy trả đúng tên; lượt sau không gửi lại
