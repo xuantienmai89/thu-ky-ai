@@ -28,6 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
+    <script src="js/core.js?v=3.7.0"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -1103,6 +1104,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
+                    <span class="text-[11px] text-emerald-200">v3.7</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1456,15 +1458,9 @@
             let m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
             if (m) out = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
             else if ((m = str.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) out = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-            if (!out || isNaN(new Date(out + 'T00:00:00'))) return '';
-            return out;
+            return ThuKyCore.validISODate(out) ? out : '';
         }
-        function normalizeTime(v) {
-            const m = String(v || '').trim().match(/^(\d{1,2})(?:[:hH](\d{1,2}))?/);
-            if (!m) return '';
-            const hh = Math.min(23, parseInt(m[1], 10)), mm = Math.min(59, parseInt(m[2] || '0', 10));
-            return `${pad2(hh)}:${pad2(mm)}`;
-        }
+        function normalizeTime(v) { return ThuKyCore.parseTime(v); }   // hiểu "3 giờ chiều", "9 giờ rưỡi"… không chắc thì trả ''
         function normalizePriority(p) {
             const v = String(p || '').toLowerCase();
             if (/high|cao|urgent|khẩn|gấp/.test(v)) return 'high';
@@ -1490,23 +1486,100 @@
             return null;
         }
         // Việc Mật không bị gửi nội dung cho AI khi tổng hợp tự động
-        function aiSafeTitle(t) { return t.isConfidential ? '[Việc mật — đã ẩn nội dung]' : t.title; }
+        // Mục có dấu hiệu dữ liệu khách hàng: gửi mã thay tên; khi AI nhắc lại mã thì máy tự trả đúng tên (chỉ trên máy này).
+        const hiddenTitles = new Map();
+        let aiReplyPrivate = false;   // câu trả lời vừa nhận có chứa nội dung đã che → không gửi lại cho AI ở lượt sau
+        function aiSafeTitle(t) {
+            if (t.isConfidential) return '[Việc mật — đã ẩn nội dung]';
+            if (!ThuKyCore.isSensitive(`${t.title || ''} ${t.location || ''}`)) return t.title;
+            const code = String(t.id).replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
+            hiddenTitles.set(code, t.title);
+            return `[Mục nhạy cảm #${code}]`;
+        }
+        function aiSafeText(text, confidential = false) {
+            return confidential || ThuKyCore.isSensitive(text) ? '[đã ẩn nội dung nhạy cảm]' : String(text || '');
+        }
+        // Cổng cuối: MỌI lệnh gọi AI đều đi qua đây. Số CCCD, tài khoản, MST, điện thoại được thay bằng [SỐ_n] rồi trả lại khi nhận kết quả.
+        function guardPayload(payload) {
+            const masker = ThuKyCore.createMasker();
+            const maskParts = parts => (parts || []).map(x => typeof x.text === 'string' ? { ...x, text: masker.mask(x.text) } : x);
+            const safe = { ...payload, contents: (payload.contents || []).map(c => ({ ...c, parts: maskParts(c.parts) })) };
+            if (payload.systemInstruction) safe.systemInstruction = { ...payload.systemInstruction, parts: maskParts(payload.systemInstruction.parts) };
+            const isJSON = payload.generationConfig?.responseMimeType === 'application/json';
+            const restoreText = text => {
+                const out = masker.unmask(text).replace(/\[?Mục nhạy cảm #([A-Z0-9]{3,5})\]?/g, (m, code) => {
+                    const title = hiddenTitles.get(code);
+                    return title === undefined ? m : (isJSON ? JSON.stringify(title).slice(1, -1) : title);
+                });
+                if (out !== text) aiReplyPrivate = true;
+                return out;
+            };
+            const restore = data => {
+                (data?.candidates || []).forEach(c => (c.content?.parts || []).forEach(x => { if (typeof x.text === 'string') x.text = restoreText(x.text); }));
+                return data;
+            };
+            return { safe, restore };
+        }
+        // Trước khi gửi MỘT nội dung cụ thể cho AI. Mục Mật: chặn hẳn. Nghi nhạy cảm: hỏi, chỉ gửi khi chạm "Vẫn gửi".
+        function allowSendToAI(text, { confidential = false, force = false, retry = null } = {}) {
+            if (confidential) { showToast('Mục này đánh dấu Mật nên Thư Ký không gửi cho AI.', 'info'); return false; }
+            if (force || !ThuKyCore.isSensitive(text)) return true;
+            showToast('Nội dung có vẻ chứa dữ liệu khách hàng/ngân hàng. Vẫn gửi cho AI?', 'error', retry ? { label: 'Vẫn gửi', fn: retry } : null);
+            return false;
+        }
 
         // ---- Lưu trữ cục bộ (localStorage): dữ liệu không mất khi tải lại trang ----
         let persistTimer = null;
+        let storageBlocked = false;   // dữ liệu cũ hỏng mà chưa cất được bản sao → không được ghi đè
+        function setSaveBanner(message) {
+            let el = document.getElementById('save-fail-banner');
+            if (!message) { el?.remove(); return; }
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'save-fail-banner';
+                el.setAttribute('role', 'alert');
+                el.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:70;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:#be123c;color:#fff;font-size:13px;font-weight:700;text-align:center';
+                document.body.appendChild(el);
+            }
+            el.textContent = message;
+        }
+        // Trả về true chỉ khi dữ liệu đã thật sự nằm trên máy
         function flushLocal() {
             clearTimeout(persistTimer);
+            if (typeof window.getWorkspaceSnapshot !== 'function') return false;
+            if (storageBlocked) return false;
             try {
-                if (typeof window.getWorkspaceSnapshot !== 'function') return;
                 localStorage.setItem(LS_DATA_KEY, JSON.stringify({ ...window.getWorkspaceSnapshot(), savedAt: new Date().toISOString() }));
-            } catch (e) { console.warn('Không lưu được localStorage:', e); }
+                setSaveBanner('');
+                return true;
+            } catch (e) {
+                console.warn('Không lưu được localStorage:', e);
+                setSaveBanner('⚠ CHƯA LƯU ĐƯỢC: bộ nhớ của app đã đầy. Đừng tắt app. Vào Cài đặt để xuất bản sao lưu, rồi xóa bớt ghi chú cũ.');
+                return false;
+            }
+        }
+        // Trước lần chạy đầu của v3.7: giữ một bản sao nguyên trạng để quay về được v3.6
+        function backupBeforeV37(raw) {
+            const K = 'thuky_backup_pre_v37';
+            try { if (raw && !localStorage.getItem(K)) localStorage.setItem(K, raw); } catch (e) { console.warn('Không đủ chỗ cho bản sao v3.6', e); }
         }
         function persistLocal() { clearTimeout(persistTimer); persistTimer = setTimeout(flushLocal, 300); }
         function loadLocalWorkspace() {
+            const raw = localStorage.getItem(LS_DATA_KEY);
+            if (!raw) return false;
+            let d;
+            try { d = JSON.parse(raw); if (!d || typeof d !== 'object') throw new Error('rỗng'); }
+            catch (e) {
+                // Dữ liệu hỏng: cất nguyên văn sang chỗ khác, không để lần lưu sau ghi đè mất
+                try { localStorage.setItem('thuky_quarantine_' + Date.now(), raw); }
+                catch (x) { storageBlocked = true; }
+                setSaveBanner(storageBlocked
+                    ? '⚠ Không đọc được dữ liệu đã lưu. App tạm KHÔNG ghi gì để giữ dữ liệu cũ. Đừng xóa app, hãy khôi phục từ bản sao lưu.'
+                    : '⚠ Không đọc được dữ liệu đã lưu. Bản cũ đã được cất riêng, chưa mất. Đừng xóa app, hãy khôi phục từ bản sao lưu.');
+                return false;
+            }
             try {
-                const raw = localStorage.getItem(LS_DATA_KEY);
-                if (!raw) return false;
-                const d = JSON.parse(raw);
+                backupBeforeV37(raw);
                 if (Array.isArray(d.tasks)) tasks = d.tasks;
                 if (Array.isArray(d.events)) events = d.events;
                 if (Array.isArray(d.notes)) notes = d.notes;
@@ -1523,7 +1596,7 @@
         function saveAllData(skipCloud = false) {
             updateDashboardStats();
             if (window.ThuKySync) window.ThuKySync.onSave();   // gắn tem v3 + xếp hàng đẩy Google Calendar
-            persistLocal();
+            flushLocal();   // ghi ngay, không chờ: iPhone có thể đóng app bất cứ lúc nào
             if (!skipCloud && typeof window.syncWorkspaceToCloud === 'function') {
                 window.syncWorkspaceToCloud();
             }
@@ -1770,13 +1843,7 @@
             setTaskStatus(id, order[(order.indexOf(t.status) + 1) % order.length]);
         }
 
-        function deleteTask(id) {
-            const backup = tasks.slice();
-            tasks = tasks.filter(x => x.id !== id);
-            saveAllData();
-            renderTasks();
-            showUndoToast('Đã xóa công việc.', () => { tasks = backup; saveAllData(); renderTasks(); });
-        }
+        function deleteTask(id) { removeWithUndo(() => tasks, id, 'Đã xóa công việc.', renderTasks); }
 
         function toggleTaskExpand(id) {
             if (expandedTasks.has(id)) expandedTasks.delete(id); else expandedTasks.add(id);
@@ -1888,9 +1955,10 @@
         }
 
         // ---- AI chia nhỏ công việc thành bước con ----
-        async function aiBreakdownTask(id) {
+        async function aiBreakdownTask(id, force = false) {
             const t = tasks.find(x => x.id === id);
             if (!t) return;
+            if (!allowSendToAI(t.title, { confidential: t.isConfidential, force, retry: () => aiBreakdownTask(id, true) })) return;
             showToast('Thư Ký đang chia nhỏ công việc...', 'info');
             try {
                 const res = await callGeminiAPI({
@@ -2131,13 +2199,7 @@
             showToast(d.status === 'done' ? 'Đã đánh dấu hoàn thành!' : 'Đã chuyển lại trạng thái Đang chờ.', 'success');
         }
 
-        function deleteDelegation(id) {
-            const backup = delegations.slice();
-            delegations = delegations.filter(x => x.id !== id);
-            saveAllData();
-            renderDelegations();
-            showUndoToast('Đã xóa đầu việc giao.', () => { delegations = backup; saveAllData(); renderDelegations(); });
-        }
+        function deleteDelegation(id) { removeWithUndo(() => delegations, id, 'Đã xóa đầu việc giao.', renderDelegations); }
 
         function updateAssigneeFilterDropdown() {
             const select = document.getElementById('del-filter-assignee');
@@ -2285,6 +2347,10 @@
         async function generateFollowupDraft() {
             const d = delegations.find(x => x.id === currentFollowupId);
             if (!d) return;
+            if (ThuKyCore.isSensitive(`${d.title} ${d.note || ''} ${d.assignee}`)) {   // soạn bằng mẫu trên máy, không gửi AI
+                document.getElementById('followup-draft-text').value = `Chào ${d.assignee}, nhờ bạn cập nhật tiến độ việc "${d.title}" (hạn ${fmtDateVN(d.dueDate)}). Nếu có vướng mắc thì báo sớm để mình cùng xử lý nhé.`;
+                return showToast('Việc này có dữ liệu nhạy cảm: đã soạn bằng mẫu trên máy, không gửi AI.', 'info');
+            }
             const btn = document.getElementById('btn-gen-followup');
             const textarea = document.getElementById('followup-draft-text');
             const origHTML = btn.innerHTML;
@@ -2405,14 +2471,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             showToast(`Đã lưu hồ sơ @${name}!`, 'success');
         }
 
-        function deleteContact(id) {
-            const backup = contacts.slice();
-            contacts = contacts.filter(c => c.id !== id);
-            saveAllData();
-            renderContacts();
-            updateAssigneeFilterDropdown();
-            showUndoToast('Đã xóa hồ sơ nhân sự.', () => { contacts = backup; saveAllData(); renderContacts(); updateAssigneeFilterDropdown(); });
-        }
+        function deleteContact(id) { removeWithUndo(() => contacts, id, 'Đã xóa hồ sơ nhân sự.', () => { renderContacts(); updateAssigneeFilterDropdown(); }); }
 
         function editContactById(id) {
             const c = contacts.find(x => x.id === id);
@@ -2544,9 +2603,9 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const relNotes = notes.filter(n => mentionRegex.test(n.title) || mentionRegex.test(n.content) || mentionRegex.test(n.tags || ''));
 
             const prompt = `Sếp chuẩn bị họp với ${currentContact360Name}. Hãy tóm tắt cực kỳ súc tích (đọc trong 15 giây, chia 3 gạch đầu dòng ngắn: 1. Việc đang nợ/quá hạn, 2. Điểm nghẽn cần hỏi thẳng, 3. Cam kết từ cuộc họp trước) dựa trên dữ liệu sau:
-- Việc đã giao: ${relDels.map(d => `${d.title} (Hạn: ${d.dueDate}, Trạng thái: ${d.status}, Nhắc: ${d.remindCount} lần, Ghi chú: ${d.note})`).join('; ') || 'Không có'}
-- Việc cá nhân liên quan: ${relTasks.map(t => `${t.title} (${t.status})`).join('; ') || 'Không có'}
-- Biên bản/Ghi chú trước: ${relNotes.map(n => `${n.title}: ${n.content}`).join(' | ') || 'Không có'}`;
+- Việc đã giao: ${relDels.map(d => `${aiSafeTitle(d)} (Hạn: ${d.dueDate}, Trạng thái: ${d.status}, Nhắc: ${d.remindCount} lần, Ghi chú: ${aiSafeText(d.note)})`).join('; ') || 'Không có'}
+- Việc cá nhân liên quan: ${relTasks.map(t => `${aiSafeTitle(t)} (${t.status})`).join('; ') || 'Không có'}
+- Biên bản/Ghi chú trước: ${relNotes.map(n => `${aiSafeText(n.title, n.isConfidential)}: ${aiSafeText(n.content, n.isConfidential)}`).join(' | ') || 'Không có'}`;
 
             try {
                 const res = await callGeminiAPI({ contents: [{ parts: [{ text: prompt }] }] });
@@ -2594,13 +2653,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             renderSchedule();
         }
 
-        function deleteEvent(id) {
-            const backup = events.slice();
-            events = events.filter(e => e.id !== id);
-            saveAllData();
-            renderSchedule();
-            showUndoToast('Đã xóa sự kiện.', () => { events = backup; saveAllData(); renderSchedule(); });
-        }
+        function deleteEvent(id) { removeWithUndo(() => events, id, 'Đã xóa sự kiện.', renderSchedule); }
 
         function eventStartDate(ev) {
             const [y, m, d] = ev.date.split('-').map(Number);
@@ -2644,8 +2697,8 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const now = Date.now();
             events.forEach(ev => {
                 const diffMin = (eventStartDate(ev).getTime() - now) / 60000;
-                if (diffMin > 0 && diffMin <= 15 && !notifiedEventIds.has(ev.id)) {
-                    notifiedEventIds.add(ev.id);
+                if (diffMin > 0 && diffMin <= 15 && !notifiedEventIds.has(`${ev.id}|${ev.date}|${ev.time}`)) {
+                    notifiedEventIds.add(`${ev.id}|${ev.date}|${ev.time}`);
                     const msg = `Còn ${Math.ceil(diffMin)} phút: ${ev.title}${ev.location ? ' — ' + ev.location : ''}`;
                     showToast('🔔 ' + msg, 'info');
                     if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
@@ -2844,13 +2897,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             showToast('Đã lưu ghi chú!', 'success');
         }
 
-        function deleteNote(id) {
-            const backup = notes.slice();
-            notes = notes.filter(n => n.id !== id);
-            saveAllData();
-            renderNotes();
-            showUndoToast('Đã xóa ghi chú.', () => { notes = backup; saveAllData(); renderNotes(); });
-        }
+        function deleteNote(id) { removeWithUndo(() => notes, id, 'Đã xóa ghi chú.', renderNotes); }
 
         function renderNotes() {
             const container = document.getElementById('notes-container');
@@ -2870,6 +2917,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                             <p class="text-[11px] text-slate-400 mt-0.5">${escapeHTML(n.updatedAt || '')} ${n.tags ? '• ' + highlightMentionsHTML(n.tags) : ''}</p>
                         </div>
                         <div class="flex items-center gap-1">
+                            ${n.originalContent != null ? `<button onclick="restoreOriginalNote('${n.id}')" class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">↩ Bản gốc</button>` : ''}
                             <button onclick="processNoteWithAI('${n.id}')" id="ai-note-btn-${n.id}" class="px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold flex items-center gap-1 hover:bg-emerald-200 transition">
                                 <i data-lucide="sparkles" class="w-3 h-3"></i> AI Biên bản
                             </button>
@@ -2945,6 +2993,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const key = opts.apiKey ?? getApiKey();
             const model = (opts.provider && opts.provider !== 'gemini') ? getAIModel() : (opts.model ?? getAIModel());
             const notify = opts.quiet ? () => {} : notifyAIError;
+            const guard = guardPayload(payload);
             if (!key && !IN_GEMINI_CANVAS) {
                 notify('Chưa có Gemini API key — mở Cài đặt để dán key.');
                 throw new Error('NO_API_KEY');
@@ -2955,7 +3004,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             for (let attempt = 0; attempt <= retries; attempt++) {
                 let res;
                 try {
-                    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+                    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(guard.safe) });
                 } catch (netErr) {
                     if (attempt < retries) { await sleep(Math.pow(2, attempt) * 1200); continue; }
                     notify('Không kết nối được tới Gemini — kiểm tra mạng.');
@@ -2967,7 +3016,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                         const reason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason;
                         if (reason && reason !== 'STOP') notify(`Gemini không trả lời (lý do: ${reason}).`);
                     }
-                    return data;
+                    return guard.restore(data);
                 }
                 let detail = '';
                 try { detail = (await res.json())?.error?.message || ''; } catch (e) {}
@@ -3007,7 +3056,8 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const key = opts.apiKey ?? getProviderKey(p);
             const model = opts.model ?? getProviderModel(p);
             const notify = opts.quiet ? () => {} : notifyAIError;
-            const { messages, wantJSON, temperature } = geminiToOpenAIMessages(payload);
+            const guard = guardPayload(payload);
+            const { messages, wantJSON, temperature } = geminiToOpenAIMessages(guard.safe);
             const body = { model, messages };
             if (wantJSON) body.response_format = { type: 'json_object' };
             if (temperature != null && !prov.noTemperature) body.temperature = temperature;
@@ -3029,7 +3079,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                     const text = data?.choices?.[0]?.message?.content || '';
                     if (!text) notify(`${prov.label} không trả lời (lý do: ${data?.choices?.[0]?.finish_reason || 'rỗng'}).`);
                     // Trả về đúng hình dạng phản hồi Gemini để mọi chỗ gọi dùng getAIText như cũ
-                    return { candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }], _provider: p, _model: data?.model || model };
+                    return guard.restore({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }], _provider: p, _model: data?.model || model });
                 }
                 let detail = '';
                 try { const j = await res.json(); detail = j?.error?.message || (typeof j?.error === 'string' ? j.error : ''); } catch (e) {}
@@ -3268,7 +3318,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
         let memories = [];
         function loadMemories() { try { memories = JSON.parse(localStorage.getItem(MEM_KEY) || '[]').filter(m => m && m.text); } catch (e) { memories = []; } }
         function saveMemories() { try { localStorage.setItem(MEM_KEY, JSON.stringify(memories)); } catch (e) {} }
-        function memIsSensitive(t) { return !!(window.ThuKySync?.isT3 && window.ThuKySync.isT3({ title: t })); }
+        function memIsSensitive(t) { return ThuKyCore.isSensitive(t); }
         function memNorm(t) { return stripVN(t).replace(/\b(anh|sep|toi|minh)\b/g, '').replace(/\s+/g, ' ').trim(); }
         function addMemory(text, kind = 'fact', source = 'ai') {
             text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 220);
@@ -3363,7 +3413,12 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
         function buildChatHistoryContents(maxTurns = 10) {
             const prior = chatHistory.slice(0, -1).slice(-maxTurns);
             const contents = [];
+            let hidePrev = false;
             prior.forEach(m => {
+                // Câu có dữ liệu nhạy cảm (và câu trả lời kèm theo) không được gửi lại ở các lượt sau
+                const hide = m.role === 'user' ? !!(m.priv || ThuKyCore.needsConfirm(m.text)) : !!(m.priv || hidePrev);
+                if (m.role === 'user') hidePrev = hide;
+                if (hide) m = { ...m, text: '[nội dung nhạy cảm — đã ẩn]' };
                 const role = m.role === 'user' ? 'user' : 'model';
                 const text = String(m.text || '').slice(0, 2000);
                 if (!text) return;
@@ -3386,15 +3441,18 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 if (!act || !act.title) return;
                 if (act.type === 'create_delegation' && act.assignee) {
                     const assignee = String(act.assignee).replace(/^@/, '').trim();
-                    const dueDate = normalizeISODate(act.dueDate) || getOffsetDateISO(2);
+                    const said = normalizeISODate(act.dueDate), dueDate = said || getOffsetDateISO(2);
                     addDelegationItem({ title: act.title, assignee, dueDate, priority: act.priority, channel: act.channel === 'Email' ? 'Email' : 'Zalo', note: act.content || '' });
-                    badges.push(`🤝 Đã giao cho @${assignee}: "${act.title}" (hạn ${fmtDateVN(dueDate)})`);
+                    badges.push(`🤝 Đã giao cho @${assignee}: "${act.title}" (hạn ${fmtDateVN(dueDate)}${said ? '' : ', em tạm đặt'})`);
                 } else if (act.type === 'create_task') {
                     addTaskItem({ title: act.title, category: act.category, priority: act.priority, dueDate: act.dueDate || act.date, deadline: act.deadline || '' });
                     badges.push(`✅ Đã thêm việc: "${act.title}"${normalizeISODate(act.dueDate || act.date) ? ` (hạn ${fmtDateVN(normalizeISODate(act.dueDate || act.date))})` : ''}`);
                 } else if (act.type === 'create_event') {
-                    const date = normalizeISODate(act.date) || todayISO;
-                    const time = normalizeTime(act.time) || '09:00';
+                    const date = normalizeISODate(act.date), time = normalizeTime(act.time);
+                    if (!date || !time) {
+                        badges.push(`❓ Chưa đặt lịch "${act.title}": em chưa rõ ${!date && !time ? 'ngày giờ' : (!date ? 'ngày' : 'giờ')}. ${settings.userTitle} nói lại giúp em.`);
+                        return;
+                    }
                     addEventItem({ title: act.title, date, time, duration: act.duration || 60, location: act.location || 'Phòng họp' });
                     badges.push(`📅 Đã đặt lịch: ${time} ${fmtDateVN(date)} — "${act.title}"`);
                 } else if (act.type === 'create_note') {
@@ -3405,6 +3463,42 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             return badges;
         }
 
+        // Câu nói có dấu hiệu dữ liệu khách hàng: chưa gửi đi đâu cả, hỏi Sếp trước. Câu này không lưu vào lịch sử chat.
+        let sensitiveSendOK = null;
+        const sensitiveAsk = {};
+        function askSensitiveSend(text) {
+            const id = uid('ask');
+            sensitiveAsk[id] = text;
+            const box = document.getElementById('chat-messages');
+            box.insertAdjacentHTML('beforeend', `
+                <div id="${id}" class="flex items-start gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">TK</div>
+                    <div class="bg-white dark:bg-slate-800 border border-amber-300 rounded-2xl px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 shadow-sm max-w-[88%] break-words">
+                        <p class="font-bold">🔒 Em chưa gửi câu này cho AI</p>
+                        <p class="mt-1">Câu này có vẻ chứa dữ liệu khách hàng hoặc ngân hàng:</p>
+                        <p class="mt-1 text-xs text-slate-500 italic">“${escapeHTML(text)}”</p>
+                        <div class="mt-2 flex flex-col gap-1.5 text-xs font-bold">
+                            <button type="button" onclick="answerSensitive('${id}','local')" class="px-3 py-2 rounded-lg bg-[#064E3B] text-white">Lưu thành việc Mật, không qua AI</button>
+                            <button type="button" onclick="answerSensitive('${id}','edit')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Để tôi sửa lại câu</button>
+                            <button type="button" onclick="answerSensitive('${id}','send')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-rose-700 dark:text-rose-300">Vẫn gửi cho AI</button>
+                        </div>
+                    </div>
+                </div>`);
+            box.scrollTop = box.scrollHeight;
+        }
+        function answerSensitive(id, choice) {
+            const text = sensitiveAsk[id];
+            if (text === undefined) return;
+            delete sensitiveAsk[id];
+            document.getElementById(id)?.remove();
+            const input = document.getElementById('chat-input');
+            if (choice === 'local') {
+                addTaskItem({ title: text, isConfidential: true });
+                showToast('Đã lưu thành việc Mật, chưa có ngày hạn.', 'success', { label: 'Đặt hạn', fn: () => { switchWorkspaceTab('tasks'); openTaskEditor(tasks[0].id); } });
+            } else if (choice === 'edit') { input.value = text; input.focus(); }
+            else { input.value = text; sensitiveSendOK = text; handleChatSubmit(); }
+        }
+
         async function handleChatSubmit(e) {
             if (e) e.preventDefault();
             const inputEl = document.getElementById('chat-input');
@@ -3413,10 +3507,15 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             if (sendBtn.disabled) return;
             if (!userText && !chatAttachedImage) return;
 
+            const sendAnyway = sensitiveSendOK === userText && !!userText;
+            sensitiveSendOK = null;
+            if (userText && !sendAnyway && ThuKyCore.needsConfirm(userText)) { inputEl.value = ''; return askSensitiveSend(userText); }
+            aiReplyPrivate = sendAnyway;
+
             const currentImg = chatAttachedImage;
             const promptText = userText || 'Hãy phân tích ảnh này và trích xuất các thông tin quan trọng (lịch họp, đầu việc, giao việc @Tên hoặc ghi chú) giúp tôi.';
 
-            appendChatMessage('user', userText || '[Đã gửi ảnh để AI phân tích]', [], true, currentImg ? currentImg.dataUrl : null);
+            appendChatMessage('user', userText || '[Đã gửi ảnh để AI phân tích]', [], true, currentImg ? currentImg.dataUrl : null, sendAnyway ? { priv: true } : null);
             inputEl.value = '';
             clearChatImage();
             inputEl.disabled = true;
@@ -3433,9 +3532,9 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 const openTasks = tasks.filter(t => t.status !== 'done').slice(0, 15)
                     .map(t => `[${t.status}|${t.priority}${t.dueDate ? '|hạn ' + t.dueDate : ''}] ${aiSafeTitle(t)}`).join('; ');
                 const activeDels = delegations.filter(d => d.status !== 'done').slice(0, 15)
-                    .map(d => `@${d.assignee}: ${d.title} (hạn ${d.dueDate}${getDaysDiff(d.dueDate) < 0 ? ', QUÁ HẠN ' + Math.abs(getDaysDiff(d.dueDate)) + ' ngày' : ''})`).join('; ');
+                    .map(d => `@${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (hạn ${d.dueDate}${getDaysDiff(d.dueDate) < 0 ? ', QUÁ HẠN ' + Math.abs(getDaysDiff(d.dueDate)) + ' ngày' : ''})`).join('; ');
                 const upcomingEvents = events.filter(ev => ev.date >= todayISO).slice(0, 12)
-                    .map(ev => `${ev.date} ${ev.time} (${ev.duration || 60}p) ${ev.title}`).join('; ');
+                    .map(ev => `${ev.date} ${ev.time} (${ev.duration || 60}p) ${aiSafeTitle(ev)}`).join('; ');
 
                 const webOn = settings.webSearch !== 'off';
                 const place = (settings.userLocation || 'Hà Nội').trim();
@@ -3448,7 +3547,7 @@ Việc đã giao đang chờ: ${activeDels || 'Không có'}
 Lịch họp sắp tới: ${upcomingEvents || 'Trống'}
 
 NHIỆM VỤ:
-Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn tạo mới; với câu hỏi, tra cứu, soạn thảo, phân tích thì để actions rỗng.
+Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn tạo mới; với câu hỏi, tra cứu, soạn thảo, phân tích thì để actions rỗng. Bạn CHƯA sửa, dời, hoàn thành hay xóa được mục đã có: nếu được yêu cầu, nói thật là chưa làm được bằng lời và chỉ chỗ sửa trong tab tương ứng, tuyệt đối không nói là đã làm. Lịch họp chưa rõ ngày hoặc giờ thì hỏi lại trong reply, không tự đoán.
 1. Giao việc cho người khác ("giao cho @Hùng...", "nhờ Lan...") -> type="create_delegation": assignee (tên không có @), title, dueDate (YYYY-MM-DD), priority (high|medium|low), channel (Zalo|Email), content (ghi chú cam kết nếu có).
 2. Việc cá nhân -> type="create_task": title, category (Tín dụng/Dự án | Nội bộ | Cá nhân | Khẩn cấp), priority, dueDate (YYYY-MM-DD nếu xác định được), deadline (giờ/ghi chú ngắn, VD "17:00").
 3. Lịch họp/sự kiện -> type="create_event": title, date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.
@@ -3593,10 +3692,10 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
             lucide.createIcons();
 
             const pending = tasks.filter(t => t.status !== 'done').map(t => `- ${aiSafeTitle(t)} (${t.priority}, hạn: ${t.dueDate || t.deadline || 'chưa rõ'}${t.dueDate && getDaysDiff(t.dueDate) < 0 ? ', QUÁ HẠN' : ''})`).join('\n');
-            const todayEvs = events.filter(e => e.date === todayISO).map(e => `- ${e.time}: ${e.title} (${e.location})`).join('\n');
+            const todayEvs = events.filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}${ThuKyCore.isSensitive(`${e.title} ${e.location || ''}`) ? '' : ` (${e.location})`}`).join('\n');
             const activeDels = delegations.filter(d => d.status !== 'done').map(d => {
                 const diff = getDaysDiff(d.dueDate);
-                return `- @${d.assignee}: ${d.title} (${diff < 0 ? `QUÁ HẠN ${Math.abs(diff)} NGÀY` : (diff === 0 ? 'HẠN HÔM NAY' : `còn ${diff} ngày`)})`;
+                return `- @${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (${diff < 0 ? `QUÁ HẠN ${Math.abs(diff)} NGÀY` : (diff === 0 ? 'HẠN HÔM NAY' : `còn ${diff} ngày`)})`;
             }).join('\n');
 
             const prompt = `Viết Báo cáo Giao ban sáng súc tích, chuyên nghiệp cho ${settings.userTitle} hôm nay (${todayISO}) gồm 4 phần rõ ràng:
@@ -3629,7 +3728,7 @@ ${pending || 'Trống'}
             lucide.createIcons();
             try {
                 const pendingTasks = tasks.filter(t => t.status !== 'done').map(t => `- ${aiSafeTitle(t)} (${t.priority}${t.dueDate ? ', hạn ' + t.dueDate : ''})`).join('\n');
-                const todayMeetings = events.filter(e => e.date === todayISO).map(e => `- ${e.time}: ${e.title}`).join('\n');
+                const todayMeetings = events.filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}`).join('\n');
                 const res = await callGeminiAPI({
                     contents: [{ parts: [{ text: `Đề xuất lịch Time-blocking khoa học hôm nay cho ${settings.userTitle}.\nHọp cố định:\n${todayMeetings || 'Trống'}\nViệc cần làm:\n${pendingTasks || 'Trống'}` }] }]
                 });
@@ -3644,9 +3743,20 @@ ${pending || 'Trống'}
             }
         }
 
-        async function processNoteWithAI(noteId) {
-            const note = notes.find(n => n.id === noteId);
+        function restoreOriginalNote(noteId) {
+            const n = notes.find(x => x.id === noteId);
+            if (!n || n.originalContent == null) return;
+            const ai = n.content;
+            n.content = n.originalContent;
+            delete n.originalContent;
+            saveAllData(); renderNotes();
+            showUndoToast('Đã trả lại bản gốc.', () => { const m = notes.find(x => x.id === noteId); if (m) { m.originalContent = m.content; m.content = ai; saveAllData(); renderNotes(); } });
+        }
+
+        async function processNoteWithAI(noteId, force = false) {
+            let note = notes.find(n => n.id === noteId);
             if (!note) return;
+            if (!allowSendToAI(`${note.title} ${note.content}`, { confidential: note.isConfidential, force, retry: () => processNoteWithAI(noteId, true) })) return;
             const btn = document.getElementById(`ai-note-btn-${noteId}`);
             const origHTML = btn.innerHTML;
             btn.disabled = true;
@@ -3679,11 +3789,20 @@ ${pending || 'Trống'}
                 };
                 const res = await callGeminiAPI(payload);
                 const parsed = (safeParseJSON(getAIText(res)) || {});
-                if (parsed.formattedMinutes) note.content = parsed.formattedMinutes;
-                let count = 0;
-                (parsed.actionItems || []).forEach(it => { addTaskItem({ title: it.title, priority: it.priority }); count++; });
+                if (!parsed.formattedMinutes) throw new Error('empty');
+                note = notes.find(n => n.id === noteId);   // ghi chú có thể đã được sửa hoặc xóa trong lúc chờ AI
+                if (!note) return showToast('Ghi chú đã bị xóa trong lúc AI xử lý.', 'info');
+                const before = note.content, hadOriginal = note.originalContent != null, made = [];
+                if (!hadOriginal) note.originalContent = before;   // luôn giữ bản gốc của Sếp
+                note.content = parsed.formattedMinutes;
+                (parsed.actionItems || []).forEach(it => { addTaskItem({ title: it.title, priority: it.priority }); made.push(tasks[0].id); });
                 saveAllData(); renderNotes();
-                showToast(`Đã chuẩn hóa biên bản & thêm ${count} đầu việc!`, 'success');
+                showUndoToast(`Đã chuẩn hóa biên bản & thêm ${made.length} đầu việc. Bản gốc vẫn được giữ.`, () => {
+                    const n = notes.find(x => x.id === noteId);
+                    if (n) { n.content = before; if (!hadOriginal) delete n.originalContent; }
+                    tasks = tasks.filter(t => !made.includes(t.id));
+                    saveAllData(); renderNotes(); renderTasks();
+                });
             } catch (e) {
                 showToast('Không thể xử lý biên bản lúc này.', 'error');
             } finally {
@@ -3801,6 +3920,7 @@ ${pending || 'Trống'}
             const searchHtml = typeof extras?.searchHtml === 'string' ? extras.searchHtml : '';
             if (saveToHistory) {
                 const entry = { role, text, badges, ts: Date.now() };
+                if (extras?.priv || (role !== 'user' && aiReplyPrivate)) entry.priv = true;
                 if (sources.length) entry.sources = sources;
                 if (searchHtml) entry.searchHtml = searchHtml.slice(0, 20000);
                 chatHistory.push(entry);
@@ -4275,9 +4395,10 @@ ${pending || 'Trống'}
             startVoice('qc-input', 'btn-qc-mic', null);
         }
 
-        async function runSmartCapture() {
+        async function runSmartCapture(force = false) {
             const text = document.getElementById('qc-input').value.trim();
             if (!text && !qcAttachedImage) return showToast('Hãy nhập nội dung hoặc đính kèm ảnh.', 'error');
+            if (!allowSendToAI(text, { force: force === true, retry: () => runSmartCapture(true) })) return;
             const btn = document.getElementById('btn-qc-run');
             const origHTML = btn.innerHTML;
             btn.disabled = true;
@@ -4363,6 +4484,20 @@ ${pending || 'Trống'}
             container.appendChild(el);
             while (container.children.length > 3) container.firstElementChild.remove(); // tối đa 3 thông báo
             setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, action ? 6000 : 2800);
+        }
+
+        // Xóa MỘT mục và hoàn tác đúng mục đó, không đụng tới những gì thêm hoặc sửa sau đó
+        function removeWithUndo(getList, id, message, rerender) {
+            const idx = getList().findIndex(x => x.id === id);
+            if (idx < 0) return;
+            const [item] = getList().splice(idx, 1);
+            saveAllData(); rerender();
+            showUndoToast(message, () => {
+                const list = getList();
+                if (!list.some(x => x.id === id)) list.splice(Math.min(idx, list.length), 0, item);
+                if (list === events) sortEvents();
+                saveAllData(); rerender();
+            });
         }
 
         function showUndoToast(message, undoFn) {
@@ -4575,10 +4710,7 @@ ${pending || 'Trống'}
                 showToast('Chọn người phụ trách rồi bấm "Lưu giao việc".', 'info');
                 return;
             } else if (action === 'drop') {
-                const backup = tasks.slice();
-                tasks = tasks.filter(x => x.id !== taskId);
-                saveAllData(); renderTasks(); renderWeeklyReview();
-                showUndoToast('Đã hủy bỏ đầu việc tắc nghẽn.', () => { tasks = backup; saveAllData(); renderTasks(); renderWeeklyReview(); });
+                removeWithUndo(() => tasks, taskId, 'Đã hủy bỏ đầu việc tắc nghẽn.', () => { renderTasks(); renderWeeklyReview(); });
                 return;
             }
             saveAllData(); renderTasks(); renderWeeklyReview();
@@ -4597,9 +4729,9 @@ ${pending || 'Trống'}
 - Tỷ lệ hoàn thành trong kỳ: ${st.doneTasks.length}/${st.doneTasks.length + st.openTasks.length} việc
 - Công việc đã xong trong kỳ: ${st.doneTasks.map(aiSafeTitle).join('; ') || 'Chưa có'}
 - Công việc tồn đọng & dời hạn: ${st.openTasks.map(t => `${aiSafeTitle(t)} (dời ${t.rescheduleCount || 0} lần${t.dueDate ? ', hạn ' + t.dueDate : ''}${t.dueDate && getDaysDiff(t.dueDate) < 0 ? ', QUÁ HẠN' : ''})`).join('; ') || 'Trống'}
-- Giao việc đến hạn trong kỳ (đúng hạn ${st.ontimePct}%): ${st.delsDue.map(d => `@${d.assignee}: ${d.title} (${d.status === 'done' ? 'đã xong' : 'đang chờ'}, hạn ${d.dueDate}, nhắc ${d.remindCount || 0} lần)`).join('; ') || 'Không có'}
-- Toàn bộ việc đã giao còn mở: ${delegations.filter(d => d.status !== 'done').map(d => `@${d.assignee}: ${d.title} (hạn ${d.dueDate})`).join('; ') || 'Không có'}
-- Cuộc họp: ${st.weekEvents.length} cuộc, ${(st.meetingMinutes / 60).toFixed(1)} giờ — ${st.weekEvents.map(e => `${e.date} ${e.time} ${e.title}`).join('; ') || 'Trống'}`;
+- Giao việc đến hạn trong kỳ (đúng hạn ${st.ontimePct}%): ${st.delsDue.map(d => `@${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (${d.status === 'done' ? 'đã xong' : 'đang chờ'}, hạn ${d.dueDate}, nhắc ${d.remindCount || 0} lần)`).join('; ') || 'Không có'}
+- Toàn bộ việc đã giao còn mở: ${delegations.filter(d => d.status !== 'done').map(d => `@${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (hạn ${d.dueDate})`).join('; ') || 'Không có'}
+- Cuộc họp: ${st.weekEvents.length} cuộc, ${(st.meetingMinutes / 60).toFixed(1)} giờ — ${st.weekEvents.map(e => `${e.date} ${e.time} ${aiSafeTitle(e)}`).join('; ') || 'Trống'}`;
 
             try {
                 const payload = {
@@ -5044,7 +5176,7 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js"></script>
+    <script src="js/gcal-sync.js?v=3.7.0"></script>
 
     <!-- ===================================================================== -->
     <!-- FIREBASE CLOUD SYNC ENGINE (ĐỒNG BỘ CẢ DELEGATIONS & CONTACTS)        -->

@@ -4,6 +4,14 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v3.7 (vá an toàn)
+- Câu nói có dấu hiệu dữ liệu khách hàng được giữ lại và hỏi trước, chưa gửi cho AI. Tên việc, lịch họp, việc đã giao và ghi chú nhạy cảm được thay bằng mã; số CCCD, tài khoản, điện thoại cũng vậy. Bộ lọc dựa trên từ khóa nên **không bắt được mọi trường hợp**; ảnh gửi cho AI không được kiểm tra.
+- Đồng bộ lịch: không còn mất thay đổi khi sửa trong lúc đang gửi, không để sự kiện ma, không tạo lịch trùng; lỗi được báo trên chip.
+- Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
+- Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
+
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` (cần `playwright-core` và Chrome).
+
 ## Bắt đầu
 1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.
 2. Vào ⚙️ **Cài đặt → Bộ não AI**, dán **Gemini API key** (lấy tại https://aistudio.google.com/apikey), bấm **Kiểm tra** rồi **Lưu cài đặt**.

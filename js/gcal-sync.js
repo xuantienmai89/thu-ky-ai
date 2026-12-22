@@ -23,7 +23,7 @@
     const CAL_NAME = 'Thư Ký';
     const STAMP_FIELDS = new Set(['modifiedAt', 'deviceId', 'gcal', 'gcalPending', 'gcalError']);
     const TOMBSTONE_TTL_MS = 90 * 24 * 3600 * 1000;
-    const T3_PATTERN = /(\bMST\b|tờ trình|hạn mức|\bTSBĐ\b|\bCIC\b|dư nợ|giải ngân|khoản vay|hồ sơ vay|\b\d{10}(-\d{3})?\b|\b\d{12}\b|\b\d{9,16}\b|\d+([.,]\d+)?\s?(tỷ|triệu|tr\b|VND|vnđ))/i;
+    const Core = window.ThuKyCore;   // nhận diện dữ liệu nhạy cảm & đọc giờ (js/core.js)
 
     let meta = null;
     const baseline = new Map();   // "coll:id" → hash nội dung lần lưu trước
@@ -31,6 +31,9 @@
     let token = null, tokenExp = 0, tokenClient = null, tokenClientFor = '', gisPromise = null;
     let state = 'off';            // off | ok | syncing | pending | needs_auth | error
     let flushing = false, flushTimer = null, lastError = '', authToastShown = false;
+    let inFlight = '';            // khóa đang gửi lên Google
+    let retryDelay = 0;           // giãn dần khi mạng lỗi / Google giới hạn tốc độ
+    let calendarRecreated = false; // mỗi lượt đồng bộ chỉ tạo lại lịch tối đa một lần
 
     // ---------- tiện ích ----------
     const nowISO = () => new Date().toISOString();
@@ -69,7 +72,7 @@
         if (coll === 'delegations') return settings.gcalDelegations !== false && !!rec.dueDate && rec.status !== 'done';
         return false;
     }
-    function isT3(rec) { return !!rec.isConfidential || T3_PATTERN.test(`${rec.title || ''} ${rec.location || ''}`); }
+    function isT3(rec) { return !!rec.isConfidential || Core.isSensitive(`${rec.title || ''} ${rec.location || ''}`); }
     function shortId(id) { return String(id).replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase(); }
 
     // ---------- Schema v3 & outbox ----------
@@ -126,7 +129,7 @@
         [...baseline.keys()].forEach(key => {
             if (seen.has(key)) return;
             baseline.delete(key);
-            const wasPushed = pushed.has(key);
+            const wasPushed = pushed.has(key) || inFlight === key;   // đang gửi dở cũng phải xóa trên Google
             pushed.delete(key);
             if (!meta.tombstones.some(t => t.key === key)) {
                 meta.tombstones.push({ key, deletedAt: hybridNow(), deviceId: meta.deviceId, pending: wasPushed });
@@ -247,9 +250,10 @@
         }
         if (res.status === 401) { token = null; throw Object.assign(new Error('Phiên đăng nhập Google đã hết hạn'), { code: 401 }); }
         if (!res.ok && !allow.includes(res.status)) {
-            let msg = '';
-            try { msg = (await res.json())?.error?.message || ''; } catch (e) { /* bỏ qua */ }
-            throw Object.assign(new Error(msg || 'HTTP ' + res.status), { code: res.status });
+            let msg = '', reason = '';
+            try { const err = (await res.json())?.error; msg = err?.message || ''; reason = err?.errors?.[0]?.reason || ''; } catch (e) { /* bỏ qua */ }
+            const rateLimited = res.status === 429 || (res.status === 403 && /rateLimit|quotaExceeded/i.test(reason + ' ' + msg.replace(/\s+/g, '')));
+            throw Object.assign(new Error(msg || 'HTTP ' + res.status), { code: res.status, rateLimited });
         }
         let data = null;
         if (res.status !== 204) { try { data = await res.json(); } catch (e) { /* rỗng */ } }
@@ -280,12 +284,7 @@
         const dt = new Date(y, m - 1, d, hh, mm + addMin, 0);
         return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}T${pad2(dt.getHours())}:${pad2(dt.getMinutes())}:00`;
     }
-    function timeFromDeadline(text) {
-        const m = String(text || '').match(/(\d{1,2})\s*(?::|h|giờ)\s*(\d{2})?/i);
-        if (!m) return '';
-        const hh = Math.min(23, parseInt(m[1], 10)), mm = Math.min(59, parseInt(m[2] || '0', 10));
-        return `${pad2(hh)}:${pad2(mm)}`;
-    }
+    function timeFromDeadline(text) { return Core.timeInText(text); }
     function appLink() { return location.origin + location.pathname; }
 
     function buildBody(coll, rec, key) {
@@ -312,7 +311,7 @@
         }
         if (coll === 'delegations') {
             // Nhắc đôn đốc việc đã giao: 08:30 ngày đến hạn, nhắc trước 1 ngày và đúng giờ
-            const who = rec.assignee ? `@${rec.assignee}` : 'Việc giao';
+            const who = rec.assignee && !t3 ? `@${rec.assignee}` : 'Việc giao';   // việc nhạy cảm: không lộ cả tên người/đơn vị
             return {
                 ...common,
                 summary: `📌 ${who}: ` + (t3 ? (alias || `Việc giao #${shortId(rec.id)}`) : rec.title),
@@ -331,27 +330,36 @@
         };
     }
 
-    async function upsert(coll, rec, retryCalendar = true) {
+    // Lịch "Thư Ký" có thật sự đã bị xóa trên Google không? (tránh tạo lịch trùng khi chỉ một sự kiện bị thiếu)
+    async function calendarGone(cid) {
+        const r = await gapi('GET', `/calendars/${encodeURIComponent(cid)}`, null, [403, 404, 410]);
+        return r.status === 404 || r.status === 410;
+    }
+
+    async function upsert(coll, rec) {
         const key = coll + ':' + rec.id;
         const cid = await ensureCalendar();
         const body = buildBody(coll, rec, key);
         const eid = body.id;
         const base = `/calendars/${encodeURIComponent(cid)}/events`;
+        const known = rec.gcal && rec.gcal.calendarId === cid;   // sự kiện ghi ở lịch khác (bản sao lưu cũ) → coi như chưa có
         let r;
-        if (!rec.gcal) {
-            r = await gapi('POST', base, body, [404, 409]);
-            if (r.status === 409) r = await gapi('PUT', `${base}/${eid}`, body, [404]);   // đã tồn tại (tạo lặp) → cập nhật
+        if (known) {
+            r = await gapi('PUT', `${base}/${eid}`, body, [404, 410]);
+            if (r.status !== 200) r = await gapi('POST', base, body, [404, 409]);
         } else {
-            r = await gapi('PUT', `${base}/${eid}`, body, [404]);
-            if (r.status === 404 && rec.gcal.calendarId === cid) r = await gapi('POST', base, body, [404, 409]);
+            r = await gapi('POST', base, body, [404, 409]);
+            if (r.status === 409) r = await gapi('PUT', `${base}/${eid}`, body, [404]);   // đã tồn tại (tạo lặp, hoặc vừa Hoàn tác) → cập nhật
         }
-        if (r.status === 404) {
-            // Lịch "Thư Ký" đã bị xóa trên Google → tạo lại một lần
-            if (!retryCalendar) throw Object.assign(new Error('Không tìm thấy lịch "Thư Ký"'), { code: 404 });
-            meta.calendarId = ''; saveMeta();
-            delete rec.gcal;
-            return upsert(coll, rec, false);
+        if (r.status === 404 && !calendarRecreated && await calendarGone(cid)) {
+            calendarRecreated = true;
+            if (meta.calendarId === cid) { meta.calendarId = ''; saveMeta(); }
+            const ncid = await ensureCalendar();
+            // Lịch mới còn trống → mọi mục từng đẩy lên lịch cũ phải đẩy lại
+            [events, tasks, delegations].forEach(arr => arr.forEach(x => { if (x.gcal && x.gcal.calendarId !== ncid) x.gcalPending = true; }));
+            return upsert(coll, rec);
         }
+        if (r.status === 404 || r.status === 409) throw Object.assign(new Error('Google chưa nhận mục này'), { code: r.status });
         rec.gcal = { calendarId: cid, eventId: eid, etag: r.data?.etag || '', updated: r.data?.updated || '' };
         pushed.add(key);
     }
@@ -371,7 +379,7 @@
 
     async function flush() {
         if (!meta || !enabled() || flushing) { renderChip(); return; }
-        if (!pendingCount()) { setState('ok'); return; }
+        if (!pendingCount()) { settle(0); return; }
         if (!tokenValid()) {
             setState('needs_auth');
             if (!authToastShown) {
@@ -381,29 +389,37 @@
             return;
         }
         flushing = true;
+        calendarRecreated = false;
         setState('syncing');
         let fatal = null;
         try {
             const jobs = [];
-            events.forEach(e => { if (e.gcalPending) jobs.push(['events', e]); });
-            tasks.forEach(t => { if (t.gcalPending) jobs.push(['tasks', t]); });
-            delegations.forEach(d => { if (d.gcalPending) jobs.push(['delegations', d]); });
-            for (const [coll, rec] of jobs) {
+            events.forEach(e => { if (e.gcalPending) jobs.push(['events', e.id]); });
+            tasks.forEach(t => { if (t.gcalPending) jobs.push(['tasks', t.id]); });
+            delegations.forEach(d => { if (d.gcalPending) jobs.push(['delegations', d.id]); });
+            for (const [coll, id] of jobs) {
+                // Lấy bản ghi hiện tại: có thể đã bị sửa, xóa hoặc khôi phục trong lúc chờ mạng
+                const rec = collections()[coll].find(x => x.id === id);
+                if (!rec || !rec.gcalPending) continue;
+                const key = coll + ':' + id;
+                const sent = stableHash(rec);
+                inFlight = key;
                 try {
                     if (isPushTarget(coll, rec)) {
                         await upsert(coll, rec);
                     } else if (rec.gcal) {
-                        await removeRemote(coll + ':' + rec.id);   // hoàn thành / bỏ ngày hạn → gỡ khỏi lịch
+                        await removeRemote(key);   // hoàn thành / bỏ ngày hạn → gỡ khỏi lịch
                         delete rec.gcal;
-                        pushed.delete(coll + ':' + rec.id);
+                        pushed.delete(key);
                     }
-                    rec.gcalPending = false;
                     delete rec.gcalError;
+                    // Chỉ coi là xong nếu nội dung KHÔNG đổi trong lúc gửi; nếu đổi thì lượt sau gửi lại
+                    if (stableHash(rec) === sent) rec.gcalPending = false;
                 } catch (e) {
-                    if (e.code === 401 || e.code === 0 || e.code === 429 || e.code >= 500) throw e;
-                    rec.gcalError = e.message;   // lỗi riêng bản ghi: ghi lại, đi tiếp
+                    if (e.code === 401 || e.code === 0 || e.rateLimited || e.code >= 500) throw e;
+                    rec.gcalError = e.message;   // lỗi riêng bản ghi: ghi lại, báo trên chip, đi tiếp
                     rec.gcalPending = false;
-                }
+                } finally { inFlight = ''; }
             }
             for (const t of meta.tombstones.filter(x => x.pending)) {
                 await removeRemote(t.key);
@@ -417,14 +433,29 @@
             saveMeta();
             persistLocal();
         }
-        if (!fatal) { lastError = ''; setState(pendingCount() ? 'pending' : 'ok'); return; }
+        if (!fatal) {
+            retryDelay = 0;
+            const left = pendingCount();
+            settle(left);
+            if (left) scheduleFlush();   // có thay đổi mới trong lúc đang gửi → gửi tiếp
+            return;
+        }
         if (fatal.code === 401) {
             setState('needs_auth');
             if (!authToastShown) { authToastShown = true; showToast('Phiên Google đã hết hạn — chạm để đăng nhập lại.', 'info', { label: 'Đăng nhập', fn: connect }); }
         } else {
             lastError = fatal.message;
             setState('error');
+            retryDelay = Math.min(600e3, retryDelay ? retryDelay * 2 : 30e3);
+            scheduleFlush(retryDelay);
         }
+    }
+
+    function failedRecords() { return [...events, ...tasks, ...delegations].filter(r => r.gcalError); }
+    function settle(left = pendingCount()) {
+        const bad = failedRecords();
+        lastError = bad.length ? `${bad.length} mục chưa lên được lịch: ${bad[0].gcalError}` : '';
+        setState(left ? 'pending' : (bad.length ? 'error' : 'ok'));
     }
 
     // ---------- Giao diện trạng thái ----------
@@ -476,6 +507,7 @@
 
     function onChipClick() {
         if (state === 'error' && lastError) showToast('Lỗi Google Calendar: ' + lastError, 'error');
+        failedRecords().forEach(r => { r.gcalPending = true; });   // chạm vào chip = thử lại cả mục lỗi
         if (!tokenValid()) connect(); else flush();
     }
 
@@ -497,6 +529,11 @@
             delegations.forEach(d => { if (isPushTarget('delegations', d)) d.gcalPending = true; });
             meta.delegationsQueued = true; saveMeta(); persistLocal();
         } else if (!enabled() && meta && !meta.delegationsQueued) { meta.delegationsQueued = true; saveMeta(); }
+        if (meta && !meta.maskV37) {
+            // v3.7 nhận diện nhạy cảm tốt hơn → đẩy lại để che các tên đã lỡ hiện trên Google Calendar
+            [['events', events], ['tasks', tasks], ['delegations', delegations]].forEach(([, arr]) => arr.forEach(r => { if (r.gcal && isT3(r)) r.gcalPending = true; }));
+            meta.maskV37 = true; saveMeta(); persistLocal();
+        }
         if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
         if (clientId()) loadGIS().catch(() => {});
         document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
