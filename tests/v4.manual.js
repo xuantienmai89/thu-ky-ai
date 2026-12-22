@@ -74,6 +74,7 @@ const FAKE = () => {
     reply = () => ({ reply: 'Lan cần thêm hai người.' }); await say(p, 'Lan nói gì về dự án thư viện'); ok(/cần thêm hai người/.test(JSON.stringify(sent.at(-1).systemInstruction)), 'tìm lại được nội dung ghi chú cũ');
     n = sent.length; await say(p, 'mai tôi có gì'); ok(sent.length === n && /09:00 Họp với Hùng/.test(await chat(p)), '"mai tôi có gì" trả lời ngay trên máy');
 
+    n = sent.length; await say(p, 'Orion ơi hôm nay tôi có gì'); ok(sent.length === n, 'gọi "Orion ơi" được hiểu'); await say(p, 'em tên là gì'); ok(/tên là Orion/.test(JSON.stringify(sent.at(-1).systemInstruction)), 'thư ký tên là Orion');
     console.log('— Trò chuyện —'); sent.length = 0;
     const st = s => p.waitForFunction(x => ThuKyVoice.state === x, s, { timeout: 9000 }).then(() => true, () => false);
     reply = () => ({ reply: 'Dạ hôm nay Sếp mệt à? Họp lúc 15:00, **nghỉ** chút đi ạ 😊' });
@@ -100,7 +101,7 @@ const FAKE = () => {
     ok(await G(async () => chatHistory.length === 40 && (await ThuKyVault.collect()).chat.length > 80), 'màn hình 40 tin nhưng kho giữ đủ tất cả');
     await p.reload(); await p.waitForTimeout(700); await G(() => { document.getElementById('toast-container').innerHTML = ''; }); await p.click('#chat-older'); await p.waitForTimeout(200); ok(/tin số 5\b/.test(await chat(p)), 'xem được tin cũ hơn');
     await G(() => { Object.defineProperty(ThuKySync, 'driveToken', { value: 'tok', configurable: true }); addMemory('Anh thích cà phê đen', 'pref', 'user'); openSettingsModal(); document.getElementById('set-vault-pass').value = 'matkhau-dai'; document.getElementById('set-vault-pass2').value = 'matkhau-dai'; });
-    await G(() => ThuKyVault.enable()); ok(drive.files.length === 1 && !/Mua|Hùng|tin số|cà phê/.test(drive.files[0].body), 'file trên Drive đã mã hóa: ' + drive.files[0]?.name); await p.evaluate(() => document.getElementById('set-vault-status').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/v4_drive.png' });
+    await G(() => ThuKyVault.enable()); ok(drive.files.length === 1 && (JSON.parse(drive.files[0].body).format === 'thuky-encrypted' && !/Hùng|tin số|cà phê/.test(drive.files[0].body)), 'file trên Drive đã mã hóa: ' + drive.files[0]?.name); await p.evaluate(() => document.getElementById('set-vault-status').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await p.screenshot({ path: '/tmp/v4_drive.png' });
     await G(() => ThuKyVault.backupNow({ quiet: true })); ok(drive.files.length === 1, 'cùng ngày thì cập nhật, không đẻ thêm file');
     const bad = await p.evaluate(t => ThuKyVault.decrypt(t, 'sai-mat-khau').then(() => 'mở được', e => e.message), drive.files[0].body); ok(/Sai mật khẩu/.test(bad), 'sai mật khẩu thì không mở được');
     const q = await open(); const r = await q.evaluate(async t => { const d = await ThuKyVault.decrypt(t, 'matkhau-dai'); await ThuKyVault.restore(d); return { ev: events.length, mem: memories.length, chat: (await ThuKyVault.collect()).chat.length, key: JSON.stringify(d).includes('SECRETKEY') }; }, drive.files[0].body);

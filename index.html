@@ -112,7 +112,7 @@
                     </div>
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
-                            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate">Thư Ký</h1>
+                            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate">Orion</h1>
                             <span class="hidden sm:inline text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 flex-shrink-0">Executive AI</span>
                         </div>
                         <p id="greeting-text" class="text-[11px] sm:text-xs text-emerald-100/90 mt-0.5 truncate">Xin chào Sếp, chúc một ngày làm việc hiệu quả!</p>
@@ -266,7 +266,7 @@
                         </div>
                         <div>
                             <h2 class="font-bold text-slate-800 dark:text-white text-sm flex items-center gap-1.5">
-                                <span>Trợ lý Điều hành AI</span>
+                                <span>Orion, thư ký của bạn</span>
                                 <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                             </h2>
                             <p id="ai-subtitle" onclick="if(this.classList.contains('underline'))openSettingsModal()" class="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">Tự động giao việc @Tên, tạo việc & đặt lịch</p>
@@ -318,7 +318,7 @@
                     </div>
 
                     <button type="button" onclick="ThuKyVoice.start()" id="btn-conv" class="w-full mb-2 h-11 rounded-xl bg-[#064E3B] text-white font-bold text-sm flex items-center justify-center gap-1.5 transition shadow-sm">
-                        <i data-lucide="mic" class="w-4 h-4"></i> Trò chuyện với Thư Ký
+                        <i data-lucide="mic" class="w-4 h-4"></i> Trò chuyện với Orion
                     </button>
                     <form id="chat-form" onsubmit="handleChatSubmit(event)" class="flex items-end gap-1.5 sm:gap-2">
                         <input type="file" id="chat-image-input" accept="image/*" onchange="handleChatImageSelect(event)" class="hidden">
@@ -1253,10 +1253,10 @@
                     </div>
                 </div>
 
-                <!-- Trí nhớ của Thư Ký -->
+                <!-- Trí nhớ của Orion -->
                 <div class="p-3.5 rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2"><i data-lucide="brain" class="w-4 h-4 text-violet-700 dark:text-violet-400"></i><span class="font-bold text-slate-800 dark:text-white">Trí nhớ của Thư Ký</span><span id="mem-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-600 text-white">0</span></div>
+                        <div class="flex items-center gap-2"><i data-lucide="brain" class="w-4 h-4 text-violet-700 dark:text-violet-400"></i><span class="font-bold text-slate-800 dark:text-white">Trí nhớ của Orion</span><span id="mem-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-600 text-white">0</span></div>
                         <button type="button" onclick="clearAllMemories()" class="text-[11px] text-rose-600 font-semibold">Xóa hết</button>
                     </div>
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
@@ -1268,7 +1268,7 @@
                         <button type="button" onclick="addMemoryManual()" class="px-3 rounded-xl bg-violet-700 text-white font-bold flex-shrink-0">Thêm</button>
                     </div>
                     <div id="mem-list" class="max-h-56 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5"></div>
-                    <p class="text-[10px] text-slate-500">Chỉ lưu trên máy này (không vào sao lưu, Firebase hay Google Calendar). Không bao giờ ghi nhớ dữ liệu khách hàng/ngân hàng. Bấm 👎 dưới câu trả lời để Thư Ký học từ lỗi.</p>
+                    <p class="text-[10px] text-slate-500">Chỉ lưu trên máy này (chỉ rời máy trong bản sao lưu; bản trên Google Drive được mã hóa). Không bao giờ ghi nhớ dữ liệu khách hàng/ngân hàng. Bấm 👎 dưới câu trả lời để Thư Ký học từ lỗi.</p>
                 </div>
 
                 <!-- Bảo mật mã PIN 4 số & Tự động khóa -->
@@ -1544,7 +1544,7 @@
         }
         // Trước khi gửi MỘT nội dung cụ thể cho AI. Mục Mật: chặn hẳn. Nghi nhạy cảm: hỏi, chỉ gửi khi chạm "Vẫn gửi".
         function allowSendToAI(text, { confidential = false, force = false, retry = null } = {}) {
-            if (confidential) { showToast('Mục này đánh dấu Mật nên Thư Ký không gửi cho AI.', 'info'); return false; }
+            if (confidential) { showToast('Mục này đánh dấu Mật nên Orion không gửi cho AI.', 'info'); return false; }
             if (force || !ThuKyCore.isSensitive(text)) return true;
             showToast('Nội dung có vẻ chứa dữ liệu khách hàng/ngân hàng. Vẫn gửi cho AI?', 'error', retry ? { label: 'Vẫn gửi', fn: retry } : null);
             return false;
@@ -1994,7 +1994,7 @@
             const t = tasks.find(x => x.id === id);
             if (!t) return;
             if (!allowSendToAI(t.title, { confidential: t.isConfidential, force, retry: () => aiBreakdownTask(id, true) })) return;
-            showToast('Thư Ký đang chia nhỏ công việc...', 'info');
+            showToast('Orion đang chia nhỏ công việc...', 'info');
             try {
                 const res = await callGeminiAPI({
                     contents: [{ parts: [{ text: `Chia công việc sau thành 3-6 bước con cụ thể, làm được ngay, mỗi bước tối đa 12 từ, tiếng Việt, bắt đầu bằng động từ. Công việc: "${t.title}" (danh mục: ${t.category}). Trả về JSON.` }] }],
@@ -2391,7 +2391,7 @@
             const origHTML = btn.innerHTML;
             btn.disabled = true;
             btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Đang soạn...`;
-            textarea.value = 'Thư Ký đang soạn tin nhắn nhắc tiến độ phù hợp nhất...';
+            textarea.value = 'Orion đang soạn tin nhắn nhắc tiến độ phù hợp nhất...';
             lucide.createIcons();
 
             const diff = getDaysDiff(d.dueDate);
@@ -2628,7 +2628,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             btn.disabled = true;
             btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Đang tổng hợp...`;
             box.classList.remove('hidden');
-            content.innerHTML = 'Thư Ký đang rà soát toàn bộ hồ sơ của @' + escapeHTML(currentContact360Name) + '...';
+            content.innerHTML = 'Orion đang rà soát toàn bộ hồ sơ của @' + escapeHTML(currentContact360Name) + '...';
             lucide.createIcons();
 
             const lower = currentContact360Name.toLowerCase();
@@ -3425,7 +3425,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             showToast('Em đã ghi lại. Sếp nói thêm sai chỗ nào để em nhớ, lần sau làm đúng.', 'info');
         }
 
-        // ---- Trang "Trí nhớ của Thư Ký" trong Cài đặt ----
+        // ---- Trang "Trí nhớ của Orion" trong Cài đặt ----
         function renderMemoryList() {
             const box = document.getElementById('mem-list');
             const count = document.getElementById('mem-count');
@@ -3516,7 +3516,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             const box = document.getElementById('chat-messages');
             box.insertAdjacentHTML('beforeend', `
                 <div id="${id}" class="flex items-start gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">TK</div>
+                    <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">O</div>
                     <div class="bg-white dark:bg-slate-800 border border-amber-300 rounded-2xl px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 shadow-sm max-w-[88%] break-words">
                         <p class="font-bold">🔒 Em chưa gửi câu này cho AI</p>
                         <p class="mt-1">Câu này có vẻ chứa dữ liệu khách hàng hoặc ngân hàng:</p>
@@ -3590,7 +3590,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
 
                 const webOn = settings.webSearch !== 'off';
                 const place = (settings.userLocation || 'Hà Nội').trim();
-                const systemPrompt = `Bạn là "Thư Ký" — Trợ lý Điều hành AI cá nhân của ${settings.userTitle}. Xưng "em", gọi "${settings.userTitle}". Phong cách: ${personaDesc}.
+                const systemPrompt = `Bạn tên là Orion, thư ký riêng của ${settings.userTitle} trong app Thư Ký. Khi được hỏi tên thì xưng là Orion. Giọng nói nhận dạng có thể ghi tên bạn thành "Ô ri ông", "O Ryan", "ori ơn": hiểu là đang gọi bạn. Xưng "em", gọi "${settings.userTitle}". Phong cách: ${personaDesc}.
 Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.
 Lịch 8 ngày tới: ${buildDateContext()}.
 Nhân sự đã có hồ sơ: ${contacts.map(c => c.name).join(', ') || 'chưa có'}.
@@ -3689,7 +3689,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                         let text = w.summary;
                         try { // để AI diễn giải ngắn gọn, trả lời đúng ý câu hỏi
                             const res = await callGeminiAPI({
-                                systemInstruction: { parts: [{ text: `Bạn là Thư Ký, xưng "em", gọi "${settings.userTitle}". Trả lời câu hỏi thời tiết CHỈ dựa trên số liệu được cung cấp, tiếng Việt, 2–5 câu hoặc gạch đầu dòng ngắn, nêu nhiệt độ và khả năng mưa, thêm 1 lời khuyên thực tế (áo mưa, áo ấm, kem chống nắng...). Không bịa số.` }] },
+                                systemInstruction: { parts: [{ text: `Bạn là Orion, thư ký riêng, xưng "em", gọi "${settings.userTitle}". Trả lời câu hỏi thời tiết CHỈ dựa trên số liệu được cung cấp, tiếng Việt, 2–5 câu hoặc gạch đầu dòng ngắn, nêu nhiệt độ và khả năng mưa, thêm 1 lời khuyên thực tế (áo mưa, áo ấm, kem chống nắng...). Không bịa số.` }] },
                                 contents: [{ role: 'user', parts: [{ text: `Câu hỏi: ${promptText}\nBây giờ: ${new Date().toLocaleString('vi-VN')}\nSố liệu Open-Meteo:\n${w.summary}\nTheo giờ (12 giờ tới): ${w.hours.join('; ')}` }] }],
                                 generationConfig: { temperature: 0.3 }
                             }, 1, { quiet: true });
@@ -3719,7 +3719,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                         if (quota) { // vẫn trả lời bằng hiểu biết sẵn có, nói rõ là chưa cập nhật
                             try {
                                 const res = await callGeminiAPI({
-                                    systemInstruction: { parts: [{ text: `Bạn là Thư Ký, xưng "em", gọi "${settings.userTitle}". Bạn KHÔNG truy cập được internet lúc này. Trả lời câu hỏi bằng hiểu biết sẵn có, tiếng Việt, ngắn gọn. Với số liệu thay đổi theo ngày (giá, tỷ giá, thời tiết, tin tức) thì KHÔNG đưa con số hiện tại; chỉ nêu bối cảnh/mốc gần nhất bạn biết kèm năm, và gợi ý nơi xem số liệu chính thức.` }] },
+                                    systemInstruction: { parts: [{ text: `Bạn là Orion, thư ký riêng, xưng "em", gọi "${settings.userTitle}". Bạn KHÔNG truy cập được internet lúc này. Trả lời câu hỏi bằng hiểu biết sẵn có, tiếng Việt, ngắn gọn. Với số liệu thay đổi theo ngày (giá, tỷ giá, thời tiết, tin tức) thì KHÔNG đưa con số hiện tại; chỉ nêu bối cảnh/mốc gần nhất bạn biết kèm năm, và gợi ý nơi xem số liệu chính thức.` }] },
                                     contents: [{ role: 'user', parts: [{ text: promptText }] }]
                                 }, 1, { quiet: true });
                                 const t = getAIText(res);
@@ -3754,7 +3754,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
         async function generateMorningBriefing() {
             openModal('briefing-modal');
             const box = document.getElementById('briefing-content');
-            box.innerHTML = `<div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 py-6 justify-center"><i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Thư Ký đang tổng hợp báo cáo giao ban sáng...</div>`;
+            box.innerHTML = `<div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 py-6 justify-center"><i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Orion đang tổng hợp báo cáo giao ban sáng...</div>`;
             lucide.createIcons();
 
             const pending = tasks.filter(t => t.status !== 'done').map(t => `- ${aiSafeTitle(t)} (${t.priority}, hạn: ${t.dueDate || t.deadline || 'chưa rõ'}${t.dueDate && getDaysDiff(t.dueDate) < 0 ? ', QUÁ HẠN' : ''})`).join('\n');
@@ -3935,7 +3935,7 @@ ${pending || 'Trống'}
                 const badgesHTML = badges.length ? `<div class="mb-2 space-y-1">${badges.map(b => `<div class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">${escapeHTML(b)}</div>`).join('')}</div>` : '';
                 container.insertAdjacentHTML('beforeend', `
                     <div class="flex items-start gap-2">
-                        <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">TK</div>
+                        <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-extrabold">O</div>
                         <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200 shadow-sm max-w-[88%] break-words">
                             ${badgesHTML}
                             <div class="leading-relaxed md-body">${formatMarkdownBasic(text)}</div>
@@ -4003,12 +4003,12 @@ ${pending || 'Trống'}
             showToast('Đã lưu câu trả lời vào Sổ tay!', 'success');
         }
 
-        function appendLoadingBubble(label = 'Thư Ký đang xử lý...') {
+        function appendLoadingBubble(label = 'Orion đang xử lý...') {
             const container = document.getElementById('chat-messages');
             const id = 'load_' + Date.now();
             container.insertAdjacentHTML('beforeend', `
                 <div id="${id}" class="flex items-start gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center text-[11px] font-extrabold">TK</div>
+                    <div class="w-7 h-7 rounded-lg bg-[#064E3B] text-white flex items-center justify-center text-[11px] font-extrabold">O</div>
                     <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 text-xs text-slate-500">${escapeHTML(label)}</div>
                 </div>
             `);
@@ -4024,7 +4024,7 @@ ${pending || 'Trống'}
         function clearChat(resetStorage = true) {
             document.getElementById('chat-messages').innerHTML = '';
             if (resetStorage) { chatHistory = []; saveAllData(); }
-            appendChatMessage('ai', `Dạ chào ${settings.userTitle}! Em là **Thư Ký** điều hành riêng của ${settings.userTitle}.\n\n${settings.userTitle} có thể ra lệnh tự nhiên như:\n• *"Giao cho @Hùng chốt báo cáo tài chính trước thứ 6"*\n• *"Thêm việc duyệt hồ sơ trước 16h chiều nay"*\n• *"Đặt lịch họp giao ban lúc 9h sáng mai"*\n• *"Thời tiết hôm nay thế nào?"* — em tự tra Google${hasAIAccess() ? '' : '\n\n⚠️ **Chưa kết nối Gemini.** Bấm ⚙️ **Cài đặt** → dán API key (lấy miễn phí tại aistudio.google.com/apikey) → **Kiểm tra** → **Lưu cài đặt**.'}`, [], false);
+            appendChatMessage('ai', `Dạ chào ${settings.userTitle}! Em là **Orion**, thư ký riêng của ${settings.userTitle}.\n\n${settings.userTitle} có thể ra lệnh tự nhiên như:\n• *"Giao cho @Hùng chốt báo cáo tài chính trước thứ 6"*\n• *"Thêm việc duyệt hồ sơ trước 16h chiều nay"*\n• *"Đặt lịch họp giao ban lúc 9h sáng mai"*\n• *"Thời tiết hôm nay thế nào?"* — em tự tra Google${hasAIAccess() ? '' : '\n\n⚠️ **Chưa kết nối Gemini.** Bấm ⚙️ **Cài đặt** → dán API key (lấy miễn phí tại aistudio.google.com/apikey) → **Kiểm tra** → **Lưu cài đặt**.'}`, [], false);
         }
 
         function renderChatHistory() {

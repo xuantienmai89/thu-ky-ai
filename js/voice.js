@@ -133,7 +133,7 @@
     window.speakText = (text, rate) => speak(text, { rate });
 
     // ---------- Chế độ Trò chuyện ----------
-    const STOP_RE = /^(?:thôi|dừng|kết thúc|tắt|nghỉ|tạm biệt|chào em|hết rồi|xong rồi)(?: (?:nhé|nha|em|đi|lại|trò chuyện|cuộc trò chuyện|ở đây|em nhé|cảm ơn em|thư ký))*[.!]?$/iu;
+    const STOP_RE = /^(?:thôi|dừng|kết thúc|tắt|nghỉ|tạm biệt|chào em|hết rồi|xong rồi)(?: (?:nhé|nha|em|đi|lại|trò chuyện|cuộc trò chuyện|ở đây|em nhé|cảm ơn em|thư ký|orion))*[.!]?$/iu;
     const conv = { on: false, state: 'idle', quiet: 0, replies: null, lock: null, turn: 0 };
     const VIEW = {
         listening: ['Em đang nghe…', '#10b981', 'Chạm khi nói xong'], thinking: ['Em đang nghĩ…', '#f59e0b', ''],
@@ -152,8 +152,8 @@
 #conv-overlay .opt{display:block;width:100%;text-align:left;margin-top:8px;padding:13px 15px;border-radius:13px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:16px;font-weight:600}`;
         document.head.appendChild(st);
         el = document.createElement('div');
-        el.id = 'conv-overlay'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Trò chuyện với Thư Ký');
-        el.innerHTML = `<div style="font-weight:800;font-size:17px">Trò chuyện với Thư Ký</div><div class="log" aria-live="polite"></div><button type="button" class="orb" id="conv-orb"></button><div class="st" id="conv-state"></div><button type="button" class="end" id="conv-end">Kết thúc</button>`;
+        el.id = 'conv-overlay'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Trò chuyện với Orion');
+        el.innerHTML = `<div style="font-weight:800;font-size:17px">Trò chuyện với Orion</div><div class="log" aria-live="polite"></div><button type="button" class="orb" id="conv-orb"></button><div class="st" id="conv-state"></div><button type="button" class="end" id="conv-end">Kết thúc</button>`;
         document.body.appendChild(el);
         el.querySelector('#conv-orb').onclick = tap;
         el.querySelector('#conv-end').onclick = () => end();

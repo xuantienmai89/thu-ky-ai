@@ -268,7 +268,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             appendChatMessage('ai', undoLog[0] && undo(undoLog[0].id) ? 'Dạ em đã hoàn tác thao tác vừa rồi.' : 'Dạ không có thao tác nào để hoàn tác ạ.', [], true, null, { local: true });
             return true;
         }
-        const a = f.match(/^(?:thu ky oi |em oi )?(hom nay|ngay mai|mai)(?: (?:toi|anh|sep|minh))?(?: (?:co|phai lam|can lam))+ (?:gi|nhung gi|viec gi|lich gi|lich hop gi|nhung viec gi)(?: (?:khong|vay|the|nhi|em|a))*$/);
+        const a = f.match(/^(?:thu ky oi |em oi |orion oi |orion )?(hom nay|ngay mai|mai)(?: (?:toi|anh|sep|minh))?(?: (?:co|phai lam|can lam))+ (?:gi|nhung gi|viec gi|lich gi|lich hop gi|nhung viec gi)(?: (?:khong|vay|the|nhi|em|a))*$/);
         if (a) { say(text); appendChatMessage('ai', agenda(a[1] === 'hom nay' ? 0 : 1), [], true, null, { local: true }); return true; }
         const pl = ThuKyPlanner.handleLocal(f, text);
         if (pl?.opened) return true;

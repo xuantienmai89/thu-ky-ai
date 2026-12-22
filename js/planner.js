@@ -311,10 +311,10 @@
     // ---------- Câu nói mở tính năng, trả lời trên máy ----------
     function handleLocal(f, text) {
         const go = fn => { ThuKyVoice.end(); fn(); return { opened: true }; };
-        if (/^(?:em oi |thu ky oi )?(?:len |lap |xem )?ke hoach (?:hom nay|ngay)(?: (?:di|em|nhe|giup|cho|anh|toi))*$/.test(f)) return go(morning);
-        if (/^(?:em oi )?(?:khep ngay|tong ket (?:ngay|hom nay)|ket thuc ngay)(?: (?:di|em|nhe|hom nay))*$/.test(f)) return go(evening_);
-        if (/^(?:em oi )?(?:xa viec|ghi viec nhanh|toi xa viec)(?: (?:di|em|nhe))*$/.test(f)) return go(ramble);
-        if (/^(?:em oi )?(?:doc|ghi) bien ban(?: (?:di|em|nhe|hop|cuoc hop))*$/.test(f)) return go(() => minutes());
+        if (/^(?:em oi |thu ky oi |orion oi |orion )?(?:len |lap |xem )?ke hoach (?:hom nay|ngay)(?: (?:di|em|nhe|giup|cho|anh|toi))*$/.test(f)) return go(morning);
+        if (/^(?:em oi |orion oi |orion )?(?:khep ngay|tong ket (?:ngay|hom nay)|ket thuc ngay)(?: (?:di|em|nhe|hom nay))*$/.test(f)) return go(evening_);
+        if (/^(?:em oi |orion oi |orion )?(?:xa viec|ghi viec nhanh|toi xa viec)(?: (?:di|em|nhe))*$/.test(f)) return go(ramble);
+        if (/^(?:em oi |orion oi |orion )?(?:doc|ghi) bien ban(?: (?:di|em|nhe|hop|cuoc hop))*$/.test(f)) return go(() => minutes());
         if (/(?:nợ|còn thiếu|chưa làm|chưa xong)(?!\p{L}).*(?<!\p{L})gì(?!\p{L})/iu.test(text.normalize('NFC')) || /^(?:viec|cong viec|tinh hinh) cua\b/.test(f)) { const n = findPerson(text); if (n) return { reply: owesText(n), ask: owes(n).length ? { voice: true, say: owesText(n), options: [{ label: `Soạn tin nhắc ${n}`, run: () => { ThuKyVoice.end(); chaseSheet(n); } }] } : null }; }
         const m = f.match(/^(?:em )?(?:soan tin |nhan )?(?:nhac|don doc|nhan nhac) (.+)$/); if (m && m[1].split(' ').length <= 3) { const n = findPerson(text); if (n && owes(n).length && fold(n) === m[1].replace(/ (?:di|em|nhe|giup)$/, '')) return go(() => chaseSheet(n)); }
         return null;
