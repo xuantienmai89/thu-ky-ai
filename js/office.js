@@ -257,5 +257,5 @@
         }
         return null;
     }
-    root.ThuKyOffice = { ...calc, askFor, briefNow, prep, minutesSheet, handleLocal };
+    root.ThuKyOffice = { ...calc, askFor, briefNow, prep, minutesSheet, handleLocal, knows: (f, text) => RE_BRIEF.test(f) || RE_PREP.test(f) || SELF.test(nfc(text)) };
 })(typeof window !== 'undefined' ? window : globalThis);

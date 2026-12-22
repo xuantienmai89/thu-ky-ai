@@ -14,7 +14,7 @@
     // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
     const T0 = Date.now(), diary = [];
     const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
-    const diaryText = () => `Orion v5.0 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const diaryText = () => `Orion v5.1 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
     const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
     /**
@@ -378,6 +378,8 @@
         /** index.html gọi khi có câu trả lời hiện ra trong chat */
         /** Chữ này do bộ nghe trên máy chép ra? (không viết hoa, nên phải lọc chặt hơn) */
         wasHeard(t) { return !!heardText && String(t).includes(heardText); },
+        /** Hiện chữ đã sửa thay cho chữ nghe nhầm */
+        heardAs(t) { const l = conv.on && document.querySelectorAll('#conv-overlay .me'); if (l?.length) l[l.length - 1].textContent = t; },
         onReply(text) { if (conv.on && conv.replies) conv.replies.push(text); },
         /** Cần chọn: {say, options:[{label, run}], voice: true nếu trả lời được bằng lời} */
         onAsk(ask) { if (conv.on && conv.replies) conv.ask = ask; }

@@ -133,7 +133,7 @@
         let el = document.getElementById('pl-today');
         if (!el) { sheetStyle(); el = document.createElement('details'); el.id = 'pl-today'; el.open = settings.todayOpen !== false; el.addEventListener('toggle', () => { if (el.dataset.auto) { delete el.dataset.auto; return; } if (settings.todayOpen !== el.open) { settings.todayOpen = el.open; persistLocal(); } }); chat.before(el); }
         const ev = events.filter(e => e.date === todayISO).sort((a, b) => a.time.localeCompare(b.time)), late = tasks.filter(t => open(t) && t.dueDate && t.dueDate < todayISO).sort(byUrgency), due = tasks.filter(t => open(t) && t.dueDate === todayISO), chase = delegations.filter(d => open(d) && d.dueDate <= todayISO), load = dayLoad(events, tasks, todayISO), now = nowHM();
-        el.innerHTML = `<summary><span>Hôm nay</span><span style="font-weight:600;color:#64748b">${ev.length} họp · ${due.length} đến hạn${late.length ? ` · <b style="color:#be123c">${late.length} quá hạn</b>` : ''}${chase.length ? ` · ${chase.length} đôn đốc` : ''}</span></summary>`;
+        el.innerHTML = `<summary><span style="white-space:nowrap">Hôm nay</span><span style="font-weight:600;color:#64748b">${ev.length} họp · ${due.length} đến hạn${late.length ? ` · <b style="color:#be123c">${late.length} quá hạn</b>` : ''}${chase.length ? ` · ${chase.length} đôn đốc` : ''}</span></summary>`;
         const bd = document.createElement('div'); bd.className = 'bd'; el.appendChild(bd);
         if (load.over) bd.insertAdjacentHTML('beforeend', `<div class="pl-warn">Hôm nay ${hours(load.meet)} họp và khoảng ${hours(load.work)} việc. Nên dời bớt.</div>`);
         const top = topTasks(); if (top.length) row(bd, '⭐ ' + top.map(t => (open(t) ? '' : '✓ ') + t.title).join('  ·  '), 'Việc chính hôm nay');
@@ -142,9 +142,15 @@
         late.slice(0, 3).forEach(t => row(bd, t.title, `${promise(t)}Quá hạn ${Math.abs(getDaysDiff(t.dueDate))} ngày`, btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         due.slice(0, 3).forEach(t => row(bd, t.title, promise(t) + 'Hạn hôm nay' + (t.deadline ? ' ' + t.deadline : ''), btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         [...new Set(chase.map(d => d.assignee))].slice(0, 3).forEach(n => row(bd, `${n}: ${chase.filter(d => d.assignee === n).length} việc cần đôn đốc`, '', btn('Nhắn nhắc', () => chaseSheet(n))));
+        const held = root.ThuKyOutbox?.list() || [];
+        if (held.length) row(bd, `⏳ ${held.length} câu chưa gửi được cho AI`, held[0].old ? `"${held[0].text}" đã lâu, Sếp còn cần không?` : 'Có mạng là em làm tiếp', btn('Làm ngay', () => ThuKyOutbox.retry()), ...(held[0].old ? [btn('Bỏ', () => ThuKyOutbox.remove(held[0].id))] : []));
+        const bk = root.ThuKyVault?.needBackup(), later = btn('Tuần sau', () => { settings.backupSnooze = Date.now() + 7 * 864e5; saveAllData(); renderCard(); });
+        if (bk === 'off') row(bd, 'Chưa bật sao lưu', 'Mất máy là mất hết dữ liệu, không lấy lại được', btn('Bật', openBackup), later);
+        if (bk === 'old') row(bd, 'Bản sao lưu đã cũ', ThuKyVault.lastAt ? `Lần gần nhất cách đây ${Math.floor((Date.now() - ThuKyVault.lastAt) / 864e5)} ngày` : 'Chưa có bản nào trên Drive', btn('Sao lưu', () => ThuKyVault.backupNow()), later);
         const evening = new Date().getHours() >= 16;
         acts(bd, evening ? btn('🌙 Khép ngày', evening_, 'p') : btn(plan() ? '☀️ Xem lại kế hoạch' : '☀️ Lên kế hoạch', morning, plan() ? '' : 'p'));
     }
+    function openBackup() { openSettingsModal(); setTimeout(() => document.getElementById('set-vault-pass')?.closest('div')?.scrollIntoView({ block: 'center' }), 250); }
     /** Nhường chỗ cho khung chat; không đổi lựa chọn mở/đóng của người dùng */
     function collapse() { const el = document.getElementById('pl-today'); if (el?.open) { el.dataset.auto = 1; el.open = false; } }
     const sheetStyle = () => { sheet(''); closeSheet(); };

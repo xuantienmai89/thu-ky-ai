@@ -8,7 +8,7 @@
     'use strict';
     const DB = 'thuky_vault', ITER = 600000, KEEP_SNAPS = 14, KEEP_DRIVE = 30, FOLDER = 'Thư Ký - Sao lưu';
     const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
-    let dbp = null, busy = false, lastSnap = 0;
+    let dbp = null, busy = false, lastSnap = 0, lastAt = 0;
 
     // ---------- IndexedDB ----------
     function db() {
@@ -123,7 +123,7 @@
             const res = await (await api(`${UP}/files${old ? '/' + old.id : ''}?uploadType=multipart&fields=id,size`, { method: old ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${form}` }, body: multi })).json();
             if (Number(res.size) !== new TextEncoder().encode(body).length) throw new Error('File trên Drive không khớp, sẽ thử lại');
             for (const f of files.filter(x => /^ThuKy \d{4}-\d{2}-\d{2}\.tkbak$/.test(x.name) && x.name !== name).slice(KEEP_DRIVE - 1)) await api(`${API}/files/${f.id}`, { method: 'DELETE' });
-            await kvSet('last', { at: Date.now() });
+            await kvSet('last', { at: Date.now() }); lastAt = Date.now();
             if (!quiet) showToast('Đã sao lưu lên Google Drive.', 'success');
             return true;
         } catch (e) {
@@ -190,7 +190,14 @@
             if (!await kvGet('imported')) { await archiveMany(chatHistory); await kvSet('imported', 1); }
             else await archiveMany(chatHistory.filter(m => !m.id));
             await dailySnap(true);
+            lastAt = (await kvGet('last'))?.at || 0; ThuKyPlanner.renderCard();
         } catch (e) { console.warn('Kho dữ liệu chưa sẵn sàng:', e); }
     }
-    window.ThuKyVault = { init, archive, older, collect, restore, dailySnap, wipe, putBack, encrypt, decrypt, deriveKey, backupNow, auto, enable, disable, openRestore, renderStatus };
+    /** Cần nhắc sao lưu không? 'off' chưa bật · 'old' bản gần nhất quá 8 ngày · '' ổn hoặc chưa tới lúc nhắc */
+    function needBackup() {
+        const now = Date.now(); if (tasks.length + events.length + notes.length + delegations.length < 3) return '';
+        if ((settings.backupSnooze || 0) > now || now - (settings.lastExportAt || 0) < 7 * 864e5) return '';
+        return !settings.driveBackup ? 'off' : now - lastAt > 8 * 864e5 ? 'old' : '';
+    }
+    window.ThuKyVault = { needBackup, get lastAt() { return lastAt; }, init, archive, older, collect, restore, dailySnap, wipe, putBack, encrypt, decrypt, deriveKey, backupNow, auto, enable, disable, openRestore, renderStatus };
 })();

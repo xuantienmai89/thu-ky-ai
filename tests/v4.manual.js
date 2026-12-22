@@ -17,7 +17,7 @@ const FAKE = () => {
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
     const sent = [], drive = { files: [], log: [] }; let reply = () => ({ reply: 'Dạ vâng ạ.' }), reject400 = false;
     async function open(seed) {
-        const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
         await ctx.route(u => !u.href.startsWith('http://localhost:8124'), async rt => {
             const q = rt.request(), u = decodeURIComponent(q.url());
             if (u.includes('generativelanguage')) { const body = q.postDataJSON(); sent.push(body); if (reject400 && body.generationConfig?.thinkingConfig) return rt.fulfill({ status: 400, json: { error: { message: 'thinking unsupported' } } }); return rt.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(reply(body)) }] }, finishReason: 'STOP' }] } }); }
@@ -67,7 +67,7 @@ const FAKE = () => {
     await G(() => addEventItem({ title: 'Họp với Hùng', date: addDaysISO(todayISO, 7), time: '10:00', location: '' }));
     await G(() => addTaskItem({ title: 'ngắt mạch' })); reply = () => ({ reply: 'Dạ.' }); await say(p, 'chuyện khác nhé em');
     reply = x => ({ reply: 'Dạ dời rồi.', actions: [{ type: 'update', ref: ref(x, /(E\d+) [\d-]+ [\d:]+ \(\d+p\) Họp với Hùng/), time: '16:00' }] });
-    await say(p, 'dời họp với Hùng sang 4 giờ chiều'); ok(await G(() => events.every(e => e.time !== '16:00')) && /2 mục giống nhau/.test(await chat(p)), 'hai cuộc họp cùng tên: hỏi lại, không đoán'); await p.screenshot({ path: '/tmp/v4_choice.png' });
+    await say(p, 'dời họp với Hùng sang 4 giờ chiều'); ok(await G(() => events.every(e => e.time !== '16:00')) && /2 mục (?:giống nhau|khớp)/.test(await chat(p)), 'hai cuộc họp cùng tên: hỏi lại, không đoán'); await p.screenshot({ path: '/tmp/v4_choice.png' });
     await say(p, 'cái thứ hai'); ok(await G(() => events.filter(e => e.time === '16:00').length === 1 && events.find(e => e.id === 'e1').time === '09:00'), 'trả lời "cái thứ hai" thì đổi đúng mục');
     reply = () => ({ reply: 'Dạ dời rồi.', actions: [{ type: 'update', ref: 'E99', time: '08:00' }] }); await say(p, 'dời cuộc gặp anh Tám'); ok(/chưa rõ Sếp muốn nói mục nào/.test(await chat(p)), 'AI chỉ mã không có thật: không làm gì, nói thật');
     reply = x => ({ reply: 'x', actions: [{ type: 'update', ref: ref(x, /(E\d+) [\d-]+ [\d:]+ \(\d+p\) Ăn trưa/), time: 'xế xế' }] }); await say(p, 'dời ăn trưa đối tác sang xế xế'); ok(await G(() => events.find(e => e.id === 'e2').time === '12:00') && /chưa rõ giờ mới/.test(await chat(p)), 'giờ không hiểu được: giữ nguyên và hỏi');

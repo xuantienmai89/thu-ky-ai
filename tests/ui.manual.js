@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
     const sent = []; let reply = () => ({ reply: 'Dạ vâng ạ.' });
     async function open(seed) {
-        const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
         await ctx.route(u => !u.href.startsWith('http://localhost:8123'), async rt => {
             const q = rt.request();
             if (q.url().includes('generativelanguage')) { const body = q.postDataJSON(); sent.push(JSON.stringify(body)); const o = reply(body); return rt.fulfill({ json: { candidates: [{ content: { parts: [{ text: typeof o === 'string' ? o : JSON.stringify(o) }] }, finishReason: 'STOP' }] } }); }

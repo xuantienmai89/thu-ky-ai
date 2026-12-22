@@ -21,14 +21,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
     <!-- Giao diện: CSS Tailwind build sẵn (không còn phụ thuộc CDN) & Font Inter -->
-    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/app.css?v=5.1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=5.0.0"></script>
+    <script src="js/core.js?v=5.1.0"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -1113,7 +1113,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.0</span>
+                    <span class="text-[11px] text-emerald-200">v5.1</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -3058,6 +3058,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 notify('Chưa có Gemini API key — mở Cài đặt để dán key.');
                 throw new Error('NO_API_KEY');
             }
+            if (navigator.onLine === false) { notify('Đang không có mạng.'); throw new Error('OFFLINE'); }
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent${key ? '' : '?key='}`;
             const headers = { 'Content-Type': 'application/json' };
             if (key) headers['x-goog-api-key'] = key;
@@ -3473,8 +3474,8 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
         }
 
         // Hội thoại nhiều lượt: gửi kèm tối đa 10 tin gần nhất để AI hiểu "việc đó", "dời sang mai"...
-        function buildChatHistoryContents(maxTurns = 10) {
-            const prior = chatHistory.slice(0, -1).slice(-maxTurns);
+        function buildChatHistoryContents(maxTurns = 10, whole = false) {
+            const prior = (whole ? chatHistory : chatHistory.slice(0, -1)).slice(-maxTurns);
             const contents = [];
             let hidePrev = false;
             prior.forEach(m => {
@@ -3570,34 +3571,44 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             else { input.value = text; sensitiveSendOK = text; return handleChatSubmit(); }
         }
 
-        async function handleChatSubmit(e) {
+        /** opt.text: câu do máy đưa vào thay cho ô gõ. replay + at: câu trong hàng chờ, nói lúc at. noLocal: bỏ qua phần hiểu trên máy. Trả về true nếu xong. */
+        async function handleChatSubmit(e, opt = {}) {
             if (e) e.preventDefault();
             const inputEl = document.getElementById('chat-input');
             const sendBtn = document.getElementById('chat-send-btn');
-            const userText = inputEl.value.trim();
+            const given = typeof opt.text === 'string', clearInput = () => { if (!given) inputEl.value = ''; };
+            let userText = given ? opt.text.trim() : inputEl.value.trim();
             if (sendBtn.disabled) return;
             if (!userText && !chatAttachedImage) return;
 
-            ThuKyPlanner.collapse();
+            if (!opt.quiet) ThuKyPlanner.collapse();
+            const heard = !given && ThuKyVoice.wasHeard(userText);
             const sendAnyway = sensitiveSendOK === userText && !!userText;
             sensitiveSendOK = null;
-            if (userText && !sendAnyway && (ThuKyVoice.wasHeard(userText) ? ThuKyCore.needsConfirmSpoken : ThuKyCore.needsConfirm)(userText)) { inputEl.value = ''; return askSensitiveSend(userText); }
+            if (userText && !sendAnyway && !opt.replay && (heard ? ThuKyCore.needsConfirmSpoken : ThuKyCore.needsConfirm)(userText)) { clearInput(); return askSensitiveSend(userText); }
             aiReplyPrivate = sendAnyway;
-            if (userText && !chatAttachedImage && ThuKyCommands.handleLocal(userText)) {
-                inputEl.value = '';
-                if (settings.autoSpeak && !ThuKyVoice.active) speakText(chatHistory.at(-1).text);
-                return;
+            if (heard && !chatAttachedImage) {   // chữ do bộ nghe chép: sửa tên và câu lệnh nghe na ná; chưa chắc thì hỏi lại
+                const fx = ThuKyCommands.hearFix(userText);
+                if (fx.ask) { clearInput(); return ThuKyCommands.askHeard(userText, fx.text); }
+                if (fx.text !== userText) { userText = fx.text; ThuKyVoice.heardAs(userText); }
+            }
+            const did = userText && !opt.noLocal && !opt.replay && !chatAttachedImage && ThuKyCommands.handleLocal(userText);
+            if (did) {
+                clearInput(); ThuKyOutbox.forget(userText); const plain = await did === true;
+                if (plain && settings.autoSpeak && !ThuKyVoice.active) speakText(chatHistory.at(-1).text);
+                return true;
             }
 
-            const currentImg = chatAttachedImage;
+            const currentImg = opt.replay ? null : chatAttachedImage;
             const promptText = userText || 'Hãy phân tích ảnh này và trích xuất các thông tin quan trọng (lịch họp, đầu việc, giao việc @Tên hoặc ghi chú) giúp tôi.';
 
-            appendChatMessage('user', userText || '[Đã gửi ảnh để AI phân tích]', [], true, currentImg ? currentImg.dataUrl : null, sendAnyway ? { priv: true } : null);
-            inputEl.value = '';
-            clearChatImage();
-            inputEl.disabled = true;
+            const showUser = () => appendChatMessage('user', (opt.replay ? '↻ ' : '') + (userText || '[Đã gửi ảnh để AI phân tích]'), [], true, currentImg ? currentImg.dataUrl : null, sendAnyway ? { priv: true } : null);
+            if (!opt.replay) showUser();
+            clearInput();
+            if (!opt.replay) clearChatImage();
+            if (!opt.quiet) inputEl.disabled = true;   // làm tiếp câu trong hàng chờ thì không giật bàn phím của Sếp
             sendBtn.disabled = true;
-            const loadingId = appendLoadingBubble();
+            const loadingId = opt.quiet ? '' : appendLoadingBubble();
 
             try {
                 const personaDesc = {
@@ -3612,7 +3623,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 const webOn = settings.webSearch !== 'off';
                 const place = (settings.userLocation || 'Hà Nội').trim();
                 const systemPrompt = `Bạn tên là Orion, thư ký riêng của ${settings.userTitle} trong app Thư Ký. Khi được hỏi tên thì xưng là Orion. Câu của người dùng có thể do máy nghe chép lại nên sai vài chữ gần âm (ví dụ "rời" là "dời", "khi chú" là "ghi chú"): hiểu theo ngữ cảnh, không rõ thì hỏi lại, nhất là khi xóa. Giọng nói nhận dạng có thể ghi tên bạn thành "Ô ri ông", "O Ryan", "ori ơn": hiểu là đang gọi bạn. Xưng "em", gọi "${settings.userTitle}". Phong cách: ${personaDesc}.
-Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.
+Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.${opt.replay && opt.at ? `\nCÂU MỚI NHẤT được nói lúc ${new Date(opt.at).toLocaleString('vi-VN')} nhưng bây giờ mới gửi được. Mọi mốc như "mai", "chiều nay", "2 tiếng nữa" tính từ LÚC NÓI. Nếu giờ đó đã qua thì không tạo, hỏi lại.` : ''}
 Lịch 8 ngày tới: ${buildDateContext()}.
 Nhân sự đã có hồ sơ: ${contacts.map(c => c.name).join(', ') || 'chưa có'}.
 ${dataContext}
@@ -3639,7 +3650,7 @@ TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực ho�
 THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng, có nên mang áo mưa/áo ấm... thì điền weatherPlace = tên địa điểm (không nêu nơi thì dùng "${place}"), để webSearch rỗng, reply = "Em đang xem thời tiết...". Câu khác để weatherPlace rỗng.${talking ? `
 ĐANG TRÒ CHUYỆN BẰNG GIỌNG NÓI: reply sẽ được đọc thành tiếng. Nói như một người thư ký thân tín đang ngồi cạnh: tự nhiên, ấm áp, 1–4 câu ngắn, KHÔNG markdown, KHÔNG gạch đầu dòng, không đọc đường link. Biết hưởng ứng, góp ý thẳng thắn khi thấy chưa ổn, thi thoảng hỏi lại một câu để hiểu thêm, không nịnh. Câu nói nhận bằng giọng nên có thể sai chữ: tự hiểu theo ngữ cảnh, chỗ nào quan trọng mà mơ hồ thì hỏi lại. Câu hỏi cần giải thích dài thì nói ý chính trước rồi hỏi có muốn nghe kỹ hơn không.` : ''}`;
 
-                const contents = buildChatHistoryContents(talking ? 20 : 10);
+                const contents = buildChatHistoryContents(talking ? 20 : 10, !!opt.replay);
                 const userParts = [{ text: promptText }];
                 if (currentImg) userParts.push({ inlineData: { mimeType: currentImg.mimeType, data: currentImg.base64 } });
                 contents.push({ role: 'user', parts: userParts });
@@ -3688,20 +3699,22 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     }
                 };
 
-                const res = await callGeminiAPI(payload, 2, { fast: talking });
+                const res = await callGeminiAPI(payload, 2, { fast: talking, quiet: opt.quiet });
                 removeLoadingBubble(loadingId);
                 const raw = getAIText(res);
                 const parsed = safeParseJSON(raw);
                 if (!parsed || typeof parsed.reply !== 'string') {
-                    if (raw) { appendChatMessage('ai', raw); return; }
-                    throw new Error('Invalid AI response');
+                    if (!raw) throw new Error('Invalid AI response');
+                    if (opt.replay) showUser();
+                    appendChatMessage('ai', raw); return true;
                 }
-                const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg });
+                if (opt.replay) showUser(); else ThuKyOutbox.forget(userText);
+                const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg, chat: true });
                 const badges = [...done.badges, ...applyMemoryOps(parsed)];
                 if (done.say) {   // có mục chưa làm được hoặc cần chọn → nói đúng sự thật, bỏ lời hứa của AI
                     appendChatMessage('ai', done.say, badges, true, null, { txId: done.txId, ask: done.ask });
                     if (settings.autoSpeak && !talking) speakText(done.say);
-                    return;
+                    return true;
                 }
                 const wPlace = typeof parsed.weatherPlace === 'string' ? parsed.weatherPlace.trim() : '';
                 if (wPlace) {
@@ -3725,7 +3738,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                         removeLoadingBubble(wId);
                         appendChatMessage('ai', `Dạ em chưa lấy được thời tiết (${we.message}). ${settings.userTitle} thử lại giúp em ạ.`, [], false);
                     }
-                    return;
+                    return true;
                 }
                 const query = typeof parsed.webSearch === 'string' ? parsed.webSearch.trim() : '';
                 if (query && webOn) {
@@ -3748,7 +3761,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                 const t = getAIText(res);
                                 if (t) {
                                     appendChatMessage('ai', `⚠️ *Em chưa tra Google được (Gemini API đang ở gói miễn phí — bật thanh toán trong aistudio.google.com → Billing để mở). Dưới đây là hiểu biết sẵn có của em, có thể chưa cập nhật:*\n\n${t}`);
-                                    return;
+                                    return true;
                                 }
                             } catch (e2) {}
                         }
@@ -3756,14 +3769,19 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                             ? `Dạ em chưa tra Google được: tài khoản Gemini API của ${settings.userTitle} đang ở **gói miễn phí**, mà Google chỉ cho tra Google trên gói này với model cũ (tài khoản mới không dùng được). Cách mở: vào **aistudio.google.com → Billing**, bật thanh toán cho project chứa API key (gói Google AI Pro có tín dụng hằng tháng trả cho phần này). Bật xong là em tra được ngay. Riêng **thời tiết** thì em vẫn xem được, ${settings.userTitle} cứ hỏi.`
                             : `Dạ em chưa tra cứu được trên mạng lúc này (${se.message}). ${settings.userTitle} thử lại sau giây lát giúp em ạ.`, [], false);
                     }
-                    return;
+                    return true;
                 }
                 appendChatMessage('ai', parsed.reply, badges, true, null, { txId: done.txId });
                 if (settings.autoSpeak && !talking) speakText(parsed.reply);
+                return true;
             } catch (err) {
                 removeLoadingBubble(loadingId);
+                handleChatSubmit.lastError = err;
+                if (opt.replay) return false;   // vẫn nằm trong hàng chờ
+                if (err.message !== 'NO_API_KEY' && userText && !currentImg && !sendAnyway) { ThuKyOutbox.hold(userText, err); return false; }
+                if (!given && !inputEl.value) inputEl.value = userText;   // không giữ được thì trả câu về ô gõ
                 const msg = err.message === 'NO_API_KEY'
-                    ? `Em chưa được kết nối AI ạ. ${settings.userTitle} vào **⚙️ Cài đặt** → mục **Bộ não AI** → dán API key (Gemini lấy miễn phí tại aistudio.google.com/apikey) → bấm **Kiểm tra** rồi **Lưu cài đặt** giúp em.`
+                    ? `Em chưa được kết nối AI nên chưa hiểu được câu này ạ. ${settings.userTitle} vào **⚙️ Cài đặt** → mục **Bộ não AI** → dán API key (Gemini lấy miễn phí tại aistudio.google.com/apikey) → bấm **Kiểm tra** rồi **Lưu cài đặt** giúp em.`
                     : `Dạ xin lỗi ${settings.userTitle}, kết nối AI đang gián đoạn (${err.message}). ${settings.userTitle} thử lại sau giây lát giúp em ạ.`;
                 appendChatMessage('ai', msg, [], false);
             } finally {
@@ -4000,7 +4018,9 @@ ${pending || 'Trống'}
                 b.onclick = fn; tools.appendChild(b);
             };
             if (tools && extras?.txId && undoLog.some(t => t.id === extras.txId)) addTool('↩ Hoàn tác', () => { if (ThuKyCommands.undo(extras.txId)) tools.innerHTML = '<p style="margin-top:8px;font-size:12px;opacity:.7">Đã hoàn tác</p>'; });
+            const redo = tools && extras?.redo && !extras.ask && hasAIAccess() ? () => { if (extras.txId && undoLog.some(t => t.id === extras.txId)) ThuKyCommands.undo(extras.txId); tools.innerHTML = ''; handleChatSubmit(null, { text: extras.redo, noLocal: true }); } : null;
             if (tools && extras?.ask) extras.ask.options.forEach((o, i) => addTool(o.label, () => { tools.innerHTML = ''; o.run(); }, i === 0));
+            if (redo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Chưa đúng ý? Để Gemini hiểu lại'; b.style.cssText = 'margin-top:4px;padding:9px 0;font-size:12.5px;text-decoration:underline;opacity:.75'; b.onclick = redo; tools.appendChild(b); }
             if (searchHtml) {
                 // Gợi ý tìm kiếm Google (bắt buộc hiển thị khi dùng Google Search grounding), cách ly CSS bằng Shadow DOM
                 const host = container.querySelector(`[data-chip="${msgId}"]`);
@@ -5131,6 +5151,7 @@ ${pending || 'Trống'}
             const a = document.createElement('a');
             a.href = url; a.download = `ThuKy_Backup_${todayISO}.json`; a.click();
             URL.revokeObjectURL(url);
+            settings.lastExportAt = Date.now(); saveAllData(); ThuKyPlanner.renderCard();
             showToast('Đã tải file sao lưu JSON!', 'success');
         }
 
@@ -5239,13 +5260,19 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=5.0.0"></script>
-    <script src="js/ear.js?v=5.0.0"></script>
-    <script src="js/voice.js?v=5.0.0"></script>
-    <script src="js/commands.js?v=5.0.0"></script>
-    <script src="js/vault.js?v=5.0.0"></script>
-    <script src="js/planner.js?v=5.0.0"></script>
-    <script src="js/office.js?v=5.0.0"></script>
+    <script src="js/gcal-sync.js?v=5.1.0"></script>
+    <script src="js/ear.js?v=5.1.0"></script>
+    <script src="js/voice.js?v=5.1.0"></script>
+    <script src="js/local.js?v=5.1.0"></script>
+    <script src="js/commands.js?v=5.1.0"></script>
+    <script src="js/vault.js?v=5.1.0"></script>
+    <script src="js/planner.js?v=5.1.0"></script>
+    <script src="js/office.js?v=5.1.0"></script>
+    <script src="js/outbox.js?v=5.1.0"></script>
+    <script data-lazy="js/ear-worklet.js?v=4.3.0 js/asr-worker.js?v=4.3.0">/* Mở được app khi không có mạng: xem sw.js */
+        if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+        window.addEventListener('DOMContentLoaded', () => ThuKyOutbox.init());
+    </script>
 
     <!-- ===================================================================== -->
     <!-- FIREBASE CLOUD SYNC ENGINE (ĐỒNG BỘ CẢ DELEGATIONS & CONTACTS)        -->

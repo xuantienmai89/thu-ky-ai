@@ -4,6 +4,15 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.1
+Nghe đúng hơn, làm ngay, không mất lệnh:
+- **Làm ngay trên máy** (`js/local.js`): thêm, dời, xong, xóa, giao việc, lời hứa, ghi chú, hỏi lịch, hỏi giờ rảnh, việc quá hạn. Chỉ nhận khi hiểu trọn câu; câu mơ hồ vẫn để AI lo. Hiểu chưa đúng thì chạm "Để Gemini hiểu lại".
+- **Nghe na ná:** chữ do bộ nghe chép ra được sửa tên người và câu lệnh theo âm ("rời" là "dời", "chuẩn bị học" là "chuẩn bị họp"). Chưa chắc thì Orion hỏi lại.
+- **Hàng chờ** (`js/outbox.js`): mất mạng hoặc Gemini bận thì giữ câu lại, có mạng là làm tiếp, có nhớ câu được nói lúc nào. Quá 12 giờ thì hỏi lại. Câu có dữ liệu khách hàng không được giữ ở đây.
+- **Mở được khi không có mạng** (`sw.js`): luôn hỏi mạng trước để lấy bản mới nhất; mạng chậm quá 4 giây mới dùng bản đã lưu. Khi đổi file trong `js/` hay `css/` phải tăng `?v=` trong `index.html`.
+- **Báo trùng giờ** ngay khi đặt hoặc dời lịch, kèm giờ trống gần nhất.
+- **Nhắc bật sao lưu** mỗi tuần trong thẻ Hôm nay.
+
 ## Có gì mới ở v5.0
 Ba thói quen giúp Orion làm thư ký tốt hơn, tính ngay trên máy, không gọi AI (`js/office.js`):
 - **Lời Sếp đã hứa:** nói "anh hứa gửi Lan bản kế hoạch thứ Năm" là được ghi, có hạn và được nhắc. Hỏi "anh đang hứa gì với ai", "anh còn nợ Lan gì". Lọc "Tôi đã hứa" trong Công việc. Mục "đã hứa với ai" không được đẩy lên Google Calendar.
@@ -39,7 +48,7 @@ Ba thói quen giúp Orion làm thư ký tốt hơn, tính ngay trên máy, khôn
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js`, `node tests/v51.manual.js` (cần `playwright-core` và Chrome).
 
 ## Bắt đầu
 1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.

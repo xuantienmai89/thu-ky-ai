@@ -1,0 +1,78 @@
+// Hiểu lệnh ngay trên máy (js/local.js). Chạy: node --test tests/local.test.js
+const test = require('node:test'), assert = require('node:assert');
+const L = require('../js/local.js');
+const ctx = { today: '2026-12-23', now: '10:00', people: ['Lan', 'Hùng', 'Minh', 'Mai', 'Quỳnh Anh', 'Vidu Xyz'] };   // thứ Tư
+const u = t => L.understand(t, ctx), W = t => { const r = L.when(t, ctx); return `${r.date.slice(5)} ${r.time} ${r.part}${r.dur ? ' ' + r.dur : ''}${r.bad ? ' ?' : ''} |${r.rest}`; };
+
+test('ngày giờ tiếng Việt, số bằng chữ hay bằng số', () => {
+    for (const [t, want] of [
+        ['ba giờ chiều mai', '12-24 15:00 |'], ['3h30 chiều mai', '12-24 15:30 |'], ['chín rưỡi sáng mai', '12-24 09:30 |'], ['9 giờ 15 sáng thứ sáu', '12-25 09:15 |'], ['mười giờ kém mười lăm sáng mai', '12-24 09:45 |'],
+        ['tối nay tám giờ', '12-23 20:00 tối |'], ['lúc 15:00 ngày 25/12', '12-25 15:00 |'], ['ngày hai mươi lăm tháng mười hai', '12-25  |'], ['ngày 5', '01-05  |'], ['ngày 20/11', '11-20  |'],
+        ['chín giờ ba mươi sáng thứ hai tuần sau', '12-28 09:30 |'], ['thứ hai', '12-28  |'], ['thứ sáu tuần này', '12-25  |'], ['thứ tư', '12-23  |'], ['thứ tư tới', '12-30  |'], ['chủ nhật', '12-27  |'],
+        ['ba ngày nữa', '12-26  |'], ['hai tiếng nữa', '12-23 12:00  |'], ['30 phút nữa', '12-23 10:30  |'], ['từ 2 giờ đến 4 giờ chiều mai', '12-24 14:00  120 |'], ['từ 9 giờ đến 10 giờ rưỡi sáng mai', '12-24 09:00  90 |'],
+        ['chiều mai', '12-24  chiều |'], ['ngày kia', '12-25  |'], ['bốn giờ', ' 16:00 |'], ['mười sáu giờ', ' 16:00 |'], ['hai mươi giờ tối nay', '12-23 20:00 |'], ['12 giờ trưa mai', '12-24 12:00 |'], ['trong hai tiếng', '  120 |'.replace('  1', '  1')]
+    ]) { const g = W(t).replace(/ (sáng|chiều|tối|trưa)(?= (?:\d+ )?\|)/, m => want.includes(m.trim()) ? m : ' '), n = x => x.replace(/\s+/g, ' ').trim(); assert.equal(n(g), n(want), t); }
+});
+test('ngày giờ mơ hồ thì không đoán', () => { for (const t of ['cuối tuần', 'tuần sau', 'mỗi thứ hai', 'mùng 5', 'cuối tháng', '25 giờ', 'ngày 31 tháng 2', 'thứ hai và thứ ba', 'thứ sáu sau', '3 giờ rồi 5 giờ', 'thứ hai tuần này']) assert.ok(L.when(t, ctx).bad, t); });
+test('"mai" là tên người thì không thành ngày mai; "thứ ba" trong "lần thứ ba" không thành thứ Ba', () => {
+    assert.equal(u('đặt lịch họp với Mai 3 giờ chiều thứ sáu').act.title, 'Họp với Mai'); assert.equal(u('đặt lịch họp với mai 3 giờ chiều mai').act.date, '2026-12-24');
+    assert.equal(u('thêm việc đọc lại bản thảo lần thứ ba').act.dueDate, '');
+});
+
+test('đặt lịch, thêm việc, giao, hứa, ghi chú', () => {
+    const ok = (t, o) => { const r = u(t); assert.ok(r && r.do === 'add', t + ' → ' + JSON.stringify(r)); for (const k in o) assert.equal(r.act[k], o[k], t + ' · ' + k); };
+    ok('Đặt lịch họp với Lan ba giờ chiều mai', { type: 'create_event', title: 'Họp với Lan', date: '2026-12-24', time: '15:00', duration: 60 });
+    ok('em ơi đặt giúp anh lịch khám răng 8 giờ sáng thứ bảy'.replace('đặt giúp anh', 'giúp anh đặt'), { title: 'Khám răng', date: '2026-12-26', time: '08:00' });
+    ok('đặt lịch cà phê với Minh chín rưỡi sáng mai ở phố cổ nhé', { title: 'Cà phê với Minh', time: '09:30', location: 'Phố cổ' });
+    ok('tạo cuộc họp dự án từ 2 giờ đến 4 giờ chiều mai tại phòng 2', { title: 'Họp dự án', time: '14:00', duration: 120, location: 'Phòng 2' });
+    ok('đặt lịch với Lan 4 giờ chiều nay', { title: 'Hẹn với Lan', date: '2026-12-23', time: '16:00' });
+    ok('thêm việc gọi thợ sửa ống nước sáng mai', { type: 'create_task', title: 'Gọi thợ sửa ống nước', dueDate: '2026-12-24', deadline: '09:00' });
+    ok('nhắc anh mua thuốc tối nay tám giờ', { type: 'create_task', title: 'Mua thuốc', dueDate: '2026-12-23', deadline: '20:00' });
+    ok('nhắc tôi 30 phút nữa gọi cho mẹ', { title: 'Gọi cho mẹ', deadline: '10:30' }); ok('nhắc anh 9 giờ gọi điện cho bố', { dueDate: '2026-12-24', deadline: '09:00' });
+    ok('thêm việc mua sữa và bánh', { title: 'Mua sữa và bánh', dueDate: '' }); ok('thêm việc đi chợ', { title: 'Đi chợ' });
+    ok('giao cho Hùng làm báo cáo tuần hạn thứ sáu', { type: 'create_delegation', assignee: 'Hùng', title: 'Làm báo cáo tuần', dueDate: '2026-12-25' });
+    ok('nhờ chị Lan đặt phòng họp trước 5 giờ chiều mai', { assignee: 'Lan', title: 'Đặt phòng họp', dueDate: '2026-12-24', content: 'Trước 17:00' }); ok('giao việc cho Quỳnh Anh kiểm tra số liệu', { assignee: 'Quỳnh Anh', title: 'Kiểm tra số liệu' });
+    ok('anh hứa gửi Minh tài liệu thứ năm', { type: 'create_task', promisedTo: 'Minh', title: 'Gửi tài liệu', dueDate: '2026-12-24' });
+    ok('anh vừa hứa với Lan là sẽ xem lại hợp đồng mẫu ngày kia', { promisedTo: 'Lan', title: 'Xem lại hợp đồng mẫu', dueDate: '2026-12-25' });
+    ok('tôi hứa gửi bản kế hoạch cho Hùng', { promisedTo: 'Hùng', title: 'Gửi bản kế hoạch' }); ok('anh hứa gọi cho Lan chiều mai', { promisedTo: 'Lan', title: 'Gọi cho Lan' });
+    ok('ghi chú ý tưởng làm video về đầu tư', { type: 'create_note', content: 'Ý tưởng làm video về đầu tư' });
+});
+test('câu lắt léo hay gặp', () => {
+    const a = t => { const r = u(t); return r?.act ? [r.act.type.slice(7), r.act.title, r.act.assignee || r.act.promisedTo || '', (r.act.date || r.act.dueDate || '').slice(5), r.act.time || r.act.deadline || ''].join('|') : null; };
+    for (const [t, want] of [['nhắc anh mai họp phụ huynh cho con lúc 7 giờ tối', 'task|Họp phụ huynh cho con||12-24|19:00'], ['nhắc anh mười hai giờ đêm nay xem bóng đá', 'task|Xem bóng đá||12-24|00:00'], ['đặt lịch tập gym từ sáu đến bảy giờ sáng mai', 'event|Tập gym||12-24|06:00'], ['thêm việc giao cho Hùng gửi số liệu', 'delegation|Gửi số liệu|Hùng||'],
+        ['anh hứa với Mai mai gửi file', 'task|Gửi file|Mai|12-24|'], ['nhắc anh ăn trưa với mẹ ngày mai', 'task|Ăn trưa với mẹ||12-24|'], ['thêm việc nộp thuế trước 31/1', 'task|Nộp thuế||01-31|'], ['đặt lịch đi khám với bác sĩ Nam 2 giờ chiều thứ hai tuần sau ở bệnh viện Bạch Mai', 'event|Đi khám với bác sĩ Nam||12-28|14:00']]) assert.equal(a(t), want, t);
+    for (const t of ['nhắc anh trước cuộc họp với Lan 15 phút', 'thêm việc đọc xong cuốn sách trong 3 ngày', 'hủy lịch họp với Lan chiều mai và báo cho Lan', 'giao cho Lan và Hùng chuẩn bị tài liệu', 'em có rảnh không', 'đặt lịch họp với Lan 3 giờ chiều qua', 'đặt lịch họp với Lan 8 giờ sáng nay', 'thêm việc cho Lan gửi báo giá', 'nhắc tôi việc hôm qua']) assert.equal(u(t), null, t + ' → ' + JSON.stringify(u(t)));
+});
+test('sửa, xong, xóa', () => {
+    const e = (t, o) => { const r = u(t); assert.ok(r, t); assert.partialDeepStrictEqual ? assert.partialDeepStrictEqual(r, o, t) : assert.deepEqual({ ...r, ...o }, r, t); };
+    e('dời cuộc họp với Lan sang bốn giờ', { do: 'edit', type: 'update', kinds: ['E'], q: 'họp với Lan', patch: { date: '', time: '16:00', saidPart: false } });
+    e('đổi lịch khám răng sang sáng thứ hai tuần sau', { q: 'khám răng', patch: { date: '2026-12-28', time: 'part:sáng', saidPart: false } }); e('chuyển việc đóng học phí sang ngày mai', { kinds: ['T', 'D'], q: 'đóng học phí', patch: { date: '2026-12-24', time: '', saidPart: false } });
+    e('dời cuộc họp chiều mai sang thứ sáu', { q: 'họp', at: { date: '2026-12-24', time: '', part: 'chiều' } }); e('lùi cuộc họp với Lan 30 phút', { shift: { minutes: 30 } }); e('dời việc mua hoa thêm hai ngày', { shift: { days: 2 } });
+    e('dời hết việc hôm nay sang mai', { do: 'all', type: 'update', date: '2026-12-23', to: '2026-12-24' }); e('đánh dấu xong hết việc hôm nay', { do: 'all', type: 'complete', date: '2026-12-23' });
+    e('việc gọi thợ sửa điều hòa xong rồi', { type: 'complete', q: 'gọi thợ sửa điều hòa' }); e('xong việc mua hoa rồi', { type: 'complete', q: 'mua hoa' }); e('Lan nộp báo cáo xong rồi', { type: 'complete', q: 'Lan nộp báo cáo' });
+    e('xóa việc mua quà sinh nhật mẹ', { type: 'delete', kinds: ['T', 'D'], q: 'mua quà sinh nhật mẹ' }); e('hủy lịch họp với Minh thứ sáu', { type: 'delete', kinds: ['E'], q: 'họp với Minh' });
+});
+test('câu hỏi về lịch và việc', () => {
+    const q = (t, o) => assert.deepEqual(u(t), { do: 'ask', ...o }, t);
+    q('tuần này có những cuộc họp nào', { q: 'week', next: false }); q('tuần sau anh có lịch gì', { q: 'week', next: true }); q('chiều mai anh rảnh lúc nào', { q: 'free', date: '2026-12-24', part: 'chiều', time: '' }); q('anh rảnh lúc nào', { q: 'free', date: '', part: '', time: '' });
+    q('thứ sáu anh có bận không', { q: 'day', date: '2026-12-25', part: '' }); q('chiều mai có lịch gì không', { q: 'day', date: '2026-12-24', part: 'chiều' }); q('việc nào đang quá hạn', { q: 'overdue' }); q('còn bao nhiêu việc chưa xong', { q: 'count' });
+    q('cuộc họp tiếp theo mấy giờ', { q: 'next' }); q('ai đang trễ việc', { q: 'late' }); q('mấy giờ rồi', { q: 'clock' }); q('hôm nay thứ mấy', { q: 'date', date: '2026-12-23' }); q('số điện thoại của Lan', { q: 'phone', who: 'Lan' }); q('tìm ghi chú về dự án 3', { q: 'find', what: 'dự án 3' });
+});
+test('không chắc thì nhường AI', () => {
+    for (const t of ['đặt lịch họp với Lan chiều mai', 'đặt lịch họp với Lan mỗi thứ hai lúc 9 giờ', 'đặt lịch họp với Lan 3 giờ chiều mai và nhắc anh mua hoa', 'giao cho Tuấn làm báo cáo', 'anh hứa gửi Tuấn tài liệu', 'đặt vé máy bay đi Đà Nẵng', 'họp với Lan có cần chuẩn bị gì không', 'dời cuộc họp với Lan', 'dời sang tuần sau', 'dời cuộc họp với Lan sang chỗ khác', 'xong rồi', 'việc này chưa xong', 'bài này sắp xong rồi', 'chuyển khoản cho Lan ngày mai', 'chuyển cho Lan sang ngày mai',
+        'thời tiết hôm nay thế nào', 'giá vàng hôm nay', 'soạn tin xin lỗi Lan vì trễ hẹn', 'dịch câu này sang tiếng Anh', 'hôm nay ăn gì', 'thứ sáu đi đâu chơi', 'mai mưa không', 'nhắc anh việc gì ấy nhỉ', 'nếu mai mưa thì hủy lịch đá bóng', 'đừng nhắc anh nữa', 'nhắc Hùng nộp báo cáo', 'thêm việc', 'nợ xấu là gì', 'số nào đẹp', 'anh muốn hỏi về lịch sử', 'tuần này thị trường thế nào', 'ngày mai VN-Index có tăng không', 'họp Fed tuần này kết luận gì', 'xóa việc thì làm thế nào', 'đổi tên việc mua hoa thành mua hồng', 'xem ghi chú nào mới nhất', 'ghi chú về cuộc họp', 'hủy', 'hôm nay']) assert.equal(u(t), null, t + ' → ' + JSON.stringify(u(t)));
+});
+
+test('nghe na ná: sửa tên đúng chỗ, không đụng chỗ khác', () => {
+    const P = ['Lan', 'Hùng', 'Trâm', 'Khuê', 'Bảo'], f = t => L.fixNames(t, P);
+    for (const [a, b, sure] of [['vùng còn nợ gì', 'Hùng còn nợ gì', false], ['anh hứa gửi làn tài liệu thứ năm', 'anh hứa gửi Lan tài liệu thứ năm', true], ['anh hứa gửi trầm tài liệu', 'anh hứa gửi Trâm tài liệu', true], ['đặt lịch họp với lan ba giờ chiều mai', 'đặt lịch họp với Lan ba giờ chiều mai', true], ['giao cho chị khuê làm báo cáo', 'giao cho chị Khuê làm báo cáo', true]]) assert.deepEqual(f(a), { text: b, sure }, a);
+    for (const t of ['anh còn nợ ai gì', 'nhắc anh mua hoa', 'họp với khách hàng lúc 3 giờ', 'mua hoa cho mẹ', 'nhờ em xem giúp']) assert.equal(f(t).text, t, t);
+});
+test('nghe na ná: khớp câu lệnh, chưa chắc thì hỏi, câu đã hiểu thì giữ nguyên', () => {
+    const o = { people: ['Lan', 'Hùng'], known: t => !!u(t) }, f = t => L.fixHeard(t, o);
+    assert.deepEqual(f('Giao bản'), { text: 'Giao ban', ask: false, was: 'Giao bản' }); assert.equal(f('Chuẩn bị học').text, 'Chuẩn bị họp'); assert.equal(f('hoàn tát').ask, true); assert.deepEqual([f('cho bạn').text, f('cho bạn').ask], ['Giao ban', true]);
+    assert.equal(f('rời cuộc họp với lan sang bốn giờ').text, 'dời cuộc họp với Lan sang bốn giờ'); assert.equal(f('rời cuộc họp với lan xăng bốn giờ').text, 'dời cuộc họp với Lan sang bốn giờ'); assert.equal(f('hủy lịch học với lan thứ sáu').text, 'hủy lịch họp với Lan thứ sáu');
+    assert.equal(f('giao cho làng làm báo cáo tuần').ask, true);
+    for (const t of ['cảm ơn em', 'thôi khỏi', 'trời mưa không', 'anh đói rồi', 'kể chuyện cười đi', 'giá vàng hôm nay thế nào', 'mua hai cân thịt bò', 'hôm nay ăn gì', 'đặt lịch học đàn cho con thứ bảy']) assert.equal(f(t).text, t, t);
+});
+test('bộ nghe rơi mất tên: không tự điền bừa', () => { for (const t of ['đặt lịch họp với ba giờ chiều mai', 'dời cuộc họp với sang bốn giờ', 'anh hứa gửi thứ năm']) assert.equal(u(t), null, t + JSON.stringify(u(t))); });
