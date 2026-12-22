@@ -128,7 +128,18 @@
         return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3];
     }
 
-    const api = { VERSION: '3.7.0', fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
+    // ---------- Chữ do bộ nghe trên máy chép ra: số viết bằng chữ, không viết hoa ----------
+    const DIGIT = { không: 0, một: 1, mốt: 1, hai: 2, ba: 3, bốn: 4, tư: 4, năm: 5, lăm: 5, sáu: 6, bảy: 7, bẩy: 7, tám: 8, chín: 9 };
+    /** Dãy từ 6 chữ số đọc rời ("không chín một hai…") thành số, để bộ lọc nhận ra số tài khoản, căn cước. Còn lại giữ nguyên chữ. */
+    function fromSpeech(text) {
+        const d = Object.keys(DIGIT).join('|');
+        return nfc(text).toLowerCase().replace(/\s+/g, ' ').trim().replace(new RegExp(L + '(?:' + d + ')(?: (?:' + d + ')){5,}' + R, 'gu'), m => m.split(' ').map(w => DIGIT[w]).join(''));
+    }
+    const SPOKEN_BIG_RE = new RegExp(L + 'trăm(?:\\s+' + NUMW + ')*\\s+(?:triệu|củ)' + R, 'iu');
+    /** Chặt hơn needsConfirm: chữ chép ra không viết hoa nên không dựa vào tên riêng được */
+    function needsConfirmSpoken(text) { return isSensitive(text) || SPOKEN_BIG_RE.test(nfc(text)); }
+
+    const api = { VERSION: '4.3.0', fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ThuKyCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

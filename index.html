@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=4.2.0"></script>
+    <script src="js/core.js?v=4.3.0"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -1110,7 +1110,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v4.2</span>
+                    <span class="text-[11px] text-emerald-200">v4.3</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1235,6 +1235,10 @@
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                         <input type="checkbox" id="set-voice-autosend" class="rounded text-emerald-700 w-4 h-4">
                         <span>🎙️ Nói xong tự gửi <span class="text-slate-400">(im lặng khoảng 2 giây là gửi, không cần bấm)</span></span>
+                    </label>
+                    <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                        <input type="checkbox" id="set-ear" onchange="this.dataset.touched=1" class="rounded text-emerald-700 w-4 h-4">
+                        <span>🎧 Bộ nghe tiếng Việt trên iPhone <span class="text-slate-400">(miễn phí, chạy ngay trên máy, đoạn ghi âm không rời máy; bỏ chọn để xóa 94 MB)</span></span>
                     </label>
                     <div>
                         <label class="block text-slate-500 mb-1">🔊 Tốc độ giọng đọc</label>
@@ -3560,7 +3564,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             ThuKyPlanner.collapse();
             const sendAnyway = sensitiveSendOK === userText && !!userText;
             sensitiveSendOK = null;
-            if (userText && !sendAnyway && ThuKyCore.needsConfirm(userText)) { inputEl.value = ''; return askSensitiveSend(userText); }
+            if (userText && !sendAnyway && (ThuKyVoice.wasHeard(userText) ? ThuKyCore.needsConfirmSpoken : ThuKyCore.needsConfirm)(userText)) { inputEl.value = ''; return askSensitiveSend(userText); }
             aiReplyPrivate = sendAnyway;
             if (userText && !chatAttachedImage && ThuKyCommands.handleLocal(userText)) {
                 inputEl.value = '';
@@ -3590,7 +3594,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
 
                 const webOn = settings.webSearch !== 'off';
                 const place = (settings.userLocation || 'Hà Nội').trim();
-                const systemPrompt = `Bạn tên là Orion, thư ký riêng của ${settings.userTitle} trong app Thư Ký. Khi được hỏi tên thì xưng là Orion. Giọng nói nhận dạng có thể ghi tên bạn thành "Ô ri ông", "O Ryan", "ori ơn": hiểu là đang gọi bạn. Xưng "em", gọi "${settings.userTitle}". Phong cách: ${personaDesc}.
+                const systemPrompt = `Bạn tên là Orion, thư ký riêng của ${settings.userTitle} trong app Thư Ký. Khi được hỏi tên thì xưng là Orion. Câu của người dùng có thể do máy nghe chép lại nên sai vài chữ gần âm (ví dụ "rời" là "dời", "khi chú" là "ghi chú"): hiểu theo ngữ cảnh, không rõ thì hỏi lại, nhất là khi xóa. Giọng nói nhận dạng có thể ghi tên bạn thành "Ô ri ông", "O Ryan", "ori ơn": hiểu là đang gọi bạn. Xưng "em", gọi "${settings.userTitle}". Phong cách: ${personaDesc}.
 Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.
 Lịch 8 ngày tới: ${buildDateContext()}.
 Nhân sự đã có hồ sơ: ${contacts.map(c => c.name).join(', ') || 'chưa có'}.
@@ -4911,6 +4915,7 @@ ${pending || 'Trống'}
             document.getElementById('set-notify').checked = !!settings.meetingNotify;
             document.getElementById('set-speech-rate').value = String(settings.speechRate || 1.3);
             document.getElementById('set-voice-autosend').checked = settings.voiceAutoSend !== false;
+            { const c = document.getElementById('set-ear'); c.checked = ThuKyEar.allowed(); delete c.dataset.touched; }
             document.getElementById('set-auto-memory').checked = settings.autoMemory !== false;
             renderMemoryList();
             document.getElementById('set-gcal-client').value = settings.gcalClientId || '';
@@ -4936,6 +4941,7 @@ ${pending || 'Trống'}
             settings.userTitle = document.getElementById('set-user-title').value.trim() || 'Sếp';
             settings.persona = document.getElementById('set-persona').value;
             lsSet(LS_KEY_API, document.getElementById('set-api-key').value.trim());
+            { const c = document.getElementById('set-ear'); if (c.dataset.touched && !c.checked) { ThuKyEar.allow(false); lsSet('thuky_ear_no', '1'); } else if (c.dataset.touched) { lsSet('thuky_ear_no', ''); showToast('Mở Trò chuyện với Orion để tải bộ nghe.', 'info'); } }
             const prov = document.getElementById('set-ai-provider').value;
             onAIProviderChange(); // gom model/key đang gõ vào bản nháp
             settings.aiProvider = prov;
@@ -5199,11 +5205,12 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=4.2.0"></script>
-    <script src="js/voice.js?v=4.2.0"></script>
-    <script src="js/commands.js?v=4.2.0"></script>
-    <script src="js/vault.js?v=4.2.0"></script>
-    <script src="js/planner.js?v=4.2.0"></script>
+    <script src="js/gcal-sync.js?v=4.3.0"></script>
+    <script src="js/ear.js?v=4.3.0"></script>
+    <script src="js/voice.js?v=4.3.0"></script>
+    <script src="js/commands.js?v=4.3.0"></script>
+    <script src="js/vault.js?v=4.3.0"></script>
+    <script src="js/planner.js?v=4.3.0"></script>
 
     <!-- ===================================================================== -->
     <!-- FIREBASE CLOUD SYNC ENGINE (ĐỒNG BỘ CẢ DELEGATIONS & CONTACTS)        -->

@@ -21,7 +21,7 @@ const FAKE = () => {
     async function open() {
         const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1' });
         await ctx.route(u => !u.href.startsWith('http://localhost:8126'), rt => { if (!rt.request().url().includes('generativelanguage')) return rt.abort(); sent.push(rt.request().postDataJSON()); return rt.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Dạ em nghe rồi ạ.' }) }] }, finishReason: 'STOP' }] } }); });
-        await ctx.addInitScript(FAKE); await ctx.addInitScript(() => localStorage.setItem('thuky_gemini_api_key', 'SECRETKEY'));
+        await ctx.addInitScript(FAKE); await ctx.addInitScript(() => { localStorage.setItem('thuky_gemini_api_key', 'SECRETKEY'); localStorage.setItem('thuky_ear_no', '1'); });
         const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:8126/index.html'); await p.waitForTimeout(500);
         p.st = s => p.waitForFunction(x => ThuKyVoice.state === x, s, { timeout: 15000 }).then(() => true, () => false);
         p.talk = async (t, ms) => { const n = await p.evaluate(() => __starts); await p.waitForFunction(() => window.__rec?.on, null, { timeout: 6000 }).catch(() => {}); await p.waitForTimeout(60); return p.evaluate(([x, m]) => __say(x, m), [t, ms]); };

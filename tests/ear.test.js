@@ -1,0 +1,13 @@
+const test = require('node:test'), assert = require('node:assert'), { createVad, resample } = require('../js/ear.js');
+const R = 48000, blk = (amp) => Float32Array.from({ length: 2048 }, (_, i) => amp * Math.sin(i * 0.05) + 0), ms = 2048 / 48;
+const run = (v, amp, t) => { const ev = []; for (let i = 0; i < t; i += ms) { const e = v.push(blk(amp)); if (e) ev.push(e); } return ev; };
+test('phòng yên: nói rồi ngừng thì kết thúc một lần', () => { const v = createVad({ rate: R }); assert.deepEqual(run(v, 0.001, 1000), []); assert.deepEqual(run(v, 0.1, 1500), ['start']); assert.deepEqual(run(v, 0.001, 1800), ['end']); const sec = v.take().length / R; assert.ok(sec > 1.9 && sec < 2.6, 'cắt bớt lặng cuối câu: ' + sec); });
+test('nói nhỏ trên iPhone vẫn nhận ra', () => { const v = createVad({ rate: R }); run(v, 0.001, 500); assert.deepEqual(run(v, 0.015, 800), ['start']); });
+test('tiếng quạt đều không bị coi là đang nói', () => { const v = createVad({ rate: R }); assert.deepEqual(run(v, 0.012, 6000), []); });
+test('nói át tiếng quạt thì nhận ra và vẫn kết thúc được', () => { const v = createVad({ rate: R }); run(v, 0.012, 2000); assert.deepEqual(run(v, 0.12, 1500), ['start']); assert.deepEqual(run(v, 0.012, 2000), ['end']); });
+test('tiếng động ngắn bị bỏ qua', () => { const v = createVad({ rate: R }); run(v, 0.001, 500); run(v, 0.2, 130); assert.deepEqual(run(v, 0.001, 2500), []); assert.equal(v.speaking, false); });
+test('nói quá dài thì tự gửi', () => { const v = createVad({ rate: R, maxMs: 3000 }); run(v, 0.001, 300); assert.ok(run(v, 0.1, 3500).includes('end')); });
+test('đổi tần số', () => { assert.equal(resample(new Float32Array(48000).fill(0.5), 48000).length, 16000); });
+const C = require('../js/core.js');
+test('số đọc rời thành dãy số, số thường giữ nguyên chữ', () => { assert.equal(C.fromSpeech('SỐ TÀI KHOẢN KHÔNG CHÍN MỘT HAI BA BỐN NĂM SÁU BẢY TÁM'), 'số tài khoản 0912345678'); assert.equal(C.fromSpeech('BA GIỜ CHIỀU MAI'), 'ba giờ chiều mai'); assert.equal(C.fromSpeech('năm ba năm tư'), 'năm ba năm tư'); });
+test('chữ nghe được, không viết hoa: lọc chặt hơn', () => { ['hạn mức của hòa bình hiện nay thế nào', 'anh an cần ba trăm triệu', 'căn cước không một hai ba bốn năm sáu bảy tám chín không một', 'công ty minh phát dư nợ một trăm hai mươi tỷ'].forEach(x => assert.ok(C.needsConfirmSpoken(C.fromSpeech(x)), x)); ['mua hoa cho vợ', 'đặt lịch cà phê ba giờ chiều mai', 'hôm nay anh hơi mệt', 'anh hùng còn nợ gì'].forEach(x => assert.ok(!C.needsConfirmSpoken(x), x)); });

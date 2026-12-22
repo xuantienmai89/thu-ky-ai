@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v4.3
+- **Bộ nghe tiếng Việt chạy ngay trên iPhone** (`js/ear.js`, `js/asr-worker.js`, `asr/`), thay mic hay điếc của Safari. Miễn phí, tiếng nói không rời máy. Tải một lần ~94 MB sau khi bấm đồng ý. Dùng cho Trò chuyện, nút mic, Xả việc, Đọc biên bản.
+
 ## Có gì mới ở v4.2
 - **Trò chuyện hai chiều trên iPhone:** Orion chào thành tiếng, nói xong mới nghe, nghe xong trả lời rồi nghe tiếp. Tránh lỗi mic iPhone "điếc" từ lượt thứ hai (WebKit 321436).
 - Không nghe được thì nói và báo rõ; có ô gõ/đọc bằng micrô bàn phím ngay trong màn hình trò chuyện; có nhật ký lỗi chỉ ghi sự kiện, không ghi lời nói.
@@ -26,7 +29,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js` (cần `playwright-core` và Chrome).
 
 ## Bắt đầu
 1. Mở link trên điện thoại (iPhone dùng Safari, Android dùng Chrome), rồi chọn **Thêm vào màn hình chính**.

@@ -223,7 +223,7 @@
     /** Nghe nhiều lượt nối nhau tới khi stop(). onPiece nhận từng đoạn đã nói xong. */
     function longListen({ silenceMs, onLive, onPiece, onState }) {
         let on = true, cur = null, quiet = 0;
-        const go = () => { if (!on) return; onState('on'); cur = ThuKyVoice.listen({ silenceMs, noSpeechMs: 25000, onText: onLive, done: ({ text, reason }) => { cur = null; if (text) { quiet = 0; onPiece(text); } if (!on) return; if (reason === 'ok' || (reason === 'silent' && ++quiet < 3)) return setTimeout(go, 200); onState('off', reason); } }); };
+        const go = () => { if (!on) return; onState('on'); cur = ThuKyVoice.listen({ flow: true, silenceMs, noSpeechMs: 25000, onText: onLive, done: ({ text, reason }) => { cur = null; if (text) { quiet = 0; onPiece(text); } if (!on) return; if (reason === 'ok' || (reason === 'silent' && ++quiet < 3)) return setTimeout(go, 200); onState('off', reason); } }); };
         go();
         return { stop() { on = false; const c = cur; if (c) c.stop(); onState('off'); }, kill() { on = false; cur?.cancel(); }, resume() { if (!cur) { on = true; quiet = 0; go(); } } };
     }
@@ -258,7 +258,7 @@
             if (busy) return; busy = true;
             while (queue.length) {
                 const text = queue.shift(); said += ' ' + text;
-                if (Core.needsConfirm(text)) { list.push({ type: 'task', title: text, secret: true }); showToast('Đoạn có dữ liệu khách hàng được lưu thành việc Mật, không gửi AI.', 'info'); draw(); continue; }
+                if (Core.needsConfirmSpoken(text)) { list.push({ type: 'task', title: text, secret: true }); showToast('Đoạn có dữ liệu khách hàng được lưu thành việc Mật, không gửi AI.', 'info'); draw(); continue; }
                 live.textContent = 'Em đang sắp xếp…';
                 try {
                     const secret = list.filter(x => x.secret), cur = list.filter(x => !x.secret);
@@ -282,10 +282,10 @@
         const ta = box.querySelector('textarea'), live = box.querySelector('.pl-live'), title = () => box.querySelector('#pl-mt').value.trim() || 'Biên bản';
         const add = t => { ta.value = (ta.value.trim() + '\n' + t.charAt(0).toUpperCase() + t.slice(1)).trim(); ta.scrollTop = 1e6; };
         const micB = btn('⏸ Dừng nghe', () => micB.dataset.on ? L.stop() : L.resume());
-        const raw = async () => { L.stop(); await sleep(1700); if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.isSensitive(title() + ' ' + text), t = title(); closeSheet(); change(() => { notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, updatedAt: nowLabel() }); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
+        const raw = async () => { L.stop(); await sleep(1700); if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.needsConfirmSpoken(title() + ' ' + text), t = title(); closeSheet(); change(() => { notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, updatedAt: nowLabel() }); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
         const ai = async force => {
             L.stop(); await sleep(1700); const text = ta.value.trim(), t = title(); if (!text) return showToast('Chưa có nội dung.', 'info');
-            if (force !== true && Core.isSensitive(t + ' ' + text)) return showToast('Biên bản có vẻ chứa dữ liệu khách hàng. Nên chọn "Lưu nguyên văn". Vẫn gửi cho AI?', 'error', { label: 'Vẫn gửi', fn: () => ai(true) });
+            if (force !== true && Core.needsConfirmSpoken(t + ' ' + text)) return showToast('Biên bản có vẻ chứa dữ liệu khách hàng. Nên chọn "Lưu nguyên văn". Vẫn gửi cho AI?', 'error', { label: 'Vẫn gửi', fn: () => ai(true) });
             live.textContent = 'Em đang viết biên bản…';
             try {
                 const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}.\nViết biên bản họp "${t}" từ lời đọc sau (nhận bằng giọng, có thể sai chữ). Gồm các phần có nội dung: Kết luận, Nội dung chính, Vấn đề còn mở. CHỈ dùng thông tin trong lời đọc, không thêm. Chỗ không chắc ghi [?].\nitems: các việc cần làm. Có người làm rõ ràng thì type="delegation" và assignee; việc của người đọc thì type="task". date YYYY-MM-DD chỉ khi được nói tới.\nLỜI ĐỌC:\n${text}` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { minutes: { type: 'STRING' }, items: ITEM_SCHEMA }, required: ['minutes', 'items'] } } });

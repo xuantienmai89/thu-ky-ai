@@ -1,5 +1,5 @@
 /*!
- * Thư Ký — Giọng nói & chế độ Trò chuyện (v4.2)
+ * Thư Ký — Giọng nói & chế độ Trò chuyện (v4.3)
  *  - Mỗi lần nghe tạo một bộ nhận dạng MỚI và có đồng hồ canh: iPhone đôi khi "điếc" mà không báo lỗi gì (WebKit 321436).
  *  - Im lặng 2,2 giây mới coi là nói xong, để không gửi nửa câu.
  *  - Trò chuyện: nghe → nghĩ → nói → tự nghe tiếp. iPhone không cho tự bật mic thì hiện nút lớn.
@@ -14,7 +14,7 @@
     // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
     const T0 = Date.now(), diary = [];
     const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
-    const diaryText = () => `Orion v4.2 | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const diaryText = () => `Orion v4.3 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
     const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
     /**
@@ -80,6 +80,7 @@
     // ---------- Nghe một lượt ----------
     /** cb.done({text, reason}) luôn được gọi đúng MỘT lần. reason: ok | silent | denied | network | dead | error | cancel */
     function listen(opts) {
+        if (isIOS() && window.ThuKyEar?.allowed() && ThuKyEar.supported()) { ThuKyEar.unlock(note); return hearEar(opts); }
         if (SR() && isIOS()) return listenSoft(opts);
         const { onText, done, silenceMs = SILENCE_MS, noSpeechMs = NO_SPEECH_MS } = opts;
         if (session) session.cancel();
@@ -131,6 +132,7 @@
     const REASON_MSG = {
         denied: 'Chưa dùng được micrô. Chạm lại và chọn Cho phép. Nếu không thấy hỏi: Cài đặt iPhone → Ứng dụng → Safari → Micrô → Cho phép.',
         network: 'Nhận giọng nói cần mạng. Câu vừa rồi chưa gửi.', dead: 'Micrô chưa phản hồi. Chạm lại giúp em, hoặc dùng micrô trên bàn phím.',
+        engine: 'Bộ nghe trên máy bị lỗi. Sếp chạm để thử lại, hoặc gõ/đọc bằng micrô bàn phím.',
         error: 'Micrô bị gián đoạn. Chạm lại giúp em.', unsupported: 'Trình duyệt chưa hỗ trợ giọng nói. Dùng micrô trên bàn phím giúp em.'
     };
 
@@ -203,7 +205,7 @@
     window.speakText = (text, rate) => speak(text, { rate });
 
     // ---------- Chế độ Trò chuyện ----------
-    const STOP_RE = /^(?:thôi|dừng|kết thúc|tắt|nghỉ|tạm biệt|chào em|hết rồi|xong rồi)(?: (?:nhé|nha|em|đi|lại|trò chuyện|cuộc trò chuyện|ở đây|em nhé|cảm ơn em|thư ký|orion))*[.!]?$/iu;
+    const STOP_RE = /^(?:thôi|dừng|kết thúc|tắt|nghỉ|tạm biệt|chào em|hết rồi|xong rồi)(?: (?:nhé|nha|nghe|em|đi|lại|trò chuyện|cuộc trò chuyện|ở đây|em nhé|cảm ơn em|thư ký|orion))*[.!]?$/iu;
     const conv = { on: false, state: 'idle', quiet: 0, replies: null, lock: null, turn: 0 };
     const VIEW = {
         listening: ['Em đang nghe…', '#10b981', 'Chạm khi nói xong'], thinking: ['Em đang nghĩ…', '#f59e0b', ''],
@@ -214,6 +216,7 @@
         if (el) return el;
         const st = document.createElement('style');
         st.textContent = `#conv-overlay{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#022C22,#064E3B 60%,#0f766e);color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 20px);-webkit-user-select:none;user-select:none}
+#conv-overlay .warn{margin-top:8px;font-size:13.5px;color:#fde68a}#conv-overlay .orb{outline:calc(var(--lv,0)*26px) solid rgba(255,255,255,.28)}
 #conv-overlay form{display:flex;gap:8px;margin-bottom:12px}#conv-overlay input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:0 14px;font-size:16px;-webkit-user-select:text;user-select:text}#conv-overlay input::placeholder{color:#a7f3d0}
 #conv-overlay .diary{align-self:center;background:none;border:0;color:#a7f3d0;font-size:13px;text-decoration:underline;padding:12px;display:none}#conv-overlay[data-s=paused] .diary{display:block}
 #conv-overlay .log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px 0;font-size:18px;line-height:1.5}
@@ -225,16 +228,16 @@
         document.head.appendChild(st);
         el = document.createElement('div');
         el.id = 'conv-overlay'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Trò chuyện với Orion');
-        el.innerHTML = `<div style="font-weight:800;font-size:17px">Trò chuyện với Orion</div><div class="log" aria-live="polite"></div><button type="button" class="orb" id="conv-orb"></button><div class="st" id="conv-state"></div><form id="conv-form"><input id="conv-text" autocomplete="off" enterkeyhint="send" aria-label="Gõ cho Orion" placeholder="Gõ, hoặc đọc bằng micrô bàn phím"><button type="submit" class="end">Gửi</button></form><button type="button" class="diary" id="conv-diary">Mic không chạy? Chép nhật ký lỗi</button><button type="button" class="end" id="conv-end">Kết thúc</button>`;
+        el.innerHTML = `<div style="font-weight:800;font-size:17px">Trò chuyện với Orion</div><div class="warn" hidden>🎧 Tiếng nói ở lại trên máy. Chữ chép ra qua bộ lọc rồi mới hỏi Gemini.</div><div class="log" aria-live="polite"></div><button type="button" class="orb" id="conv-orb"></button><div class="st" id="conv-state"></div><form id="conv-form"><input id="conv-text" autocomplete="off" enterkeyhint="send" aria-label="Gõ cho Orion" placeholder="Gõ, hoặc đọc bằng micrô bàn phím"><button type="submit" class="end">Gửi</button></form><button type="button" class="diary" id="conv-diary">Mic không chạy? Chép nhật ký lỗi</button><button type="button" class="end" id="conv-end">Kết thúc</button>`;
         document.body.appendChild(el);
         el.querySelector('#conv-orb').onclick = tap;
         el.querySelector('#conv-end').onclick = () => end();
         const box = el.querySelector('#conv-text');
-        box.onfocus = () => { if (conv.state === 'thinking') return; conv.turn++; session?.cancel(); hush(); setState('paused', 'Sếp gõ hoặc đọc rồi bấm Gửi'); };
+        box.onfocus = () => { if (conv.state === 'thinking') return; conv.turn++; session?.cancel(); hush(); closeEar(); setState('paused', 'Sếp gõ hoặc đọc rồi bấm Gửi'); };
         el.querySelector('#conv-form').onsubmit = e => {
             e.preventDefault(); const t = box.value.trim();
             if (!t || conv.state === 'thinking') return;
-            box.value = ''; box.blur(); conv.quiet = 0; line('me', t); think(t);
+            box.value = ''; box.blur(); if (conv.ear) ThuKyEar.unlock(note); conv.quiet = 0; line('me', t); think(t);
         };
         el.querySelector('#conv-diary').onclick = async () => { try { await navigator.clipboard.writeText(diaryText()); showToast('Đã chép nhật ký, không có nội dung Sếp nói.', 'success'); } catch (e) { showToast('Chưa chép được.', 'error'); } };
         return el;
@@ -255,13 +258,38 @@
     }
     function start() {
         if (conv.on) return;
-        if (!SR()) return showToast(REASON_MSG.unsupported, 'error');
-        conv.on = true; conv.quiet = 0;
+        const canEar = isIOS() && window.ThuKyEar?.supported();
+        if (!SR() && !canEar) return showToast(REASON_MSG.unsupported, 'error');
+        conv.on = true; conv.quiet = 0; conv.ear = canEar && ThuKyEar.allowed();
         ui().querySelector('.log').innerHTML = '';
         navigator.wakeLock?.request('screen').then(l => { conv.lock = l; if (!conv.on) l.release(); }).catch(() => {});
         note('mở trò chuyện');
+        let no = false; try { no = localStorage.getItem('thuky_ear_no') === '1'; } catch (e) { /* bộ nhớ bị khóa */ }
+        if (canEar && !conv.ear && !no) return askEar();
+        greet();
+    }
+    function greet() {
+        ui().querySelector('.warn').hidden = !conv.ear;
+        if (conv.ear) { ThuKyEar.unlock(note); ThuKyEar.warm().catch(() => {}); }
         // Chào thành tiếng ngay trong cú chạm: vừa mở khóa loa, vừa là câu máy nói trước khi bật mic (iPhone cần)
         tell(`Dạ, em nghe đây ${settings.userTitle || 'Sếp'}.`);
+    }
+    /** Hỏi một lần trước khi tải bộ nghe về máy */
+    function askEar() {
+        setState('paused', 'Sếp chọn một cách nghe');
+        const d = line('tk', 'Micrô của Safari trên iPhone hay điếc từ lượt thứ hai. Em có bộ nghe tiếng Việt riêng, chạy ngay trên máy: miễn phí, đoạn ghi âm không rời máy. Chữ chép ra vẫn qua bộ lọc rồi mới hỏi Gemini như khi Sếp gõ. Cần tải một lần khoảng 94 MB, nên dùng Wi‑Fi.');
+        const opt = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = label; b.onclick = fn; d.appendChild(b); return b; };
+        const clear = () => { ui().querySelector('.log').innerHTML = ''; };
+        const get = opt('Tải bộ nghe về máy', () => {
+            get.disabled = true; setState('paused', 'Đang tải bộ nghe, Sếp giữ app mở giúp em');
+            const turn = conv.turn;
+            ThuKyEar.warm(p => { get.textContent = p < 100 ? `Đang tải… ${p}%` : 'Đang khởi động…'; }).then(() => {
+                ThuKyEar.allow(true); if (!conv.on || turn !== conv.turn) return;
+                conv.ear = true; get.disabled = false; get.textContent = 'Xong. Chạm để bắt đầu'; get.onclick = () => { clear(); greet(); };   // cần một cú chạm mới để mở loa và mic
+                setState('paused', 'Bộ nghe đã sẵn sàng');
+            }, () => { get.disabled = false; get.textContent = 'Tải chưa được, thử lại'; });
+        });
+        opt('Không, dùng micrô của Safari', () => { try { localStorage.setItem('thuky_ear_no', '1'); } catch (e) { /* bỏ qua */ } clear(); greet(); });
     }
     /** Orion nói một câu rồi tự nghe */
     function tell(text) {
@@ -271,13 +299,17 @@
     }
     function end(say) {
         conv.on = false; conv.turn++;
-        session?.cancel(); hush();
+        session?.cancel(); hush(); closeEar();
         conv.lock?.release?.().catch?.(() => {}); conv.lock = null;
         document.getElementById('conv-overlay')?.remove();
         if (say) speak(say);
         const box = document.getElementById('chat-messages'); if (box) box.scrollTop = box.scrollHeight;
     }
+    function closeEar() { window.ThuKyEar?.close(); }
+    let heardText = '';
+    function hearEar(opts) { const old = session, s = session = { stop() { s2.stop(); }, cancel() { s2.cancel(); } }; if (old) old.cancel(); const s2 = ThuKyEar.listen({ ...opts, done: r => { if (session === s) session = null; if (r.text) heardText = r.text; if (!conv.on) ThuKyEar.closeSoon(); opts.done(r); } }); return s; }
     function tap() {
+        if (conv.ear && conv.state !== 'thinking') ThuKyEar.unlock(note);
         if (conv.state === 'listening') return session?.stop();
         if (conv.state === 'speaking') { hush(); return hear(); }
         if (conv.state === 'paused' || conv.state === 'asking') { conv.quiet = 0; return hear(); }
@@ -287,14 +319,17 @@
         const turn = ++conv.turn;
         setState('listening', mute ? 'Em đang nghe… (loa chưa phát được tiếng)' : '');
         let d = null;
-        listen({
+        (conv.ear ? hearEar : listen)({
+            onLevel: v => document.getElementById('conv-overlay')?.style.setProperty('--lv', v.toFixed(2)),
+            onPhase: p => { if (turn !== conv.turn) return; if (p === 'hearing') setState('listening', 'Em đang nghe Sếp nói…'); else setState('thinking', 'Em đang chép lời…'); },
             primed, onHint: () => { if (turn === conv.turn) setState('listening', 'Em chưa nghe thấy tiếng Sếp…'); },
-            onText: t => { if (turn !== conv.turn) return; if (!d) { d = line('me', ''); setState('listening'); } d.textContent = t; d.parentNode.scrollTop = 1e6; },
+            onText: t => { if (turn !== conv.turn) return; if (!d) { d = line('me', ''); if (!conv.ear) setState('listening'); } d.textContent = t; d.parentNode.scrollTop = 1e6; },
             done: ({ text, reason }) => {
                 if (!conv.on || turn !== conv.turn) return;
                 if (text && reason === 'ok') { conv.quiet = 0; return think(text); }
                 if (d) d.style.opacity = .5;
                 if ((reason === 'silent' || reason === 'dead') && ++conv.quiet < 2) return released().then(() => { if (conv.on && turn === conv.turn) tell('Em chưa nghe được, Sếp nói lại giúp em.'); });
+                closeEar();
                 setState('paused', REASON_MSG[reason] || 'Em vẫn chưa nghe được. Chạm để thử lại, hoặc bấm ô bên dưới rồi đọc bằng micrô của bàn phím. Nếu vẫn vậy, đóng hẳn app rồi mở lại.');
             }
         });
@@ -323,7 +358,7 @@
         speak(reply, { onEnd: ok => {
             if (!conv.on || turn !== conv.turn || conv.state !== 'speaking') return;
             if (ask && !ask.voice) return setState('asking');
-            setTimeout(() => conv.on && turn === conv.turn && hear({ primed: true, mute: !ok }), isIOS() ? 0 : 350);   // chờ loa tắt hẳn
+            setTimeout(() => conv.on && turn === conv.turn && hear({ primed: true, mute: !ok }), isIOS() && !conv.ear ? 0 : 350);   // chờ loa tắt hẳn
         } });
     }
     async function choose(o) {
@@ -335,12 +370,14 @@
         line('tk', reply.replace(/[*#`]/g, '')); setState('speaking');
         speak(reply, { onEnd: () => conv.on && turn === conv.turn && conv.state === 'speaking' && setTimeout(() => turn === conv.turn && hear({ primed: true }), 350) });
     }
-    document.addEventListener('visibilitychange', () => { if (document.hidden && conv.on) { conv.turn++; session?.cancel(); hush(); setState('paused'); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && conv.on) { conv.turn++; session?.cancel(); hush(); closeEar(); setState('paused'); } });
 
     window.ThuKyVoice = {
         start, end, listen, speakable, chunks, diaryText,
         get active() { return conv.on; }, get state() { return conv.state; },
         /** index.html gọi khi có câu trả lời hiện ra trong chat */
+        /** Chữ này do bộ nghe trên máy chép ra? (không viết hoa, nên phải lọc chặt hơn) */
+        wasHeard(t) { return !!heardText && String(t).includes(heardText); },
         onReply(text) { if (conv.on && conv.replies) conv.replies.push(text); },
         /** Cần chọn: {say, options:[{label, run}], voice: true nếu trả lời được bằng lời} */
         onAsk(ask) { if (conv.on && conv.replies) conv.ask = ask; }
