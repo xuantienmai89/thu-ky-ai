@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.8
+- **Làm ngầm có tra mạng:** "tìm hiểu X rồi báo anh" thì Orion tra Google qua Gemini, viết báo cáo vào Sổ tay kèm nguồn bấm được. Key không được phép tra hoặc AI không thật sự tra thì ghi rõ là chưa tra được mạng. Chỉ gửi nội dung việc, không gửi lịch, việc hay điều Orion nhớ về Sếp.
+- Câu hỏi về lịch và việc trong app ("tổng hợp việc tuần này rồi báo anh") không còn bị hiểu là việc làm ngầm.
+
 ## Có gì mới ở v5.7
 - **Sửa lỗi micrô trên iPhone:** chạm nút micrô nhỏ là xin quyền ngay trong cú chạm. Báo đúng nguyên nhân (chưa cho phép, tắt Đọc chính tả, micrô bận) và có nút "Chép lỗi", không chứa lời nói.
 - **Nút Sửa trong tab Lịch:** đổi tên, ngày, giờ, thời lượng, địa điểm; báo ngay nếu trùng giờ; hoàn tác được. Lịch lặp thì chỉ đổi buổi đó.

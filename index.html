@@ -1116,7 +1116,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.7</span>
+                    <span class="text-[11px] text-emerald-200">v5.8</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -2930,8 +2930,8 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             setTimeout(() => document.getElementById('note-editor-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
         }
 
-        function addNoteItem({ title, content, tags = '', pinned = false, isConfidential = false }) {
-            notes.unshift({ id: uid('n'), title: title || 'Ghi chú nhanh', tags, content: content || '', pinned, isConfidential, updatedAt: nowLabel() });
+        function addNoteItem({ title, content, tags = '', pinned = false, isConfidential = false, sources = [] }) {
+            notes.unshift({ id: uid('n'), title: title || 'Ghi chú nhanh', tags, content: content || '', pinned, isConfidential, ...(sources.length ? { sources } : {}), updatedAt: nowLabel() });
             saveAllData();
             renderNotes();
         }
@@ -2995,6 +2995,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                         </div>
                     </div>
                     <div class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed sensitive-content ${n.isConfidential ? 'confidential-blur' : ''}" onclick="if(this.classList.contains('confidential-blur'))this.classList.toggle('revealed')">${n.isConfidential ? '🔒 [Mật - chạm để xem]\n' : ''}${highlightMentionsHTML(n.content)}</div>
+                    ${n.isConfidential ? '' : sourceChips(n.sources)}
                 </div>
             `).join('');
             lucide.createIcons();
@@ -3232,12 +3233,14 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         }
 
         // ---- Tra cứu web: Gemini + Google Search (grounding), trả lời kèm nguồn ----
-        async function webSearchAnswer(question, query) {
+        async function webSearchAnswer(question, query, { report = false } = {}) {   // report: việc làm ngầm, viết kỹ hơn, không kèm điều Orion nhớ về Sếp
             if (!hasGeminiAccess()) {
                 return { text: `Câu này cần tra cứu thông tin mới trên mạng, mà tính năng tra cứu chạy bằng Gemini. ${settings.userTitle} dán **Gemini API key** trong ⚙️ Cài đặt (miễn phí) giúp em nhé.`, sources: [], searchHtml: '' };
             }
             const place = (settings.userLocation || 'Hà Nội').trim();
-            const prompt = `Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')} (giờ Việt Nam). Nơi ở mặc định của người hỏi: ${place}, Việt Nam (dùng khi câu hỏi không nêu địa điểm).
+            const prompt = report ? `Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')} (giờ Việt Nam). Nơi mặc định khi không nêu địa điểm: ${place}, Việt Nam.
+PHẢI tra Google Search, đối chiếu vài nguồn, rồi làm trọn việc sau bằng tiếng Việt: ${question}
+Cách viết: ý chính trong 2–3 câu đầu; sau đó là chi tiết, mỗi ý một dòng bắt đầu bằng "- "; số liệu phải kèm thời điểm và nơi công bố; nguồn mâu thuẫn hoặc không tìm thấy thì nói rõ, không bịa. Tối đa khoảng 400 chữ. Không dùng dấu ** hay #, không chép đường link vào bài.` : `Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')} (giờ Việt Nam). Nơi ở mặc định của người hỏi: ${place}, Việt Nam (dùng khi câu hỏi không nêu địa điểm).
 Hãy tra Google Search để trả lời câu hỏi sau bằng thông tin MỚI NHẤT, bằng tiếng Việt, xưng "em", gọi "${settings.userTitle}".
 ${memoryPromptBlock(25)}${ThuKyVoice.active ? 'Câu trả lời sẽ được đọc thành tiếng: 2–4 câu tự nhiên, không markdown, không gạch đầu dòng.\n' : ''}Yêu cầu: trả lời thẳng vào ý chính trước; nêu số liệu cụ thể kèm thời điểm của số liệu; ngắn gọn, có thể gạch đầu dòng; nếu nguồn mâu thuẫn thì nói rõ; không bịa số khi không tìm thấy.
 Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi ý: ${query})` : ''}`;
@@ -3265,7 +3268,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                         .filter(w => { const k = w.title || w.uri; if (seen.has(k)) return false; seen.add(k); return true; })
                         .slice(0, 6).map(w => ({ title: String(w.title || 'Nguồn').slice(0, 80), uri: w.uri }));
                     if (skip[m]) { delete skip[m]; try { localStorage.setItem(SKIP_KEY, JSON.stringify(skip)); } catch (e) {} }
-                    return { text, sources, searchHtml: gm.searchEntryPoint?.renderedContent || '', model: m };
+                    return { text, sources, searchHtml: gm.searchEntryPoint?.renderedContent || '', model: m, searched: sources.length > 0 };
                 } catch (e) {
                     lastErr = e;
                     if (/HTTP (400|403|404|429)/.test(e.message)) {
@@ -4003,6 +4006,7 @@ ${pending || 'Trống'}
 
         let lastUserQuestion = '';
         const chatQStore = {};
+        const sourceChips = list => { const sources = (list || []).filter(x => x && /^https:\/\//.test(x.uri || '')); return sources.length ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"><span class="text-slate-400 font-semibold">Nguồn:</span>${sources.map((x, i) => `<a href="${escapeHTML(x.uri)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 hover:underline max-w-[11rem] truncate">${i + 1}. ${escapeHTML(x.title || 'Nguồn')}</a>`).join('')}</div>` : ''; };
         function appendChatMessage(role, text, badges = [], saveToHistory = true, imageDataUrl = null, extras = null) {
             const container = document.getElementById('chat-messages');
             const sources = (extras?.sources || []).filter(x => x && /^https:\/\//.test(x.uri || ''));
@@ -4044,7 +4048,7 @@ ${pending || 'Trống'}
                             ${badgesHTML}
                             <div class="leading-relaxed md-body">${formatMarkdownBasic(text)}</div>
                             <div data-tools="${msgId}"></div>
-                            ${sources.length ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"><span class="text-slate-400 font-semibold">Nguồn:</span>${sources.map((x, i) => `<a href="${escapeHTML(x.uri)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 hover:underline max-w-[11rem] truncate">${i + 1}. ${escapeHTML(x.title || 'Nguồn')}</a>`).join('')}</div>` : ''}
+                            ${sourceChips(sources)}
                             ${searchHtml ? `<div class="mt-2 search-chip" data-chip="${msgId}"></div>` : ''}
                             <div class="mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-700 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                                 <button onclick="copyChatMsg('${msgId}')" class="hover:text-emerald-600 flex items-center gap-1 py-1"><i data-lucide="copy" class="w-3 h-3"></i> Sao chép</button>
@@ -5320,13 +5324,13 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=284fb46a"></script>
+    <script src="js/voice.js?v=7094b181"></script>
     <script src="js/local.js?v=cb583b41"></script>
     <script src="js/commands.js?v=f14f282b"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
     <script src="js/planner.js?v=221ef2c1"></script>
     <script src="js/office.js?v=5b27efbf"></script>
-    <script src="js/scout.js?v=21f65943"></script>
+    <script src="js/scout.js?v=ff20286e"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

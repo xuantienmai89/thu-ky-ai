@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         # ear.manual.js cần file giọng mẫu không nằm trong repo nên không chạy ở đây
-        suite: [ui, iphone, v4, v41, v50, v51, v52, v53, v55, v56, scout, v57]
+        suite: [ui, iphone, v4, v41, v50, v51, v52, v53, v55, v56, scout, v57, v58]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
