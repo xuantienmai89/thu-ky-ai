@@ -4,6 +4,12 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.3
+- **Nhắc giờ khi app đang mở** (`js/remind.js`): theo đúng mức nhắc trong Cài đặt (trước đây luôn là 15 phút), nhắc thêm lúc tới giờ, và nhắc cả việc có giờ cụ thể. Đang trò chuyện thì Orion nói ra và hiện trong màn hình đó.
+- Thông báo hệ thống trên iPhone đi qua service worker (cách cũ iPhone không cho).
+- Hỏi "sao chưa nhắc" thì Orion trả lời đúng cách app nhắc, không đoán.
+- App đóng hoặc khóa màn hình: chỉ Google Calendar nhắc được.
+
 ## Có gì mới ở v5.2
 - **Chọn giọng đọc:** ⚙️ Cài đặt → Giọng đọc, bấm Nghe thử rồi Lưu. Danh sách là các giọng tiếng Việt có sẵn trên máy, nên mỗi máy một khác và lựa chọn chỉ lưu trên máy đó. Giọng ghi "đọc qua mạng" thì trình duyệt gửi lời đọc lên máy chủ của hãng.
 
@@ -51,7 +57,7 @@ Ba thói quen giúp Orion làm thư ký tốt hơn, tính ngay trên máy, khôn
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js`, `node tests/v51.manual.js`, `node tests/v52.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js`, `node tests/v51.manual.js`, `node tests/v52.manual.js`, `node tests/v53.manual.js` (cần `playwright-core` và Chrome).
 
 **Số `?v=`:** sau khi sửa file trong `js/` hay `css/`, chạy `node tools/bump-versions.js`. Script gắn `?v=` theo nội dung file, file nào đổi thì số của file đó đổi. Muốn tự chạy trước mỗi commit thì bật một lần cho mỗi bản clone: `git config core.hooksPath tools/hooks`.
 
