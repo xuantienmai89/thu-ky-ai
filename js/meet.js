@@ -321,7 +321,7 @@ ${transcript(rec.turns)}` }] }],
         }, 'p'); u.acts(box, goB);
     }
     async function openRec(id) {
-        const r = await get(id).catch(() => null); if (!r) return showToast('Bản ghi này không còn trên máy.', 'info');
+        const r = await get(id).catch(() => null); if (!r) return showToast('Máy này không có bản ghi đó. Ghi âm ở máy nào thì nghe lại ở máy đó.', 'info');
         if (r.doc) return review(r);
         const u = U(), box = u.sheet(r.title); view = { id, box };
         box.insertAdjacentHTML('beforeend', `<p data-rec="${escapeHTML(id)}" aria-live="polite" style="font-weight:700"></p><p>${r.dur ? `Dài ${Math.max(1, Math.round(r.dur / 60))} phút. ` : ''}Sếp cứ đóng bảng này làm việc khác, xong em báo. Giữ app mở thì nhanh hơn; lỡ tắt, lần mở sau em làm tiếp.</p>`); paint(r);

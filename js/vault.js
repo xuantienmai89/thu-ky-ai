@@ -45,6 +45,8 @@
         if (!ws || (!Array.isArray(ws.tasks) && !Array.isArray(ws.events) && !Array.isArray(ws.notes))) throw new Error('File sao lưu không hợp lệ');
         const undoData = JSON.parse(JSON.stringify(await collect()));
         const keep = { driveBackup: settings.driveBackup, gcalPush: settings.gcalPush };
+        // Đang đồng bộ hai máy: bản Sếp chọn khôi phục phải thắng, kể cả với dữ liệu mới hơn ở máy kia
+        if (window.ThuKyTwin?.on) ['tasks', 'events', 'notes', 'delegations', 'contacts'].forEach(k => (ws[k] || []).forEach(r => { if (!r.gext) delete r.modifiedAt; }));
         window.applyWorkspaceSnapshot(ws);
         Object.assign(settings, keep);
         if (Array.isArray(data.memories)) { memories = data.memories; saveMemories(); }

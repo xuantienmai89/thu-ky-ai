@@ -4,6 +4,13 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.2
+- **Đồng bộ điện thoại với máy tính** (`js/twin.js`): việc, lịch, ghi chú, việc giao, danh bạ, trí nhớ và báo cáo tuần ghi ở máy này thì có ở máy kia. Các máy dùng chung **Kết nối vĩnh viễn** là tự đồng bộ: vài giây sau khi ghi, khi mở app và mỗi phút khi app đang mở.
+  - Ai đã nối trước v7.2 cần **cập nhật mã một lần** trên máy tính (thẻ Hôm nay hoặc Cài đặt → **Đồng bộ hai máy**), liên kết giữ nguyên.
+  - Ghép theo từng mục, bản sửa sau thắng; mục ghi tay trùng ở cả hai máy được gộp làm một. Máy kia xóa từ 5 mục trở lên thì báo và lấy lại được. Xóa sạch một máy thì máy kia giữ nguyên.
+  - Dữ liệu nằm trong kho của đoạn mã thuộc tài khoản Google của người dùng, nén lại, tối đa khoảng 215 KB sau nén. Không đồng bộ: trò chuyện, file ghi âm và bản chép lời, cài đặt, khóa AI.
+- Hai máy từng tạo hai lịch "Thư Ký" trên Google thì dồn về một lịch, khỏi nhắc đôi.
+
 ## Có gì mới ở v7.1
 - **Trang Kết nối vĩnh viễn dễ làm hơn:** điện thoại chỉ còn hai việc (mở app trên máy tính, dán liên kết mang về). Máy tính đi từng bước một, có hình minh họa chỗ cần bấm; kiểm tra lỗi thì có nút về đúng bước phải làm lại.
 
@@ -206,6 +213,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 | `index.html` | Giao diện và toàn bộ tính năng chính |
 | `js/gcal-sync.js` | Schema v3 (tem thay đổi, tombstone, outbox) và đồng bộ Google Calendar |
 | `js/glink.js` | Kết nối Google Calendar vĩnh viễn qua Apps Script |
+| `js/twin.js` | Đồng bộ điện thoại với máy tính qua kho của đoạn mã Apps Script |
 | `js/update.js` | Tự báo khi có bản mới, tải lại khi người dùng chạm |
 | `privacy.html` | Trang quyền riêng tư, Google đòi có thì mới cho công khai app |
 | `css/app.css` | Tailwind build sẵn (không phụ thuộc CDN) |

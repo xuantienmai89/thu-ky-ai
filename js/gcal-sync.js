@@ -35,7 +35,7 @@
 
     let meta = null;
     const baseline = new Map();   // "coll:id" → hash nội dung lần lưu trước
-    const pushed = new Set();     // "coll:id" đã từng có sự kiện trên Google
+    const pushed = new Map();     // "coll:id" đã từng có sự kiện trên Google → nằm ở lịch nào
     let token = null, tokenExp = 0, tokenClient = null, tokenClientFor = '', gisPromise = null;
     let state = 'off';            // off | ok | syncing | pending | needs_auth | error
     let flushing = false, flushTimer = null, lastError = '', authToastShown = false;
@@ -125,8 +125,15 @@
             if (!rec || !rec.id || rec.gext) return;
             const key = coll + ':' + rec.id;
             baseline.set(key, stableHash(rec));
-            if (rec.gcal) pushed.add(key);
+            if (rec.gcal) pushed.set(key, rec.gcal.calendarId || '');
         }));
+    }
+
+    /** Ghi dấu xóa; đang nằm trên Google hoặc đang gửi dở thì xếp hàng gỡ khỏi Google */
+    function bury(key, at) {
+        const wasPushed = pushed.has(key) || inFlight === key, cal = pushed.get(key) || '';
+        pushed.delete(key);
+        if (!meta.tombstones.some(t => t.key === key)) meta.tombstones.push({ key, deletedAt: at, deviceId: meta.deviceId, pending: wasPushed, ...(cal ? { cal } : {}) });
     }
 
     // Gọi mỗi lần app lưu dữ liệu: gắn tem thay đổi, sinh tombstone, xếp hàng đẩy lên Google
@@ -140,8 +147,9 @@
             seen.add(key);
             const h = stableHash(rec);
             if (baseline.get(key) !== h) {
-                rec.modifiedAt = hybridNow();
-                rec.deviceId = meta.deviceId;
+                // Mục khôi phục từ bản sao lưu giữ nguyên giờ sửa cũ, để bản cũ không thắng bản mới của máy kia (js/twin.js)
+                const imported = !baseline.has(key) && rec.modifiedAt && rec.deviceId && !meta.tombstones.some(t => t.key === key);
+                if (!imported) { rec.modifiedAt = hybridNow(); rec.deviceId = meta.deviceId; }
                 if (!rec.createdAt) rec.createdAt = rec.modifiedAt;
                 if (coll === 'tasks' || coll === 'events' || coll === 'delegations') rec.gcalPending = true;
                 baseline.set(key, h);
@@ -149,16 +157,12 @@
                 meta.tombstones = meta.tombstones.filter(t => t.key !== key);
                 changed = true;
             }
-            if (rec.gcal) pushed.add(key);
+            if (rec.gcal) pushed.set(key, rec.gcal.calendarId || '');
         }));
         [...baseline.keys()].forEach(key => {
             if (seen.has(key)) return;
             baseline.delete(key);
-            const wasPushed = pushed.has(key) || inFlight === key;   // đang gửi dở cũng phải xóa trên Google
-            pushed.delete(key);
-            if (!meta.tombstones.some(t => t.key === key)) {
-                meta.tombstones.push({ key, deletedAt: hybridNow(), deviceId: meta.deviceId, pending: wasPushed });
-            }
+            bury(key, hybridNow());
             changed = true;
         });
         const cutoff = Date.now() - TOMBSTONE_TTL_MS;
@@ -270,7 +274,7 @@
         if (!link) { setState(pendingCount() && !popupValid() ? 'needs_auth' : 'ok'); return showToast('Đã thôi kết nối vĩnh viễn. App quay lại cách đăng nhập Google.', 'info'); }
         turnOn(); authToastShown = false; retryDelay = 0;
         showToast('Đã kết nối vĩnh viễn. Từ nay lịch tự lên Google, không hỏi đăng nhập nữa.', 'success');
-        flush(); renderSettingsStatus();
+        flush(); renderSettingsStatus(); window.ThuKyTwin?.start();
     }
 
     function disconnect() {
@@ -410,14 +414,16 @@
         }
         if (r.status === 404 || r.status === 409) throw Object.assign(new Error('Google chưa nhận mục này'), { code: r.status });
         if (/^[^@\s]+@(?!group\.calendar)[^@\s]+$/.test(r.data?.creator?.email || '') && !linked()) lsPut(HINT_KEY, r.data.creator.email);
+        const from = rec.gcal?.calendarId;
         rec.gcal = { calendarId: cid, eventId: eid, etag: r.data?.etag || '', updated: r.data?.updated || '' };
-        pushed.add(key);
+        pushed.set(key, cid);
+        if (from && from !== cid) await removeRemote(key, from).catch(e => { if (e.code === 401 || e.code === 0) throw e; });   // hai máy từng ghi vào hai lịch: chỉ giữ một, khỏi nhắc đôi
     }
 
-    async function removeRemote(key) {
-        const cid = meta.calendarId;
+    async function removeRemote(key, cid = meta.calendarId) {
         if (!cid) return;
-        await gapi('DELETE', `/calendars/${encodeURIComponent(cid)}/events/${eventIdFor(key)}`, null, [404, 410]);
+        try { await gapi('DELETE', `/calendars/${encodeURIComponent(cid)}/events/${eventIdFor(key)}`, null, [404, 410]); }
+        catch (e) { if (cid === meta.calendarId || e.code !== 403 || e.rateLimited) throw e; }   // lịch cũ không còn quyền: bỏ qua
     }
 
     // ---------- Vòng đồng bộ ----------
@@ -459,7 +465,7 @@
                     if (isPushTarget(coll, rec)) {
                         await upsert(coll, rec);
                     } else if (rec.gcal) {
-                        await removeRemote(key);   // hoàn thành / bỏ ngày hạn → gỡ khỏi lịch
+                        await removeRemote(key, rec.gcal.calendarId || undefined);   // hoàn thành / bỏ ngày hạn → gỡ khỏi lịch
                         delete rec.gcal;
                         pushed.delete(key);
                     }
@@ -473,7 +479,7 @@
                 } finally { inFlight = ''; }
             }
             for (const t of meta.tombstones.filter(x => x.pending)) {
-                await removeRemote(t.key);
+                await removeRemote(t.key, t.cal || undefined);
                 t.pending = false;
             }
             meta.lastSyncAt = nowISO();
@@ -658,6 +664,55 @@
         scheduleFlush(300);
     }
 
+    // ---------- Ghép với máy khác (js/twin.js) ----------
+    const LOCAL_ONLY = ['gcalError', 'gcal'];   // trạng thái riêng của từng máy
+    /** Mọi mục của máy này: { r: { khóa: { m: giờ sửa, v: mục } }, d: { khóa: giờ xóa } } */
+    function shareState() {
+        onSave();
+        const r = {}, d = {};
+        Object.entries(collections()).forEach(([coll, arr]) => arr.forEach(rec => {
+            if (!rec || !rec.id || rec.gext) return;
+            const v = JSON.parse(JSON.stringify(rec)); LOCAL_ONLY.forEach(k => delete v[k]);
+            if (rec.gcal) v.gcal = { calendarId: rec.gcal.calendarId, eventId: rec.gcal.eventId };
+            r[coll + ':' + rec.id] = { m: rec.modifiedAt || '', v };
+        }));
+        meta.tombstones.forEach(t => { if (!t.key.startsWith('system:') && !r[t.key]) d[t.key] = t.deletedAt; });
+        return { r, d };
+    }
+    /** Nhận thay đổi của máy kia mà không đóng tem lại. put: [[khóa, mục]], del: [[khóa, giờ xóa]]. Trả về các mục đã gỡ */
+    function applyShared(put, del) {
+        const all = collections(), gone = [];
+        const tick = m => { const t = Date.parse(m); if (t > (meta.clock || 0)) meta.clock = t; };
+        [...put].sort((a, b) => String(a[1].createdAt || '').localeCompare(String(b[1].createdAt || ''))).forEach(([key, src]) => {
+            const at = key.indexOf(':'), arr = all[key.slice(0, at)], v = JSON.parse(JSON.stringify(src)); if (!arr) return;
+            const cur = arr.find(x => x.id === v.id && !x.gext);
+            if (cur) { const g = v.gcalPending ? cur.gcal || v.gcal : v.gcal; Object.keys(cur).forEach(k => delete cur[k]); Object.assign(cur, v); if (g) cur.gcal = g; else delete cur.gcal; }
+            else arr.unshift(v);
+            const rec = cur || v; tick(rec.modifiedAt); baseline.set(key, stableHash(rec));
+            if (rec.gcal) pushed.set(key, rec.gcal.calendarId || '');
+            meta.tombstones = meta.tombstones.filter(t => t.key !== key);
+        });
+        del.forEach(([key, when]) => {
+            const at = key.indexOf(':'), arr = all[key.slice(0, at)], i = arr ? arr.findIndex(x => x.id === key.slice(at + 1) && !x.gext) : -1; if (i < 0) return;
+            const rec = arr[i]; gone.push([key.slice(0, at), JSON.parse(JSON.stringify(rec))]);
+            if (rec.gcal) pushed.set(key, rec.gcal.calendarId || '');
+            arr.splice(i, 1); baseline.delete(key); bury(key, when); tick(when);
+        });
+        saveMeta(); scheduleFlush(); renderChip();
+        return gone;
+    }
+    /** Hai máy dùng chung một lịch "Thư Ký" trên Google. Mục và nhắc 7h45 ở lịch cũ được chuyển sang */
+    function adoptCalendar(id) {
+        const old = meta.calendarId; if (!id || id === old) return;
+        meta.calendarId = id;
+        if (old) Object.keys(meta.digest || {}).forEach(day => meta.tombstones.push({ key: 'system:digest:' + day, deletedAt: hybridNow(), deviceId: meta.deviceId, pending: true, cal: old }));
+        meta.digest = {};
+        [events, tasks, delegations].forEach(arr => arr.forEach(x => { if (x.gcal && x.gcal.calendarId !== id) x.gcalPending = true; }));
+        saveMeta(); persistLocal(); scheduleFlush();
+    }
+    /** Xóa sạch riêng máy này: lịch trên Google để lại cho máy kia */
+    function keepGoogle() { meta.tombstones.forEach(t => { t.pending = false; }); saveMeta(); renderChip(); }
+
     function init() {
         meta = loadMeta();
         migrateIfNeeded();
@@ -685,7 +740,7 @@
 
     window.ThuKySync = {
         init, onSave, connect, disconnect, flush, markAllPending, onChipClick, loadGIS,
-        renderSettingsStatus, pendingCount, isT3, toggleMain, pullMain, useLink,
+        renderSettingsStatus, pendingCount, isT3, toggleMain, pullMain, useLink, shareState, applyShared, adoptCalendar, keepGoogle,
         get linked() { return linked(); },
         /** Hỏi một lần trong thẻ Hôm nay: đã nối Google mà chưa trả lời chuyện đọc lịch chính */
         get askMain() { return enabled() && settings.readMainCal === undefined && !(settings.mainAsk > Date.now()); },
