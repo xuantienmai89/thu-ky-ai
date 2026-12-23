@@ -3675,7 +3675,10 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             const heard = !given && ThuKyVoice.wasHeard(userText);
             const sendAnyway = sensitiveSendOK === userText && !!userText;
             sensitiveSendOK = null;
-            if (userText && !sendAnyway && !opt.replay && askFirst() && (heard ? ThuKyCore.needsConfirmSpoken : ThuKyCore.needsConfirm)(userText)) { clearInput(); return askSensitiveSend(userText); }
+            const guarded = userText && !sendAnyway && !opt.replay && askFirst() && (heard ? ThuKyCore.needsConfirmSpoken : ThuKyCore.needsConfirm)(userText);
+            // Máy tự làm được thì không gửi gì cho AI, khỏi hỏi
+            const selfDo = guarded && !opt.noLocal && !chatAttachedImage && ['add', 'slot', 'who'].includes(ThuKyCommands.understand(userText)?.do);
+            if (guarded && !selfDo) { clearInput(); return askSensitiveSend(userText); }
             aiReplyPrivate = sendAnyway;
             if (heard && !chatAttachedImage) {   // chữ do bộ nghe chép: sửa tên và câu lệnh nghe na ná; chưa chắc thì hỏi lại
                 const fx = ThuKyCommands.hearFix(userText);
@@ -3683,12 +3686,14 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 if (fx.text !== userText) { userText = fx.text; ThuKyVoice.heardAs(userText); }
             }
             const did = userText && !opt.noLocal && !opt.replay && !chatAttachedImage && ThuKyCommands.handleLocal(userText);
+            if (opt.replay && opt.at && isoFromDate(new Date(opt.at)) === todayISO && !opt.noLocal && ThuKyCommands.replayLocal(userText)) return true;
             if (did) {
                 clearInput(); ThuKyOutbox.forget(userText); const plain = await did === true;
                 if (plain && settings.autoSpeak && !ThuKyVoice.active) speakText(chatHistory.at(-1).text);
                 return true;
             }
 
+            if (selfDo) { clearInput(); return askSensitiveSend(userText); }   // rốt cuộc vẫn phải nhờ AI: hỏi trước
             const currentImg = opt.replay ? null : chatAttachedImage;
             const promptText = userText || 'Hãy phân tích ảnh này và trích xuất các thông tin quan trọng (lịch họp, đầu việc, giao việc @Tên hoặc ghi chú) giúp tôi.';
 
@@ -5393,9 +5398,9 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=bbd03b37"></script>
-    <script src="js/local.js?v=5082584c"></script>
-    <script src="js/commands.js?v=e39317d7"></script>
+    <script src="js/voice.js?v=3be22f54"></script>
+    <script src="js/local.js?v=1a870b00"></script>
+    <script src="js/commands.js?v=b4d20ed2"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
     <script src="js/planner.js?v=ca83b805"></script>
     <script src="js/office.js?v=5a88ffd8"></script>

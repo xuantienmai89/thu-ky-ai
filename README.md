@@ -4,6 +4,11 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.5
+- **Giao việc cho người chưa có trong danh bạ:** "giao Lan làm báo cáo, thứ sáu nộp" làm ngay trên máy, không chờ Gemini; tên mới được thêm vào danh bạ. Danh bạ có nhiều Lan thì hỏi. Chữ "nộp", "phải xong" sau ngày không còn dính vào tên việc. Hiểu thêm "bảo Lan…", "dặn Hùng…".
+- **Câu có chữ như "hồ sơ vay"** mà máy tự làm được thì làm luôn, không hỏi "có gửi cho AI không" nữa.
+- **Câu đang chờ AI:** nói trong hôm nay mà máy tự hiểu được thì làm luôn khi bấm Thử lại hoặc khi app thử lại.
+
 ## Có gì mới ở v6.4
 - **Soát lời AI cho cả việc và giao việc:** ngày, giờ, người nhận, đã xóa, đã xong. AI bỏ sót hạn mà Sếp đã nói thì app điền; AI nói khác điều vừa ghi thì Orion nói lại đúng. Giao việc mà chưa rõ người nhận thì hỏi.
 - **Tin cần theo dõi:** lịch Google như "[Vĩ mô] Mỹ công bố GDP", hoặc mục đặt là Rảnh, vẫn hiện nhưng không tính là họp, không báo trùng, không chiếm giờ trống. Trong tab Lịch có nút đổi "Chỉ là tin" / "Tính là họp" cho cả nhóm.

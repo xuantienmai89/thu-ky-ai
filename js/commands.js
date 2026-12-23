@@ -291,6 +291,12 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (del.length) out.push(`**${del.length} việc cần đôn đốc**`, ...del.slice(0, 5).map(d => `- ${d.assignee}: ${title(d)}`));
         return out.length ? `${name}, tính theo dữ liệu trong Thư Ký:\n${out.join('\n')}` : `${name} trong Thư Ký chưa có lịch hay việc nào đến hạn ạ.`;
     }
+    /** Câu đang nằm trong hàng chờ: hôm nay nói mà máy tự hiểu được thì làm luôn, khỏi chờ AI */
+    function replayLocal(text) {
+        if (pending) return false; const u = Local.understand(text, localCtx()); if (u?.do !== 'add') return false;
+        const r = runLocal(u, text); if (!r) return false;
+        appendChatMessage('user', '↻ ' + text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask, redo: text }); return true;
+    }
     /** true = đã xử lý xong trên máy */
     function handleLocal(text) {
         const f = fold(text).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -394,6 +400,11 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     }
     function runLocal(u, text) {
         if (u.do === 'slot') return askSlot(u);
+        if (u.do === 'who') {   // "giao Lan…" mà danh bạ có nhiều Lan
+            const run = (name, isNew) => () => { const r = runLocal({ do: 'add', act: { ...u.act, assignee: name }, isNew }, text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask, redo: text }); };
+            const ask = { voice: true, say: '', options: [...u.options.map(n => ({ label: n, run: run(n) })), { label: `${u.act.assignee} (người mới)`, run: run(u.act.assignee, true) }] }; expect(ask);
+            return { reply: `Dạ, giao cho ai ạ: ${u.options.map((n, i) => `${i + 1}, ${n}`).join('; ')}; hay ${u.options.length + 1}, ${u.act.assignee} là người mới?`, ask };
+        }
         if (u.do === 'ask') return answer(u);
         const go = (acts, list) => { refs = new Map(list.map((x, i) => ['X' + (i + 1), { k: x.k, id: x.r.id }])); return apply(acts, text, { chat: true }); };
         const wrap = (r, reply) => r.say ? { reply: r.ask && !r.badges.length ? r.say : (r.ask?.no && reply ? `${reply}\n${r.ask.say}` : r.say), badges: r.badges, txId: r.txId, ask: r.ask } : { reply, badges: r.badges, txId: r.txId };
@@ -401,7 +412,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             const a = u.act, r = go([a], []), due = d => d ? `${dayName(d)}${a.deadline ? ' ' + a.deadline : ''}` : '';
             if (a.type === 'create_event') return wrap(r, `Dạ, em đặt "${a.title}" lúc ${a.time} ${dayName(a.date)}${a.duration !== 60 ? `, ${durationLabel(a.duration)}` : ''}${a.location ? `, ở ${a.location}` : ''} ạ.`);
             if (a.type === 'create_note') return wrap(r, 'Dạ, em ghi vào Sổ tay rồi ạ.');
-            if (a.type === 'create_delegation') { const d = delegations[0]; return wrap(r, `Dạ, em giao ${a.assignee}: ${a.title}, hạn ${dayName(d.dueDate)}${a.dueDate ? '' : ' (em tạm đặt, Sếp đổi thì bảo em)'} ạ.`); }
+            if (a.type === 'create_delegation') { const d = delegations[0]; return wrap(r, `Dạ, em giao ${a.assignee}: ${a.title}, hạn ${dayName(d.dueDate)}${a.dueDate ? '' : ' (em tạm đặt, Sếp đổi thì bảo em)'} ạ.${u.isNew ? ` ${a.assignee} chưa có trong danh bạ nên em thêm mới.` : ''}`); }
             if (a.promisedTo) return wrap(r, a.dueDate ? `Dạ, em ghi lời hứa với ${a.promisedTo}: ${a.title}, hạn ${due(a.dueDate)} ạ.` : `Dạ, em ghi lời hứa với ${a.promisedTo}: ${a.title}. Sếp cho em ngày để em nhắc ạ.`);
             return wrap(r, `Dạ, em ghi việc "${a.title}"${a.dueDate ? `, hạn ${due(a.dueDate)}` : ', chưa có hạn'} ạ.`);
         }
@@ -517,5 +528,5 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     }
     const CLAIM = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|thêm|tạo|lên lịch|ghi|lưu|giao|dời|đổi|chuyển|xóa|xoá|hủy|huỷ|đánh dấu|cập nhật|sửa|chốt)(?!\p{L})/iu, ORDER = /^(?:đặt|sửa|chốt|thêm|tạo|lên|xếp|ghi|lưu|giao|nhờ|nhắc|dời|đổi|chuyển|hoãn|lùi|đẩy|xóa|xoá|hủy|huỷ|bỏ|đánh dấu)(?!\p{L})/iu;
     const emptyClaim = (reply, text) => CLAIM.test(reply) && ORDER.test(Local.trim(text));
-    window.ThuKyCommands = { truth, emptyClaim, buildContext, apply, transact, undo, handleLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
+    window.ThuKyCommands = { truth, emptyClaim, buildContext, apply, transact, undo, handleLocal, replayLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
 })();

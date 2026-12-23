@@ -59,7 +59,7 @@ test('câu hỏi về lịch và việc', () => {
     q('cuộc họp tiếp theo mấy giờ', { q: 'next' }); q('ai đang trễ việc', { q: 'late' }); q('mấy giờ rồi', { q: 'clock' }); q('hôm nay thứ mấy', { q: 'date', date: '2026-12-23' }); q('số điện thoại của Lan', { q: 'phone', who: 'Lan' }); q('tìm ghi chú về dự án 3', { q: 'find', what: 'dự án 3' });
 });
 test('không chắc thì nhường AI', () => {
-    for (const t of ['đặt lịch họp với Lan mỗi thứ hai lúc 9 giờ', 'đặt lịch họp với Lan 3 giờ chiều mai và nhắc anh mua hoa', 'giao cho Tuấn làm báo cáo', 'anh hứa gửi Tuấn tài liệu', 'đặt vé máy bay đi Đà Nẵng', 'họp với Lan có cần chuẩn bị gì không', 'dời cuộc họp với Lan', 'dời sang tuần sau', 'dời cuộc họp với Lan sang chỗ khác', 'xong rồi', 'việc này chưa xong', 'bài này sắp xong rồi', 'chuyển khoản cho Lan ngày mai', 'chuyển cho Lan sang ngày mai',
+    for (const t of ['đặt lịch họp với Lan mỗi thứ hai lúc 9 giờ', 'đặt lịch họp với Lan 3 giờ chiều mai và nhắc anh mua hoa', 'giao cho Tuấn hồ sơ Minh Phát', 'anh hứa gửi Tuấn tài liệu', 'đặt vé máy bay đi Đà Nẵng', 'họp với Lan có cần chuẩn bị gì không', 'dời cuộc họp với Lan', 'dời sang tuần sau', 'dời cuộc họp với Lan sang chỗ khác', 'xong rồi', 'việc này chưa xong', 'bài này sắp xong rồi', 'chuyển khoản cho Lan ngày mai', 'chuyển cho Lan sang ngày mai',
         'thời tiết hôm nay thế nào', 'giá vàng hôm nay', 'soạn tin xin lỗi Lan vì trễ hẹn', 'dịch câu này sang tiếng Anh', 'hôm nay ăn gì', 'thứ sáu đi đâu chơi', 'mai mưa không', 'nhắc anh việc gì ấy nhỉ', 'nếu mai mưa thì hủy lịch đá bóng', 'đừng nhắc anh nữa', 'nhắc Hùng nộp báo cáo', 'thêm việc', 'nợ xấu là gì', 'số nào đẹp', 'anh muốn hỏi về lịch sử', 'tuần này thị trường thế nào', 'ngày mai VN-Index có tăng không', 'họp Fed tuần này kết luận gì', 'xóa việc thì làm thế nào', 'đổi tên việc mua hoa thành mua hồng', 'xem ghi chú nào mới nhất', 'ghi chú về cuộc họp', 'hủy', 'hôm nay']) assert.equal(u(t), null, t + ' → ' + JSON.stringify(u(t)));
 });
 
@@ -144,4 +144,11 @@ test('v6.4: tin cần theo dõi chỉ là lịch Google có thẻ tin hoặc đ�
     for (const t of ['Họp ALCO', '[Họp] Giao ban', '[Gấp] Gặp khách', 'Vĩ mô: họp nhóm']) assert.equal(isNews(g(t)), false, t);
     assert.equal(isNews(g('Sinh nhật Lan', { free: true })), true); assert.equal(isNews({ id: 'a', title: '[Vĩ mô] Sếp tự ghi' }), false, 'lịch của app không bao giờ là tin');
     const e = g('[Vĩ mô] GDP'); assert.equal(isNews(e, { [newsKey(e)]: false }), false); const m = g('Họp ALCO'); assert.equal(isNews(m, { [newsKey(m)]: true }), true);
+});
+test('v6.5: giao việc cho người chưa có trong danh bạ; chữ chỉ hạn không dính vào tên việc', () => {
+    const L = require('../js/local.js'), u = (t, people = []) => { const r = L.understand(t, { today: '2026-12-23', now: '20:51', people }); return r?.act?.type === 'create_delegation' ? `${r.do}|${r.act.assignee}|${r.act.title}|${r.act.dueDate}` : null; };
+    for (const p of [[], ['Lan']]) for (const t of ['Giao lan làm báo cáo thứ sáu nộp', 'Giao Lan làm báo cáo, thứ sáu nộp', 'giao cho Lan làm báo cáo thứ sáu phải xong', 'bảo lan làm báo cáo thứ sáu xong']) assert.equal(u(t, p), 'add|Lan|Làm báo cáo|2026-12-25', t);
+    assert.equal(u('giao anh Tuấn Anh rà soát hợp đồng'), 'add|Tuấn Anh|Rà soát hợp đồng|'); assert.equal(u('giao Lan Anh làm báo cáo', ['Lan']), 'add|Lan Anh|Làm báo cáo|');
+    assert.equal(u('giao Lan làm báo cáo', ['Nguyễn Thị Lan']), 'add|Nguyễn Thị Lan|Làm báo cáo|'); assert.equal(u('giao Lan làm báo cáo', ['Nguyễn Thị Lan', 'Chị Lan']), 'who|Lan|Làm báo cáo|');
+    for (const t of ['giao anh làm báo cáo', 'giao chị ấy làm báo cáo', 'giao phòng kế toán làm báo cáo', 'giao hồ sơ làm sớm', 'giao ban chuẩn bị tài liệu', 'giao việc làm báo cáo thứ sáu', 'nhờ em soạn tin nhắn', 'giao lan với hùng làm báo cáo', 'bảo hiểm xe làm xong', 'bảo hành máy tính xong', 'giao lưu gặp khách hàng', 'giao dịch chuyển tiền', 'giao nhiệm vụ làm báo cáo cho Lan', 'giao mai làm báo cáo']) assert.equal(u(t), null, t);
 });
