@@ -8,9 +8,9 @@
     'use strict';
     const LS = 'thuky_inbox', EVERY = 60e3, IDLE = 180e3, KINDS = ['task', 'event', 'delegation', 'note'];
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    let st = {}, busy = null, old = false, actAt = Date.now(), waiting = null, last = '';
+    let st = {}, busy = null, old = false, actAt = Date.now(), waiting = null, last = '', ban = 0;
     const G = () => root.ThuKyGLink, P = () => root.ThuKyPlanner, link = () => G()?.load() || null;
-    const load = () => { try { st = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { st = {}; } for (const k of ['msgs', 'gone', 'seen']) if (!Array.isArray(st[k])) st[k] = []; if (!st.id) { st.id = 'm' + Math.random().toString(36).slice(2, 10); save(); } };
+    const load = () => { try { st = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { st = {}; } for (const k of ['msgs', 'gone', 'seen', 'done']) if (!Array.isArray(st[k])) st[k] = []; if (!st.id) { st.id = 'm' + Math.random().toString(36).slice(2, 10); save(); } };
     const save = () => { st.seen = st.seen.slice(-80); try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* bộ nhớ đầy */ } };
     const saidAt = i => +String(i).slice(1) || Date.now();
 
@@ -24,7 +24,7 @@
         try {
             await flush(l);
             const r = await G().store(l, { x: 'nhan', m: st.id }); if (!Array.isArray(r?.l)) { old = true; return 'old'; }
-            old = false; const before = JSON.stringify(st.msgs), msgs = st.msgs.filter(m => m.local);
+            old = false; ban = r.b || 2; const before = JSON.stringify(st.msgs), msgs = st.msgs.filter(m => m.local);
             r.l.forEach(x => {
                 if (st.seen.includes(x.i)) { if (!st.gone.includes(x.i)) st.gone.push(x.i); return; }
                 st.used = 1; const known = st.msgs.find(m => m.i === x.i); if (x.z) msgs.push(known || { i: x.i, t: x.t, at: saidAt(x.i) }); else siri(x, msgs);
@@ -35,20 +35,21 @@
         } catch (e) { if (e.old) { old = true; return 'old'; } return e; }
     }
     async function flush(l) {
-        if (!st.gone.length) return; const ids = [...st.gone];
-        await G().store(l, { x: 'bo', l: ids }); st.gone = st.gone.filter(i => !ids.includes(i)); save();
+        for (const [k, x] of [['gone', 'bo'], ['done', 'xong']]) if (st[k].length) { const ids = [...st[k]]; await G().store(l, { x, l: ids }); st[k] = st[k].filter(i => !ids.includes(i)); save(); }
     }
+    /** Câu Siri đã xếp (hoặc Sếp bỏ): gỡ nhắc tạm mà đoạn mã đã đặt trên lịch. Chưa gỡ được thì chỉ thừa một lần nhắc */
+    function finish(i) { st.done.push(i); save(); const l = link(); if (l) setTimeout(() => flush(l).catch(() => { /* lần sau gỡ tiếp */ }), 1500); }
     /** Câu của Sếp: đưa vào hàng chờ để làm ngay. Có dữ liệu khách hàng mà phải nhờ AI thì để Sếp quyết */
     function siri(x, msgs) {
         const fx = ThuKyCommands.hearFix(x.t), text = fx.ask ? x.t : fx.text, at = saidAt(x.i);
-        if (askFirst() && ThuKyCore.needsConfirmSpoken(text)) msgs.push({ i: x.i, t: x.t, at, local: true });
-        else ThuKyOutbox.add(text, at, 'siri');
+        if (askFirst() && ThuKyCore.needsConfirmSpoken(text)) msgs.push({ i: x.i, t: x.t, at, local: true, siri: true });
+        else ThuKyOutbox.add(text, at, 'siri', x.i);
         st.seen.push(x.i); st.gone.push(x.i); save();
     }
     /** Bỏ hẳn một tin (đã xếp hoặc không cần) */
     function drop(m) {
-        st.msgs = st.msgs.filter(x => x.i !== m.i); if (!m.local) { st.seen.push(m.i); st.gone.push(m.i); } save(); P().renderCard();
-        const l = link(); if (l && st.gone.length) flush(l).catch(() => { /* lần sau bỏ tiếp */ });
+        st.msgs = st.msgs.filter(x => x.i !== m.i); if (!m.local) { st.seen.push(m.i); st.gone.push(m.i); } else if (m.siri) st.done.push(m.i); save(); P().renderCard();
+        const l = link(); if (l && (st.gone.length || st.done.length)) flush(l).catch(() => { /* lần sau bỏ tiếp */ });
     }
     /** Giành tin trước khi lưu: máy kia vừa xếp rồi thì thôi. Mất mạng thì cứ cho lưu */
     async function claim(m) {
@@ -110,9 +111,9 @@ Liệt kê những gì ${settings.userTitle} cần ghi lại: type task = việc
     const url = kind => { const l = link(); return `${l.u}?k=${l.k}${kind === 'zalo' ? '&z=1' : ''}`; };
     async function setup() {
         if (!link()) { showToast('Phần này dùng chung Kết nối vĩnh viễn. Sếp làm phần đó trước nhé.', 'info'); return G().open(); }
-        const { sheet, btn, acts, row } = P().ui, box = sheet('Siri và Zalo', '<p id="in-st" role="status">Đang kiểm tra kết nối…</p>'), r = await check(); if (!box.isConnected) return;
+        const { sheet, btn, acts, row } = P().ui, box = sheet('Siri và Zalo', '<p id="in-st" role="status">Đang kiểm tra kết nối…</p>'), r = await check().then(x => x === 'ok' && ban < 3 ? 'old' : x); if (!box.isConnected) return;
         const s = box.querySelector('#in-st');
-        if (r === 'old') return G().update({ title: 'Cập nhật mã để dùng Siri', where: 'Cài Siri và Zalo', test: async l => { const v = await G().store(l, { x: 'ban' }); if (!(v.ban >= 2)) throw Object.assign(new Error('cu'), { old: true }); }, done: () => { old = false; root.ThuKyTwin?.start(); setup(); } });
+        if (r === 'old') return G().update({ title: 'Cập nhật mã để dùng Siri', where: 'Cài Siri và Zalo', test: async l => { const v = await G().store(l, { x: 'ban' }); if (!(v.ban >= 3)) throw Object.assign(new Error('cu'), { old: true }); }, done: () => { old = false; root.ThuKyTwin?.start(); setup(); } });
         if (r !== 'ok') { s.className = 'pl-warn'; s.textContent = G().explain(r, navigator.onLine !== false); acts(box, btn('Thử lại', setup, 'p')); return; }
         s.textContent = 'Kết nối tốt.';
         if (!isIPhone()) { box.insertAdjacentHTML('beforeend', '<p style="margin-top:8px">Phần còn lại làm trên iPhone: mở app, vào <b>Cài đặt</b>, bấm <b>Cài Siri và Zalo</b>.</p><p style="margin-top:8px">Trên máy này, chép tin rồi bấm <b>📩 Dán tin</b> ở khung chat là được, không phải cài gì.</p>'); acts(box, btn('Vẫn xem các bước', () => menu(box, btn, row))); return; }
@@ -120,7 +121,7 @@ Liệt kê những gì ${settings.userTitle} cần ghi lại: type task = việc
     }
     function menu(box, btn, row) {
         box.innerHTML = '<p>Mỗi phần cài một lần, khoảng 3 phút, trong app <b>Phím tắt</b> có sẵn của iPhone.</p>';
-        row(box, '🎙 Siri', `Nói “Siri ơi, ${NAME.siri.toLowerCase()}” rồi đọc việc, không cần mở app`, btn('Cài', () => guide('siri'), 'p'));
+        row(box, '🎙 Siri', `Nói “Siri ơi, ${NAME.siri.toLowerCase()}” rồi đọc việc. Có giờ rõ thì nhắc đúng giờ kể cả khi chưa mở app`, btn('Cài', () => guide('siri'), 'p'));
         row(box, '📩 Zalo', 'Chép tin, gõ hai cái vào lưng iPhone là gửi cho em', btn('Cài', () => guide('zalo')));
         box.insertAdjacentHTML('beforeend', '<p style="margin-top:10px">Không muốn cài thì chép tin Zalo, mở app rồi bấm <b>📩 Dán tin</b> ở khung chat.</p>');
     }
@@ -155,5 +156,5 @@ ${z ? '<li>Mở <b>Cài đặt</b> của iPhone, vào <b>Trợ năng</b>, <b>C�
         if (st.msgs.length) P()?.renderCard(); setTimeout(go, 2500);
     }
     function clear() { try { localStorage.removeItem(LS); } catch (e) { /* bộ nhớ bị khóa */ } load(); save(); }
-    root.ThuKyInbox = { init, check, paste, tidy, setup, card, clear, _: { get st() { return st; }, url } };
+    root.ThuKyInbox = { init, check, paste, tidy, setup, card, clear, finish, _: { get st() { return st; }, url } };
 })(typeof window !== 'undefined' ? window : globalThis);

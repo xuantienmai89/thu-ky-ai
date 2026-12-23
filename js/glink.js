@@ -66,7 +66,7 @@ function kho(q) {
       while (hop.includes('h' + k)) k++;
       p.setProperty('h' + k, JSON.stringify({ t: t.slice(0, 2000), z: q.z ? 1 : 0 }));
       p.setProperty('cuoi', JSON.stringify({ i: 'h' + k, z: q.z ? 1 : 0 }));   // để trang cài đặt biết đã tới, dù máy nào nhận
-      return { ok: true, cat: t.length > 2000 };
+      return { ok: true, cat: t.length > 2000, i: 'h' + k };
     }
     if (q.x === 'nhan') {   // câu nói với Siri chỉ giao cho một máy; tin nhắn thì máy nào cũng thấy
       const gio = Date.now(), l = [];
@@ -79,12 +79,84 @@ function kho(q) {
         }
         l.push({ i: k, t: o.t, z: o.z ? 1 : 0 });
       });
-      return { l: l, c: JSON.parse(p.getProperty('cuoi') || 'null') };
+      return { b: 3, l: l, c: JSON.parse(p.getProperty('cuoi') || 'null') };
     }
     if (q.x === 'bo') { const l = hop.filter(k => (q.l || []).includes(k)); l.forEach(k => p.deleteProperty(k)); return { l: l }; }
-    if (q.x === 'ban') return { ban: 2 };
+    if (q.x === 'ban') return { ban: 3 };
     return { loi: 'la' };
   } finally { khoa.releaseLock(); }
+}
+
+// Câu nói với Siri có giờ rõ ràng thì đặt nhắc tạm ngay trên lịch Thư Ký, phòng khi chưa kịp mở app.
+// Chỉ hiểu hôm nay, ngày mai và "2 tiếng nữa". Không chắc thì thôi, để app xếp.
+function gioTrongCau(cau, nay) {
+  let t = ' ' + cau.normalize('NFC').toLowerCase().replace(/[.,!]+(?=\\s|$)/g, ' ').replace(/\\s+/g, ' ') + ' ';
+  if (/(?<!\\p{L})(đừng(?! quên)|khỏi|xóa|xoá|hủy|huỷ|dời|hoãn|đổi|chuyển|bỏ|mấy giờ|khi nào|thứ|chủ nhật|tuần|tháng|mùng|mồng|ngày kia|ngày mốt|mốt|mỗi|hàng|hằng|kém|trong vòng|hôm qua)(?!\\p{L})|ngày \\d|\\d ?[\\/-] ?\\d|\\?|(?<!\\p{L})không (ạ |em |nhỉ |thế )?$/u.test(t)) return null;
+  const DV = { 'một': 1, 'mốt': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'tư': 4, 'năm': 5, 'lăm': 5, 'sáu': 6, 'bảy': 7, 'bẩy': 7, 'tám': 8, 'chín': 9 }, D = Object.keys(DV).join('|');
+  t = t.replace(new RegExp('(?<!\\\\p{L})(?:(' + D + ') mươi(?: (' + D + '))?|(mười)(?: (' + D + '))?|(' + D + '))(?!\\\\p{L})', 'gu'), (cu, chuc, le, muoi, le2, mot, vt, ca) => {
+    const sau = /^ (giờ|tiếng|phút)(?!\\p{L})/u.test(ca.slice(vt + cu.length)), truoc = /\\d giờ $|(giờ|tiếng) $/.test(ca.slice(0, vt)) && !mot;
+    return sau || truoc ? chuc ? DV[chuc] * 10 + (DV[le] || 0) : muoi ? 10 + (DV[le2] || 0) : DV[mot] : cu;
+  }).replace(/(?<!\\p{L})nửa (tiếng|giờ)/u, '30 phút');
+  if (/(giờ|h|:) ?\\d{1,2} (người|khách|bạn|anh|chị|em|bộ|hồ sơ|cái|chiếc|cuốn|trang|thùng|triệu|tỷ|tỉ|nghìn|ngàn|k|%)(?!\\p{L})/u.test(t)) return null;
+  let m = t.match(/(?<![\\p{L}\\d])(?:(\\d{1,2}) ?(?:tiếng|giờ)( rưỡi)?)? ?(?:(\\d{1,3}) ?phút)? nữa(?!\\p{L})/u);
+  if (m && (m[1] || m[3])) { const p = (+m[1] || 0) * 60 + (m[2] ? 30 : 0) + (+m[3] || 0); return p >= 2 && p <= 1440 ? nay + p * 60000 : null; }
+  if (/(?<!\\p{L})nữa(?!\\p{L})/u.test(t) && /\\d ?(tiếng|phút)/.test(t)) return null;
+  m = t.match(/(?<![\\p{L}\\d])(?<!(?:trong|sau|khoảng|mất|suốt) )(\\d{1,2}) ?(?:giờ|h|:)(?!\\p{L}) ?(?:(\\d{2})(?!\\d)(?: ?phút)?|(\\d) ?phút|(rưỡi))?(?: (sáng|trưa|chiều|tối|đêm|khuya)(?!\\p{L}))?/u);
+  if (!m) return null;
+  let h = +m[1];
+  const p = m[4] ? 30 : +(m[2] || m[3] || 0), khac = t.match(/(?<!\\p{L})(sáng|trưa|chiều|tối|đêm) (nay|mai)(?!\\p{L})/u), buoi = m[5] || (khac && khac[1]) || '';
+  let mai = /(?<!\\p{L})(ngày|sáng|trưa|chiều|tối|đêm) mai(?!\\p{L})/u.test(t);
+  if (!mai && /(?<!\\p{L})mai(?!\\p{L})/u.test(t)) {   // "mai" là ngày mai hay là tên người
+    if (/(?<!\\p{L})(chị|anh|em|cô|bạn|bà|bé|chú|cháu|với|cho|cùng|của|sếp) mai(?!\\p{L})/u.test(t)) return null;
+    mai = true;
+  }
+  if (h > 23 || p > 59 || h === 0) return null;
+  if (h <= 12) {
+    if (buoi === 'chiều' || buoi === 'tối') { if (h === 12) return null; h += 12; }
+    else if (buoi === 'trưa') { if (h < 3) h += 12; else if (h < 10) return null; }
+    else if (buoi === 'sáng') { if (h === 12) return null; }
+    else if (buoi) { if (h < 8 || h === 12) return null; h += 12; }
+    else if (mai) { if (h < 5) h += 12; else if (h < 7) return null; }
+  }
+  const VN = 7 * 3600000, NGAY = 86400000, dau = Math.floor((nay + VN) / NGAY) * NGAY - VN + (mai ? NGAY : 0), luc = x => dau + (x * 60 + p) * 60000;
+  if (!mai && !buoi && h <= 12 && luc(h) <= nay && h < 12) h += 12;
+  return luc(h) > nay + 60000 && (buoi || mai || h >= 6) ? luc(h) : null;
+}
+function goi(m, p, b) {
+  const o = { method: m.toLowerCase(), headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+  if (b) { o.contentType = 'application/json'; o.payload = JSON.stringify(b); }
+  return UrlFetchApp.fetch(GOC + p, o);
+}
+const lichCua = id => '/calendars/' + encodeURIComponent(id) + '/events';
+// Trả về giờ đã đặt nhắc, hoặc chuỗi rỗng nếu không đặt được
+function nhacTam(i, cau) {
+  try {
+    const luc = gioTrongCau(cau, Date.now()), kho = PropertiesService.getScriptProperties();
+    if (!luc) return '';
+    const ds = JSON.parse(goi('GET', '/users/me/calendarList?minAccessRole=owner&maxResults=250').getContentText()).items || [], lich = ds.find(c => c.summary === 'Thư Ký');
+    if (!lich) return '';
+    const r = goi('POST', lichCua(lich.id), {
+      id: 'tkn' + i.slice(1), summary: '⏰ ' + (/(?<!\\p{L})(mật|số dư|tài khoản|cccd|cmnd|dư nợ)(?!\\p{L})|\\d{6,}/iu.test(cau) ? 'Việc Sếp vừa nhắn Siri, mở app để xem' : cau.slice(0, 200)), description: 'Câu nhắn qua Siri, app chưa xếp. Mở app Thư Ký là mục tạm này được thay bằng mục chính thức.',
+      start: { dateTime: new Date(luc).toISOString() }, end: { dateTime: new Date(luc + 900000).toISOString() }, transparency: 'transparent',
+      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }, { method: 'popup', minutes: 15 }] }
+    });
+    if (r.getResponseCode() !== 200) return '';
+    kho.getKeys().filter(k => /^n\\d/.test(k) && Date.now() - k.slice(1) > 3 * 86400000).forEach(k => kho.deleteProperty(k));
+    kho.setProperty('n' + i.slice(1), lich.id);
+    const d = new Date(luc + 7 * 3600000);
+    return d.toISOString().slice(11, 16) + (d.getUTCDate() === new Date(Date.now() + 7 * 3600000).getUTCDate() ? ' hôm nay' : ' ngày mai');
+  } catch (err) { return ''; }
+}
+// App đã xếp xong câu nào thì gỡ nhắc tạm của câu đó
+function xongNhac(l) {
+  const kho = PropertiesService.getScriptProperties();
+  l.filter(i => /^h\\d+$/.test(i)).forEach(i => {
+    const k = 'n' + i.slice(1), id = kho.getProperty(k);
+    if (!id) return;
+    const r = goi('DELETE', lichCua(id) + '/tkn' + i.slice(1)).getResponseCode();
+    if (r < 300 || r === 404 || r === 410) kho.deleteProperty(k);
+  });
+  return { ok: true };
 }
 
 // Phím tắt iPhone gửi tới: khóa nằm trong địa chỉ, chữ nằm trong nội dung. Trả lời bằng chữ để iPhone hiện ra
@@ -97,6 +169,8 @@ function phimTat(p, e) {
   const r = kho({ x: 'gui', t: t, z: p.z });
   if (r.loi === 'rong') return 'Em chưa nhận được chữ nào.';
   if (r.loi) return 'Hộp nhận đã đầy. Mở app Thư Ký để em xếp bớt.';
+  const nhac = p.z ? '' : nhacTam(r.i, t.trim());
+  if (nhac) return 'Em nhận rồi ạ, em sẽ nhắc lúc ' + nhac + '. Mở app Thư Ký là em xếp hẳn vào lịch.';
   return r.cat ? 'Em nhận rồi, nhưng tin dài quá nên chỉ giữ 2000 chữ cái đầu.' : 'Em nhận rồi ạ. Mở app Thư Ký là em xếp ngay.';
 }
 const chu = t => ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.TEXT);
@@ -109,12 +183,11 @@ function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents);
     if (q.k !== KHOA) kq = { e: 'khoa' };
+    else if (q.x === 'xong') kq = { s: 200, d: JSON.stringify(xongNhac(q.l || [])) };
     else if (q.x) kq = { s: 200, d: JSON.stringify(kho(q)) };
     else if (!duocPhep(q.m, q.p)) kq = { e: 'cam' };
     else {
-      const o = { method: q.m.toLowerCase(), headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
-      if (q.b) { o.contentType = 'application/json'; o.payload = JSON.stringify(q.b); }
-      const r = UrlFetchApp.fetch(GOC + q.p, o);
+      const r = goi(q.m, q.p, q.b);
       kq = { s: r.getResponseCode(), d: r.getContentText() };
     }
   } catch (err) { kq = { e: String(err) }; }

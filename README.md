@@ -4,12 +4,18 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.5
+- **Nói với Siri là được nhắc, kể cả khi chưa mở app** (`js/glink.js`): câu có giờ rõ trong hôm nay, ngày mai hoặc kiểu "2 tiếng nữa" thì đoạn mã Google đặt ngay một nhắc tạm trên lịch Thư Ký và Siri đọc lại giờ sẽ nhắc. Mở app, Orion xếp câu đó thành mục chính thức rồi gỡ nhắc tạm. Câu không chắc giờ thì không đoán, chờ app xếp như trước.
+- Câu có dữ liệu nhạy cảm (số tài khoản, số dư, "mật") thì nhắc tạm không hiện nội dung.
+- Sửa đồng bộ hai máy: đang gửi mà đứt mạng hoặc kho đầy thì lần sau gửi lại, không còn báo "Đã đồng bộ" khi chưa gửi xong.
+- Cần cập nhật mã Google Script một lần. Ai chưa cập nhật cho v7.2 hoặc v7.4 thì chỉ làm một lần này là đủ.
+
 ## Có gì mới ở v7.4
 - **Nói với Siri là ghi** (`js/inbox.js`): "Siri ơi, nhờ thư ký", đọc việc, không cần mở app. Câu nằm trong kho chung của Kết nối vĩnh viễn; mở app là Orion làm luôn như câu gõ, tính ngày giờ theo lúc nói, đúng một máy nhận. Để quá 12 giờ thì Orion hỏi lại.
 - **Dán tin Zalo** (nút **📩 Dán tin** ở khung chat): Orion đọc tin rồi xếp thành việc, lịch, việc giao để xem trước khi lưu. Dùng được ngay trên điện thoại và máy tính. Tin là lời người khác nên không bao giờ được coi là lệnh.
 - **Gõ hai cái vào lưng iPhone** để gửi tin vừa chép mà không rời Zalo; tin chờ ở thẻ Hôm nay.
 - Cài ở Cài đặt → **Cài Siri và Zalo**, có hướng dẫn từng bước và tự báo khi nhận được câu đầu tiên. Cần Kết nối vĩnh viễn; ai chưa cập nhật mã cho bản này thì app dẫn cập nhật một lần trên máy tính.
-- Giới hạn: Orion chỉ xếp khi app được mở, nên câu nhắn qua Siri chưa thành lời nhắc cho tới lúc đó. Hộp nhận chứa 20 câu, mỗi câu 2000 chữ cái.
+- Giới hạn: Orion chỉ xếp khi app được mở, nên câu nhắn qua Siri chưa thành lời nhắc cho tới lúc đó (v7.5 đã có nhắc tạm). Hộp nhận chứa 20 câu, mỗi câu 2000 chữ cái.
 
 ## Có gì mới ở v7.3
 - **Đọc đủ lịch Google** (`js/daycal.js`):
