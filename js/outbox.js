@@ -13,9 +13,9 @@
         const m = String(err?.message || ''), code = +(m.match(/HTTP (\d+)/) || [])[1];
         if (m === 'OFFLINE' || navigator.onLine === false) return 'net';
         if (code) return code === 429 || code >= 500 ? 'busy' : 'fix';
-        return m === 'Invalid AI response' ? 'busy' : 'net';
+        return m === 'Invalid AI response' || m === 'AI_SLOW' ? 'busy' : 'net';
     }
-    const WHY = { net: 'đang không có mạng', busy: 'Gemini đang bận hoặc tạm hết lượt', fix: 'Gemini từ chối, cần xem lại trong Cài đặt' };
+    const WHY = { net: 'đang không có mạng', busy: 'AI đang bận, trả lời quá chậm hoặc tạm hết lượt', fix: 'Gemini từ chối, cần xem lại trong Cài đặt' };
     let running = false;
     function hold(text, err) {
         const reason = reasonOf(err), id = uid('q'), l = load().filter(x => x.text !== text);

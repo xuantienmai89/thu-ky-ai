@@ -1116,7 +1116,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.5</span>
+                    <span class="text-[11px] text-emerald-200">v5.6</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -3050,14 +3050,20 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             return openAICompatGenerate(p, payload, retries, opts);
         }
 
-        const noFastModels = new Set();
+        const noFastModels = new Set(), noMinimalModels = new Set();
+        /** fetch có giới hạn thời gian, tính cả lúc tải câu trả lời. Đang trò chuyện (fast) thì chỉ chờ 12 giây rồi thử lại một lần. */
+        async function aiFetch(url, init, fast) {
+            const ctl = new AbortController(); let slow = false; const t = setTimeout(() => { slow = true; ctl.abort(); }, fast ? 12000 : 90000);
+            try { const r = await fetch(url, { ...init, signal: ctl.signal }), body = await r.text(); return { ok: r.ok, status: r.status, json: async () => JSON.parse(body) }; }
+            catch (e) { throw slow ? new Error('AI_SLOW') : e; } finally { clearTimeout(t); }
+        }
         // Gọi Gemini: key gửi qua header (không lộ trên URL), chỉ thử lại khi lỗi tạm thời (429/5xx/mạng)
         async function geminiGenerate(payload, retries = 2, opts = {}) {
             const key = opts.apiKey ?? getApiKey();
             const model = (opts.provider && opts.provider !== 'gemini') ? getAIModel() : (opts.model ?? getAIModel());
             const notify = opts.quiet ? () => {} : notifyAIError;
             const guard = guardPayload(payload);
-            const thinking = opts.fast && !noFastModels.has(model) ? (/^gemini-3/.test(model) ? { thinkingLevel: 'low' } : (/^gemini-2\.5-flash/.test(model) ? { thinkingBudget: 0 } : null)) : null;
+            const thinking = opts.fast && !noFastModels.has(model) ? (/^gemini-3/.test(model) ? { thinkingLevel: /flash/.test(model) && !noMinimalModels.has(model) ? 'minimal' : 'low' } : (/^gemini-2\.5-flash/.test(model) ? { thinkingBudget: 0 } : null)) : null;
             if (thinking) guard.safe.generationConfig = { ...(guard.safe.generationConfig || {}), thinkingConfig: thinking };
             if (!key && !IN_GEMINI_CANVAS) {
                 notify('Chưa có Gemini API key — mở Cài đặt để dán key.');
@@ -3070,8 +3076,9 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             for (let attempt = 0; attempt <= retries; attempt++) {
                 let res;
                 try {
-                    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(guard.safe) });
+                    res = await aiFetch(url, { method: 'POST', headers, body: JSON.stringify(guard.safe) }, opts.fast);
                 } catch (netErr) {
+                    if (netErr.message === 'AI_SLOW') { if (opts.fast && !attempt) continue; notify('Gemini trả lời quá chậm.'); throw netErr; }
                     if (attempt < retries) { await sleep(Math.pow(2, attempt) * 1200); continue; }
                     notify('Không kết nối được tới Gemini — kiểm tra mạng.');
                     throw netErr;
@@ -3086,6 +3093,9 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 }
                 let detail = '';
                 try { detail = (await res.json())?.error?.message || ''; } catch (e) {}
+                if (res.status === 400 && guard.safe.generationConfig?.thinkingConfig?.thinkingLevel === 'minimal') {
+                    noMinimalModels.add(model); guard.safe.generationConfig.thinkingConfig = { thinkingLevel: 'low' }; attempt--; continue;
+                }
                 if (res.status === 400 && guard.safe.generationConfig?.thinkingConfig && !noFastModels.has(model)) {
                     noFastModels.add(model); delete guard.safe.generationConfig.thinkingConfig; attempt--; continue;
                 }
@@ -3133,12 +3143,13 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             for (let attempt = 0; attempt <= retries; attempt++) {
                 let res;
                 try {
-                    res = await fetch(`${prov.base}/chat/completions`, {
+                    res = await aiFetch(`${prov.base}/chat/completions`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
                         body: JSON.stringify(body)
-                    });
+                    }, opts.fast);
                 } catch (netErr) {
+                    if (netErr.message === 'AI_SLOW') { if (opts.fast && !attempt) continue; notify(`${prov.label} trả lời quá chậm.`); throw netErr; }
                     if (attempt < retries) { await sleep(Math.pow(2, attempt) * 1200); continue; }
                     notify(`Không gọi được ${prov.label} từ trình duyệt (mất mạng hoặc nhà cung cấp chặn web app). Thử OpenRouter hoặc quay về Gemini.`);
                     throw netErr;
@@ -5300,13 +5311,13 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=d14ce191"></script>
-    <script src="js/local.js?v=29fe2c20"></script>
-    <script src="js/commands.js?v=e440bb1e"></script>
+    <script src="js/voice.js?v=da191bd9"></script>
+    <script src="js/local.js?v=cb583b41"></script>
+    <script src="js/commands.js?v=bcc3d8c5"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
     <script src="js/planner.js?v=cddae956"></script>
     <script src="js/office.js?v=5b27efbf"></script>
-    <script src="js/outbox.js?v=37638651"></script>
+    <script src="js/outbox.js?v=f5e90ff0"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
         window.addEventListener('DOMContentLoaded', () => ThuKyOutbox.init());

@@ -150,6 +150,12 @@
         const r = command(raw, ctx), part = r && r.do !== 'all' && (r.act ? r.act.title : r.q);
         return part && DANGLE.test(part) || r?.do === 'edit' && / (?:và|rồi) /iu.test(r.q) ? null : r;
     }
+    /** Câu trả lời cho "ngày nào, mấy giờ ạ?": "7 giờ", "bảy rưỡi", "tám", "sáng mai". Có ý khác thì trả null. */
+    function slotFill(text, part, ctx) {
+        let s = trim(text).replace(/^(?:dạ|là|thì|chắc|lúc|vào lúc|vào|khoảng|tầm) /iu, ''); if (rx(`^(?:\\d{1,2}|${NS})$`).test(s)) s += ' giờ';
+        const said = rx(`${B}${PERIOD}${E}`).test(s), w = when(said || !part ? s : `${s} ${part}`, ctx);
+        return (w.time || w.date) && !w.bad && !w.rest.replace(rx(`^(?:${PERIOD})?$`), '') ? { date: w.date, time: w.time, dur: w.dur, part: w.part } : null;
+    }
     function command(raw, ctx) {
         const people = ctx.people || []; let m, give = null;
         const vow = body => {
@@ -166,12 +172,13 @@
             return { do: 'add', act: { type: 'create_task', title: tidyTitle(v.title), promisedTo: v.promisedTo, dueDate: w.date || (w.time ? ctx.today : ''), deadline: w.time || (w.date && PART[w.part]) || '', category: 'Cá nhân' } };
         }
         if ((m = raw.match(R_EVENT))) {
-            const w = when(m[1], ctx); if (w.bad || !w.time) return null;
-            if (!w.date) { if (w.time <= ctx.now) return null; w.date = ctx.today; }
-            if (w.date === ctx.today && w.time < ctx.now) return null;   // giờ đã qua: để AI hỏi lại
+            const w = when(m[1], ctx); if (w.bad || !w.time && w.dur) return null;
+            if (w.time && !w.date && w.time > ctx.now) w.date = ctx.today;
+            const late = !!w.time && w.date === ctx.today && w.time < ctx.now; if (late) w.time = '';   // giờ đã qua: hỏi lại
             let title = w.rest, location = ''; const l = title.match(/^(.+?) (?:ở|tại) (.+)$/iu); if (l) { title = l[1]; location = cap(l[2]); }
             title = tidyTitle(title); if (!title || /^(?:Họp|Hẹn|Gặp)?$/.test(title) || /^(?:Với|Cho|Để)(?: |$)/.test(title)) { if (!/^(?:Với) /.test(title)) return null; title = 'Hẹn ' + title.charAt(0).toLowerCase() + title.slice(1); }
-            return { do: 'add', act: { type: 'create_event', title, date: w.date, time: w.time, duration: w.dur || 60, location } };
+            const act = { type: 'create_event', title, date: w.date, time: w.time, duration: w.dur || 60, location };
+            return w.time && w.date ? { do: 'add', act } : { do: 'slot', act, part: w.part, late };   // chỉ thiếu ngày hoặc giờ: hỏi lại ngay, không cần AI
         }
         if ((m = raw.match(R_TASK)) && !(give = m[1].match(R_GIVE))) {
             const w = when(m[1], ctx); if (w.bad || w.date === ctx.today && w.time && w.time < ctx.now) return null;
@@ -292,7 +299,7 @@
         return { text: cap(a.p), ask: a.s < .8 || a.low < .5 || !!(a.n && a.s < 1) || RISKY.has(a.p), was: s };
     }
 
-    const calc = { understand, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
+    const calc = { understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
     if (typeof module !== 'undefined' && module.exports) { module.exports = calc; return; }
     root.ThuKyLocal = calc;
 })(typeof window !== 'undefined' ? window : globalThis);

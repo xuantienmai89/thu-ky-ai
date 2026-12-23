@@ -45,7 +45,7 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
     await say(p, 'Gọi 0912 345 678 giao hoa'); ok(!/345 678/.test(sent.at(-1)) && /\[SỐ_1\]/.test(sent.at(-1)), 'số điện thoại được thay bằng mã');
     // 4. giờ
     reply = () => ({ reply: 'Dạ em đặt rồi.', actions: [{ type: 'create_event', title: 'Cà phê', date: '2026-12-30', time: '3 giờ chiều' }, { type: 'create_event', title: 'Mơ hồ', date: '2026-12-30', time: 'chiều' }] });
-    await say(p, 'đặt lịch cà phê'); ok(await p.evaluate(() => events.find(e => e.title === 'Cà phê')?.time === '15:00'), '"3 giờ chiều" thành 15:00');
+    await say(p, 'xếp giúp anh hai buổi cà phê'); ok(await p.evaluate(() => events.find(e => e.title === 'Cà phê')?.time === '15:00'), '"3 giờ chiều" thành 15:00');
     ok(await p.evaluate(() => !events.some(e => e.title === 'Mơ hồ')) && /Chưa đặt lịch "Mơ hồ"/.test(await p.innerText('#chat-messages')), 'không rõ giờ thì hỏi, không tự đặt');
     // 5. hoàn tác
     const u = await p.evaluate(() => { document.getElementById('toast-container').innerHTML = ''; deleteTask('t_bbbb2'); addTaskItem({ title: 'Việc mới thêm' }); [...document.querySelectorAll('.toast-action')].find(b => b.textContent === 'Hoàn tác').click(); return tasks.map(t => t.title); });
