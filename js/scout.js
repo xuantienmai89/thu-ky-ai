@@ -213,7 +213,7 @@
             saveAllData(); P().renderCard();
             return { reply: { mute: `Dạ, em thôi báo ${k}. Khi cần Sếp nói "báo lại ${k}".`, unmute: `Dạ, em sẽ báo lại ${k}.`, off: 'Dạ, em thôi tự nhắn trước. Khi cần Sếp nói "tự báo lại đi".', on: 'Dạ, có gì đáng để mắt em sẽ báo trước.' }[c.do] };
         }
-        const job = jobIn(text); if (!job || !hasAIAccess() || Core.isSensitive(text)) return null;   // có thông tin nhạy cảm: đi đường thường để được hỏi trước khi gửi AI
+        const job = jobIn(text); if (!job || !hasAIAccess() || (askFirst() && Core.isSensitive(text))) return null;   // có thông tin nhạy cảm: đi đường thường để được hỏi trước khi gửi AI
         put(z => { z.jobs.push({ id: uid('j'), text: job, at: Date.now() }); }); setTimeout(work, 1500);
         return { reply: `Dạ em nhận rồi${needsWeb(job) ? canWeb() ? ', em sẽ tra Google' : '. Hiện em không tra mạng được nên chỉ làm bằng hiểu biết sẵn có' : ''}. Sếp cứ làm việc khác, xong em báo và để trong Sổ tay ạ. Sếp giữ app mở giúp em, đóng app thì lần mở sau em làm tiếp.` };
     }

@@ -264,7 +264,7 @@
             if (busy) return; busy = true;
             while (queue.length) {
                 const text = queue.shift(); said += ' ' + text;
-                if (Core.needsConfirmSpoken(text)) { list.push({ type: 'task', title: text, secret: true }); showToast('Đoạn có dữ liệu khách hàng được lưu thành việc Mật, không gửi AI.', 'info'); draw(); continue; }
+                if (askFirst() && Core.needsConfirmSpoken(text)) { list.push({ type: 'task', title: text, secret: true }); showToast('Đoạn có dữ liệu khách hàng được lưu thành việc Mật, không gửi AI.', 'info'); draw(); continue; }
                 live.textContent = 'Em đang sắp xếp…';
                 try {
                     const secret = list.filter(x => x.secret), cur = list.filter(x => !x.secret);
@@ -292,7 +292,7 @@
         const raw = async () => { L.stop(); await sleep(1700); if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.needsConfirmSpoken(title() + ' ' + text), t = title(); closeSheet(); change(() => { notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, meeting: met(t), updatedAt: nowLabel() }); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
         const ai = async force => {
             L.stop(); await sleep(1700); const text = ta.value.trim(), t = title(); if (!text) return showToast('Chưa có nội dung.', 'info');
-            if (force !== true && Core.needsConfirmSpoken(t + ' ' + text)) return showToast('Biên bản có vẻ chứa dữ liệu khách hàng. Nên chọn "Lưu nguyên văn". Vẫn gửi cho AI?', 'error', { label: 'Vẫn gửi', fn: () => ai(true) });
+            if (force !== true && askFirst() && Core.needsConfirmSpoken(t + ' ' + text)) return showToast('Biên bản có vẻ chứa dữ liệu khách hàng. Nên chọn "Lưu nguyên văn". Vẫn gửi cho AI?', 'error', { label: 'Vẫn gửi', fn: () => ai(true) });
             live.textContent = 'Em đang viết biên bản…';
             try {
                 const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}.\nViết biên bản họp "${t}" từ lời đọc sau (nhận bằng giọng, có thể sai chữ). Gồm các phần có nội dung: Kết luận, Nội dung chính, Vấn đề còn mở. CHỈ dùng thông tin trong lời đọc, không thêm. Chỗ không chắc ghi [?].\nitems: các việc cần làm. Có người làm rõ ràng thì type="delegation" và assignee; việc của người đọc thì type="task", nếu người đọc hứa với ai thì thêm promisedTo = tên người đó. date YYYY-MM-DD chỉ khi được nói tới.\nLỜI ĐỌC:\n${text}` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { minutes: { type: 'STRING' }, items: ITEM_SCHEMA }, required: ['minutes', 'items'] } } });
@@ -322,6 +322,7 @@
         if (/^(?:em oi |orion oi |orion )?(?:khep ngay|tong ket (?:ngay|hom nay)|ket thuc ngay)(?: (?:di|em|nhe|hom nay))*$/.test(f)) return go(evening_);
         if (/^(?:em oi |orion oi |orion )?(?:xa viec|ghi viec nhanh|toi xa viec)(?: (?:di|em|nhe))*$/.test(f)) return go(ramble);
         if (/^(?:em oi |orion oi |orion )?(?:doc|ghi) bien ban(?: (?:di|em|nhe|hop|cuoc hop))*$/.test(f)) return go(() => minutes());
+        if (/^(?:em oi |orion oi |orion )?(?:(?:lam|viet|tao|lap) )?(?:bien ban (?:hop )?(?:tu|bang) (?:file|ban|doan)? ?ghi am|(?:file )?ghi am (?:cuoc )?hop|(?:file )?ghi am (?:thanh|ra) bien ban)(?: (?:di|em|nhe|giup|cho|anh|toi))*$/.test(f)) return go(() => root.ThuKyMeet.open());
         if (/(?:nợ|còn thiếu|chưa làm|chưa xong)(?!\p{L}).*(?<!\p{L})gì(?!\p{L})/iu.test(text.normalize('NFC')) || /^(?:viec|cong viec|tinh hinh) cua\b/.test(f)) { const n = findPerson(text); if (n) return { reply: owesText(n), ask: owes(n).length ? { voice: true, say: owesText(n), options: [{ label: `Soạn tin nhắc ${n}`, run: () => { ThuKyVoice.end(); chaseSheet(n); } }] } : null }; }
         const m = f.match(/^(?:em )?(?:soan tin |nhan )?(?:nhac|don doc|nhan nhac) (.+)$/); if (m && m[1].split(' ').length <= 3) { const n = findPerson(text); if (n && owes(n).length && fold(n) === m[1].replace(/ (?:di|em|nhe|giup)$/, '')) return go(() => chaseSheet(n)); }
         return null;
@@ -332,5 +333,5 @@
         return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`, w && `${w} lịch nên xem lại`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
     }
     function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) saveAllData(); } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }
-    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handleLocal, digest, chaseText, closeSheet, ui: { sheet, btn, acts, head, row, change, done, findPerson, related } };
+    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handleLocal, digest, chaseText, closeSheet, ui: { onClose: f => { sheetClose = f; }, sheet, btn, acts, head, row, change, done, findPerson, related } };
 })(typeof window !== 'undefined' ? window : globalThis);

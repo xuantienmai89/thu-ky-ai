@@ -289,6 +289,7 @@
                 <div class="no-scrollbar px-3 py-2 bg-slate-50/90 dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 flex gap-1.5 overflow-x-auto">
                     <button onclick="ThuKyPlanner.ramble()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎙 Xả việc</button>
                     <button onclick="ThuKyPlanner.minutes()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📝 Đọc biên bản</button>
+                    <button onclick="ThuKyMeet.open()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎧 Ghi âm → biên bản</button>
                     <button onclick="applyQuickPrompt('Giao cho @Hùng chốt báo cáo tài chính quý 4 trước ngày mai')" class="whitespace-nowrap text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:border-emerald-500 transition shadow-sm">
                         🤝 Giao việc @Tên
                     </button>
@@ -1243,6 +1244,10 @@
                         <span>👀 Orion tự soi và nhắn trước <span class="text-slate-400">(buổi sáng, trước họp, cuối ngày, khi lịch có vẻ nhầm; tính trên máy, không tốn lượt AI)</span></span>
                     </label>
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                        <input type="checkbox" id="set-ask-ai" class="rounded text-emerald-700 w-4 h-4">
+                        <span>🔒 Hỏi trước khi gửi AI nội dung có vẻ là dữ liệu khách hàng <span class="text-slate-400">(bỏ chọn thì gửi thẳng; mục đánh dấu Mật vẫn không gửi)</span></span>
+                    </label>
+                    <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                         <input type="checkbox" id="set-voice-autosend" class="rounded text-emerald-700 w-4 h-4">
                         <span>🎙️ Nói xong tự gửi <span class="text-slate-400">(im lặng khoảng 2 giây là gửi, không cần bấm)</span></span>
                     </label>
@@ -1562,9 +1567,10 @@
             return { safe, restore };
         }
         // Trước khi gửi MỘT nội dung cụ thể cho AI. Mục Mật: chặn hẳn. Nghi nhạy cảm: hỏi, chỉ gửi khi chạm "Vẫn gửi".
+        const askFirst = () => settings.askBeforeAI !== false;   // Sếp tắt được trong Cài đặt; mục đánh dấu Mật thì luôn chặn
         function allowSendToAI(text, { confidential = false, force = false, retry = null } = {}) {
             if (confidential) { showToast('Mục này đánh dấu Mật nên Orion không gửi cho AI.', 'info'); return false; }
-            if (force || !ThuKyCore.isSensitive(text)) return true;
+            if (force || !askFirst() || !ThuKyCore.isSensitive(text)) return true;
             showToast('Nội dung có vẻ chứa dữ liệu khách hàng/ngân hàng. Vẫn gửi cho AI?', 'error', retry ? { label: 'Vẫn gửi', fn: retry } : null);
             return false;
         }
@@ -2986,6 +2992,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                         </div>
                         <div class="flex items-center gap-1">
                             ${linkedCount[n.id] ? `<button onclick="ThuKyOffice.minutesSheet('${n.id}')" class="px-2 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 text-[11px] font-semibold whitespace-nowrap">✓ ${linkedCount[n.id].done}/${linkedCount[n.id].total} việc</button>` : ''}
+                            ${n.recId ? `<button onclick="ThuKyMeet.openRec('${escapeHTML(n.recId)}')" class="px-2 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 text-[11px] font-semibold whitespace-nowrap">🎧 Nghe lại</button>` : ''}
                             ${n.originalContent != null ? `<button onclick="restoreOriginalNote('${n.id}')" class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">↩ Bản gốc</button>` : ''}
                             <button onclick="processNoteWithAI('${n.id}')" id="ai-note-btn-${n.id}" class="px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold flex items-center gap-1 hover:bg-emerald-200 transition">
                                 <i data-lucide="sparkles" class="w-3 h-3"></i> AI Biên bản
@@ -3051,7 +3058,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         // Bộ định tuyến: chọn nhà cung cấp, rồi gọi. Ảnh/âm thanh ưu tiên Gemini (đọc ảnh tốt, rẻ).
         async function callGeminiAPI(payload, retries = 2, opts = {}) {
             const p = opts.provider || getProvider();
-            const hasMedia = (payload.contents || []).some(c => (c.parts || []).some(x => x.inlineData));
+            const hasMedia = (payload.contents || []).some(c => (c.parts || []).some(x => x.inlineData || x.fileData));
             if (p === 'gemini' || (hasMedia && hasGeminiAccess())) return geminiWithBackup(payload, retries, opts);
             if (!getProviderKey(p)) {
                 if (hasGeminiAccess()) return geminiWithBackup(payload, retries, opts); // chưa có key → tạm dùng Gemini
@@ -3065,7 +3072,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         const coolUntil = new Map(); let backupModel = '';
         async function geminiWithBackup(payload, retries = 2, opts = {}) {
             const main = getAIModel(), t0 = Date.now(), wantJSON = payload.generationConfig?.responseMimeType === 'application/json';
-            const other = (payload.contents || []).some(c => (c.parts || []).some(x => x.inlineData && !/^image\//.test(x.inlineData.mimeType || '')));
+            const other = (payload.contents || []).some(c => (c.parts || []).some(x => x.fileData || (x.inlineData && !/^image\//.test(x.inlineData.mimeType || ''))));
             const all = [...new Set([main, ...BACKUP_MODELS])].filter(m => m === main || !(other && /^gemma/.test(m)));   // Gemma không nghe được âm thanh
             const ready = all.filter(m => !(coolUntil.get(m) > Date.now())), order = ready.length ? ready : all;
             let first = null, firstNote = '';
@@ -3099,8 +3106,8 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         // 3.8 Flash thấp nhất là 'low', không có 'minimal'
         const noFastModels = new Set(), noMinimalModels = new Set(['gemini-3.8-flash']);
         /** fetch có giới hạn thời gian, tính cả lúc tải câu trả lời. Đang trò chuyện (fast) thì chỉ chờ 12 giây rồi thử lại một lần. */
-        async function aiFetch(url, init, fast) {
-            const ctl = new AbortController(); let slow = false; const t = setTimeout(() => { slow = true; ctl.abort(); }, fast ? 12000 : 90000);
+        async function aiFetch(url, init, fast, limit = 90000) {
+            const ctl = new AbortController(); let slow = false; const t = setTimeout(() => { slow = true; ctl.abort(); }, fast ? 12000 : limit);
             try { const r = await fetch(url, { ...init, signal: ctl.signal }), body = await r.text(); return { ok: r.ok, status: r.status, json: async () => JSON.parse(body) }; }
             catch (e) { throw slow ? new Error('AI_SLOW') : e; } finally { clearTimeout(t); }
         }
@@ -3128,7 +3135,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             for (let attempt = 0; attempt <= retries; attempt++) {
                 let res;
                 try {
-                    res = await aiFetch(url, { method: 'POST', headers, body: JSON.stringify(guard.safe) }, opts.fast);
+                    res = await aiFetch(url, { method: 'POST', headers, body: JSON.stringify(guard.safe) }, opts.fast, opts.timeout);
                 } catch (netErr) {
                     if (netErr.message === 'AI_SLOW') { if (opts.fast && !attempt && retries && !opts.hop) continue; notify('Gemini trả lời quá chậm.'); throw netErr; }
                     if (attempt < retries) { await sleep(Math.pow(2, attempt) * 1200); continue; }
@@ -3550,7 +3557,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             let hidePrev = false;
             prior.forEach(m => {
                 // Câu có dữ liệu nhạy cảm (và câu trả lời kèm theo) không được gửi lại ở các lượt sau
-                const hide = m.role === 'user' ? !!(m.priv || ThuKyCore.needsConfirm(m.text)) : !!(m.priv || hidePrev);
+                const hide = m.role === 'user' ? !!(m.priv || (askFirst() && ThuKyCore.needsConfirm(m.text))) : !!(m.priv || hidePrev);
                 if (m.role === 'user') hidePrev = hide;
                 if (hide) m = { ...m, text: '[nội dung nhạy cảm — đã ẩn]' };
                 const role = m.role === 'user' ? 'user' : 'model';
@@ -3617,6 +3624,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                             <button type="button" onclick="answerSensitive('${id}','local')" class="px-3 py-2 rounded-lg bg-[#0B4A7A] text-white">Lưu thành việc Mật, không qua AI</button>
                             <button type="button" onclick="answerSensitive('${id}','edit')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Để tôi sửa lại câu</button>
                             <button type="button" onclick="answerSensitive('${id}','send')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-rose-700 dark:text-rose-300">Vẫn gửi cho AI</button>
+                            <button type="button" onclick="answerSensitive('${id}','always')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Gửi luôn, từ nay khỏi hỏi</button>
                         </div>
                     </div>
                 </div>`);
@@ -3638,7 +3646,9 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 addTaskItem({ title: text, isConfidential: true });
                 showToast('Đã lưu thành việc Mật, chưa có ngày hạn.', 'success', { label: 'Đặt hạn', fn: () => { switchWorkspaceTab('tasks'); openTaskEditor(tasks[0].id); } });
             } else if (choice === 'edit') { input.value = text; input.focus(); }
-            else { input.value = text; sensitiveSendOK = text; return handleChatSubmit(); }
+            else {
+                if (choice === 'always') { settings.askBeforeAI = false; saveAllData(); showToast('Từ nay em gửi thẳng, không hỏi nữa. Bật lại trong Cài đặt.', 'info'); }
+                input.value = text; sensitiveSendOK = text; return handleChatSubmit(); }
         }
 
         /** opt.text: câu do máy đưa vào thay cho ô gõ. replay + at: câu trong hàng chờ, nói lúc at. noLocal: bỏ qua phần hiểu trên máy. Trả về true nếu xong. */
@@ -3655,7 +3665,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             const heard = !given && ThuKyVoice.wasHeard(userText);
             const sendAnyway = sensitiveSendOK === userText && !!userText;
             sensitiveSendOK = null;
-            if (userText && !sendAnyway && !opt.replay && (heard ? ThuKyCore.needsConfirmSpoken : ThuKyCore.needsConfirm)(userText)) { clearInput(); return askSensitiveSend(userText); }
+            if (userText && !sendAnyway && !opt.replay && askFirst() && (heard ? ThuKyCore.needsConfirmSpoken : ThuKyCore.needsConfirm)(userText)) { clearInput(); return askSensitiveSend(userText); }
             aiReplyPrivate = sendAnyway;
             if (heard && !chatAttachedImage) {   // chữ do bộ nghe chép: sửa tên và câu lệnh nghe na ná; chưa chắc thì hỏi lại
                 const fx = ThuKyCommands.hearFix(userText);
@@ -5066,6 +5076,7 @@ ${pending || 'Trống'}
             document.getElementById('set-speech-rate').value = String(settings.speechRate || 1.3);
             renderVoiceOptions(ThuKyVoice.savedVoice());
             document.getElementById('set-scout').checked = ThuKyScout.isOn();
+            document.getElementById('set-ask-ai').checked = askFirst();
             document.getElementById('set-voice-autosend').checked = settings.voiceAutoSend !== false;
             { const c = document.getElementById('set-ear'); c.checked = ThuKyEar.allowed(); delete c.dataset.touched; }
             document.getElementById('set-auto-memory').checked = settings.autoMemory !== false;
@@ -5114,6 +5125,7 @@ ${pending || 'Trống'}
             settings.speechRate = parseFloat(document.getElementById('set-speech-rate').value) || 1.3;
             ThuKyVoice.saveVoice(document.getElementById('set-voice').value);
             settings.scout = { mute: [], ...settings.scout, off: !document.getElementById('set-scout').checked };
+            settings.askBeforeAI = document.getElementById('set-ask-ai').checked;
             settings.voiceAutoSend = document.getElementById('set-voice-autosend').checked;
             settings.autoMemory = document.getElementById('set-auto-memory').checked;
             saveGcalClientIdQuick();
@@ -5363,22 +5375,23 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=0b3b9670"></script>
+    <script src="js/gcal-sync.js?v=2d4dfda3"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=23798b26"></script>
+    <script src="js/voice.js?v=d3418654"></script>
     <script src="js/local.js?v=cb583b41"></script>
     <script src="js/commands.js?v=f14f282b"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
-    <script src="js/planner.js?v=221ef2c1"></script>
-    <script src="js/office.js?v=5b27efbf"></script>
-    <script src="js/scout.js?v=ff20286e"></script>
+    <script src="js/planner.js?v=2e6fc62b"></script>
+    <script src="js/office.js?v=9682aa84"></script>
+    <script src="js/scout.js?v=c059071f"></script>
+    <script src="js/meet.js?v=6a721630"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyScout.init(); });
+        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyScout.init(); ThuKyMeet.init(); });
     </script>
 
     <!-- ===================================================================== -->
