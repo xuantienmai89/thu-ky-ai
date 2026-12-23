@@ -12,7 +12,7 @@ const FAKE = () => {
 (async () => {
     await new Promise(r => srv.listen(8133, r));
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] }), errs = [], calls = []; let mode = 'ok';
-    const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
+    const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
     const pcm = Buffer.alloc(24000 * 2 * 0.4).toString('base64');
     await ctx.route(u => !u.href.startsWith('http://localhost:8133'), async rt => {
         const q = rt.request(); if (!/tts:generateContent/.test(q.url())) return rt.abort();

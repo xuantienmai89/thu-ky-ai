@@ -152,3 +152,8 @@ test('v6.5: giao việc cho người chưa có trong danh bạ; chữ chỉ hạ
     assert.equal(u('giao Lan làm báo cáo', ['Nguyễn Thị Lan']), 'add|Nguyễn Thị Lan|Làm báo cáo|'); assert.equal(u('giao Lan làm báo cáo', ['Nguyễn Thị Lan', 'Chị Lan']), 'who|Lan|Làm báo cáo|');
     for (const t of ['giao anh làm báo cáo', 'giao chị ấy làm báo cáo', 'giao phòng kế toán làm báo cáo', 'giao hồ sơ làm sớm', 'giao ban chuẩn bị tài liệu', 'giao việc làm báo cáo thứ sáu', 'nhờ em soạn tin nhắn', 'giao lan với hùng làm báo cáo', 'bảo hiểm xe làm xong', 'bảo hành máy tính xong', 'giao lưu gặp khách hàng', 'giao dịch chuyển tiền', 'giao nhiệm vụ làm báo cáo cho Lan', 'giao mai làm báo cáo']) assert.equal(u(t), null, t);
 });
+test('v6.6: robot nhìn quanh nhẹ, có chớp mắt, chạm vào thì cười', () => {
+    const { pose } = require('../js/robot.js'); let shut = 0, n = 0;
+    for (const heat of [0, .5, 1]) for (let t = 0; t < 120; t += .033) { const p = pose(t, heat); assert.ok(Math.abs(p.yaw) < .6 && Math.abs(p.pitch) < .3 && Math.abs(p.roll) < .3 && p.blink >= 0 && p.blink <= 1); n++; if (p.blink > .5) shut++; }
+    assert.ok(shut > 20 && shut / n < .06, 'chớp nhanh, phần lớn là mở mắt'); assert.equal(pose(1).blink, 0, 'hình đứng yên phải mở mắt'); assert.equal(pose(2, 0, 1).joy, 1); assert.equal(pose(2).joy, 0);
+});
