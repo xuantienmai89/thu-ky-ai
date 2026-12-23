@@ -110,13 +110,32 @@
     const post = (text, extra = {}) => { P().collapse(); return appendChatMessage('ai', text, [], true, null, { local: true, ...extra }); };   // gập thẻ Hôm nay để không che tin
     const tab = t => { P().closeSheet(); switchWorkspaceTab(t); };
 
-    /** Sửa nhanh ngày, giờ, nơi của một lịch */
+    /** Sửa một lịch: tên, ngày, giờ, thời lượng, nơi. Lịch lặp thì chỉ đổi buổi này. */
     function editEvent(id) {
         const e = events.find(x => x.id === id); if (!e) return showToast('Lịch này không còn nữa ạ.', 'info');
-        const u = U(), box = u.sheet(`Sửa: ${e.title}`);
-        box.insertAdjacentHTML('beforeend', '<label style="display:block;font-size:13px;margin-top:10px">Ngày<input id="sc-d" type="date"></label><label style="display:block;font-size:13px;margin-top:10px">Giờ<input id="sc-t" type="time"></label><label style="display:block;font-size:13px;margin-top:10px">Địa điểm<input id="sc-l"></label>');
-        const [d, t, l] = ['#sc-d', '#sc-t', '#sc-l'].map(q => box.querySelector(q)); d.value = e.date; t.value = e.time.padStart(5, '0'); l.value = e.location || '';
-        u.acts(box, u.btn('Lưu', () => { if (!d.value || !t.value) return showToast('Sếp chọn đủ ngày và giờ giúp em.', 'info'); P().closeSheet(); u.change(() => { const was = `${e.time} ${fmtDateVN(e.date)}`; e.date = d.value; e.time = t.value; e.location = l.value.trim(); sortEvents(); return [`✅ "${e.title}": ${was} → ${e.time} ${fmtDateVN(e.date)}`]; }, 'Dạ em sửa rồi ạ.'); }, 'p'), u.btn('Thôi', P().closeSheet));
+        const u = U(), box = u.sheet('Sửa lịch'), field = (label, html) => `<label style="display:block;font-size:13px;margin-top:10px">${label}${html}</label>`, len = e.duration || 60;
+        box.insertAdjacentHTML('beforeend', field('Tên', '<input id="sc-n">') + field('Ngày', '<input id="sc-d" type="date">') + field('Giờ', '<input id="sc-t" type="time">')
+            + field('Thời lượng', `<select id="sc-m">${[...new Set([15, 30, 45, 60, 90, 120, 180, 240, len])].sort((a, b) => a - b).map(m => `<option value="${m}">${durationLabel(m)}</option>`).join('')}</select>`) + field('Địa điểm', '<input id="sc-l">')
+            + (e.repeat || e.repeatShown ? '<p style="font-size:13px;margin-top:10px">Lịch này lặp lại. Em chỉ sửa buổi này, các buổi khác giữ nguyên.</p>' : '') + '<div class="pl-warn" id="sc-w" role="status" hidden></div>');
+        const [n, d, t, m, l, w] = ['n', 'd', 't', 'm', 'l', 'w'].map(q => box.querySelector('#sc-' + q)); n.value = e.title; d.value = e.date; t.value = String(e.time).padStart(5, '0'); m.value = len; l.value = e.location || '';
+        const clash = () => { const o = d.value && t.value && events.find(x => x.id !== id && x.date === d.value && /^\d/.test(x.time || '') && mins(x.time) < mins(t.value) + +m.value && mins(t.value) < mins(x.time) + (x.duration || 60)); w.hidden = !o; w.textContent = o ? `Trùng giờ với ${evName(o)} lúc ${o.time}.` : ''; };
+        [d, t, m].forEach(x => { x.oninput = x.onchange = clash; }); clash();
+        u.acts(box, u.btn('Lưu', () => {
+            if (!n.value.trim() || !d.value || !t.value) return showToast('Sếp điền đủ tên, ngày và giờ giúp em.', 'info');
+            const next = { title: n.value.trim(), date: d.value, time: t.value, duration: +m.value, location: l.value.trim() }, old = { title: e.title, date: e.date, time: String(e.time).padStart(5, '0'), duration: len, location: e.location || '' };
+            P().closeSheet(); if (Object.keys(next).every(k => next[k] === old[k])) return;
+            const r = u.change(() => {
+                const cur = events.find(x => x.id === id); if (!cur) return ['Lịch này không còn nữa'];
+                if (cur.repeat && next.date !== cur.date) {   // buổi giữ quy tắc lặp: giao quy tắc cho buổi kế, để dời buổi này không kéo cả chuỗi
+                    const day = cur.repeatDay || +cur.date.slice(8), nd = P().nextDate(cur.date, cur.repeat, day), k = nd && { ...cur, id: uid('e'), date: nd, seriesId: cur.seriesId || cur.id, repeatDay: day };
+                    if (k) { ['gcal', 'gcalPending', 'gcalError', 'modifiedAt', 'createdAt'].forEach(x => delete k[x]); cur.seriesId = k.seriesId; cur.repeatShown = k.repeatShown = cur.repeat; delete cur.repeat; events.push(k); }
+                }
+                Object.assign(cur, next); sortEvents();
+                const say = x => `${x.time} ${fmtDateVN(x.date)}, ${durationLabel(x.duration)}`, a = say(old), b = say(next);
+                return [`✅ "${next.title}": ${a === b ? b : `${a} → ${b}`}${next.location !== old.location && next.location ? `, ở ${next.location}` : ''}`];
+            }, 'Dạ em sửa rồi ạ.');
+            showToast('Đã sửa lịch.', 'success', { label: 'Hoàn tác', fn: () => { if (ThuKyCommands.undo(r.txId)) showToast('Đã trả lại như cũ.', 'success'); } });
+        }, 'p'), u.btn('Thôi', P().closeSheet));
     }
     const ACT = {
         quiet: x => ['Soạn tin hỏi', () => P().chase(x.who)], load: () => ['Xem lịch', () => tab('schedule')], promise: () => ['Xem việc', () => tab('tasks')], stale: () => ['Xem việc', () => tab('tasks')], moon: () => null
@@ -193,5 +212,5 @@
     function init() { setTimeout(tick, 3000); setInterval(tick, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 1500); }); }
     /** Số điều đáng chú ý của một ngày, cho tin 7h45 trên Google Calendar (chỉ con số) */
     const countFor = date => { if (!isOn()) return 0; const ids = new Set(events.filter(e => e.date === date).map(e => e.id)); return scan({ events, tasks: [], delegations: [], date, mute: conf().mute, skip: load().skip }).filter(x => x.level > 1 && x.ids.some(i => ids.has(i))).length; };
-    root.ThuKyScout = { ...calc, found, card, sheet, handleLocal, init, tick, countFor, isOn, knows: t => !!command(t) || !!jobIn(t) };
+    root.ThuKyScout = { ...calc, found, editEvent, card, sheet, handleLocal, init, tick, countFor, isOn, knows: t => !!command(t) || !!jobIn(t) };
 })(typeof window !== 'undefined' ? window : globalThis);

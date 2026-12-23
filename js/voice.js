@@ -14,7 +14,7 @@
     // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
     const T0 = Date.now(), diary = [];
     const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
-    const diaryText = () => `Orion v5.6 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const diaryText = () => `Orion v5.7 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
     const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
     /**
@@ -22,9 +22,9 @@
      * trước mỗi lượt có một câu máy nói xong hẳn, chờ 0,4 giây mới bật mic, continuous = false, và để mic TỰ kết thúc, không cắt ngang.
      */
     const CUE_GAP = 400;
-    let leaving = null, skipCue = false;   // leaving: mic của lượt trước chưa tắt hẳn
+    let leaving = null, skipCue = true;   // skipCue: lần đầu bật mic ngay trong cú chạm, vì iPhone từ chối nếu xin quyền sau đó. leaving: mic của lượt trước chưa tắt hẳn
     const released = () => leaving || Promise.resolve();
-    function listenSoft({ onText, onHint, done, silenceMs = SILENCE_MS, noSpeechMs = 10000, primed }) {
+    function listenSoft({ onText, onHint, done, silenceMs = SILENCE_MS, noSpeechMs = 10000, primed, cue }) {
         if (session) session.cancel();
         const rec = new (SR())();
         rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
@@ -44,7 +44,7 @@
             }
             done({ text: text.trim(), reason: r, heard });
         };
-        rec.onstart = () => { note('mic bật'); clearTimeout(tStart); };
+        rec.onstart = () => { note('mic bật'); skipCue = false; clearTimeout(tStart); };
         rec.onspeechstart = () => { heard = true; note('có tiếng nói'); clearTimeout(tHint); };
         rec.onresult = ev => {
             if (finished) return;
@@ -56,9 +56,9 @@
         };
         rec.onerror = ev => {
             note('mic báo lỗi ' + ev.error);
-            reason = { 'not-allowed': 'denied', 'service-not-allowed': 'denied', network: 'network', 'no-speech': 'silent', 'audio-capture': 'denied', aborted: 'silent' }[ev.error] || 'error';
-            if (reason === 'denied') skipCue = true;   // lần chạm sau bật mic ngay trong cú chạm để iPhone hỏi quyền
-            if (reason === 'denied' || reason === 'network') finish(reason);
+            reason = { 'not-allowed': 'denied', 'service-not-allowed': 'dictation', network: 'network', 'no-speech': 'silent', 'audio-capture': 'busy', aborted: 'silent' }[ev.error] || 'error';
+            if (/^(?:denied|dictation|busy)$/.test(reason)) skipCue = true;   // lần chạm sau bật mic ngay trong cú chạm để iPhone hỏi quyền
+            if (/^(?:denied|dictation|busy|network)$/.test(reason)) finish(reason);
         };
         rec.onend = () => { over(); finish(text.trim() ? 'ok' : reason || 'silent'); };
         const go = () => {
@@ -71,7 +71,8 @@
         };
         const me = { stop: () => finish(text.trim() ? 'ok' : 'silent'), cancel: () => { text = ''; finish('cancel'); } };
         session = me;
-        if (skipCue) { skipCue = false; go(); }
+        if (skipCue && !primed && !cue) {   // cue: vừa phát giọng Gemini, phải có tiếng "Dạ" lót trước
+            skipCue = false; go(); }
         else if (primed) setTimeout(go, CUE_GAP);
         else released().then(() => { if (!finished) speak('Dạ', { local: true, onEnd: () => setTimeout(go, CUE_GAP) }); });
         return me;
@@ -117,9 +118,9 @@
             tSilence = setTimeout(() => stop('ok'), silenceMs);
         };
         rec.onerror = ev => {
-            reason = { 'not-allowed': 'denied', 'service-not-allowed': 'denied', network: 'network', 'no-speech': 'silent', 'audio-capture': 'denied', aborted: 'cancel' }[ev.error] || 'error';
+            reason = { 'not-allowed': 'denied', 'service-not-allowed': 'dictation', network: 'network', 'no-speech': 'silent', 'audio-capture': 'busy', aborted: 'cancel' }[ev.error] || 'error';
             // Mất mạng giữa câu: KHÔNG gửi câu nói dở
-            if (reason === 'denied' || reason === 'network') finish(reason);
+            if (/^(?:denied|dictation|busy|network)$/.test(reason)) finish(reason);
         };
         rec.onend = () => finish(text.trim() ? 'ok' : (reason && reason !== 'ok' ? reason : 'silent'));
         const me = { stop: () => stop('ok'), cancel: () => { text = ''; finish('cancel'); } };
@@ -130,7 +131,9 @@
         return me;
     }
     const REASON_MSG = {
-        denied: 'Chưa dùng được micrô. Chạm lại và chọn Cho phép. Nếu không thấy hỏi: Cài đặt iPhone → Ứng dụng → Safari → Micrô → Cho phép.',
+        denied: 'Chưa dùng được micrô: iPhone chưa cho phép. Đóng hẳn app rồi mở lại, chạm micrô và chọn Cho phép. Vẫn bị: Cài đặt iPhone → Ứng dụng → Safari → Micrô → Hỏi hoặc Cho phép.',
+        dictation: 'iPhone đang tắt Đọc chính tả. Bật ở Cài đặt iPhone → Cài đặt chung → Bàn phím → Bật Đọc chính tả, rồi mở lại app. Hoặc bấm Trò chuyện với Orion và chọn Tải bộ nghe.',
+        busy: 'Micrô đang bận, có thể do cuộc gọi hoặc app khác. Tắt app đó rồi chạm lại giúp em.',
         network: 'Nhận giọng nói cần mạng. Câu vừa rồi chưa gửi.', dead: 'Micrô chưa phản hồi. Chạm lại giúp em, hoặc dùng micrô trên bàn phím.',
         engine: 'Bộ nghe trên máy bị lỗi. Sếp chạm để thử lại, hoặc gõ/đọc bằng micrô bàn phím.',
         error: 'Micrô bị gián đoạn. Chạm lại giúp em.', unsupported: 'Trình duyệt chưa hỗ trợ giọng nói. Dùng micrô trên bàn phím giúp em.'
@@ -148,7 +151,7 @@
             onText: t => { el.value = (base ? base + ' ' : '') + t; },
             done: ({ text, reason }) => {
                 micOn = false; btn?.classList.remove(...on); el.placeholder = ph;
-                if (REASON_MSG[reason]) return showToast(REASON_MSG[reason], 'error');
+                if (REASON_MSG[reason]) return showToast(REASON_MSG[reason], 'error', { label: 'Chép lỗi', fn: () => navigator.clipboard.writeText(diaryText()).then(() => showToast('Đã chép nhật ký, không có nội dung Sếp nói.', 'success'), () => showToast('Chưa chép được.', 'error')) });
                 if (text && onDone) onDone();
             }
         });
@@ -329,7 +332,7 @@
         const turn = ++conv.turn;
         line('tk', text); setState('speaking');
         // Sau giọng Gemini, iPhone vẫn cần một tiếng "Dạ" của giọng trên máy trước khi bật mic (xem listenSoft) nên primed = false
-        speak(text, { onEnd: (ok, viaCloud) => { if (conv.on && turn === conv.turn) hear({ primed: !viaCloud, mute: !ok }); } });
+        speak(text, { onEnd: (ok, viaCloud) => { if (conv.on && turn === conv.turn) hear({ primed: !viaCloud, cue: viaCloud, mute: !ok }); } });
     }
     function end(say) {
         conv.on = false; conv.turn++;
@@ -348,7 +351,7 @@
         if (conv.state === 'speaking') { hush(); return hear(); }
         if (conv.state === 'paused' || conv.state === 'asking') { conv.quiet = 0; return hear(); }
     }
-    function hear({ primed = false, mute = false } = {}) {
+    function hear({ primed = false, mute = false, cue = false } = {}) {
         if (!conv.on) return;
         const turn = ++conv.turn;
         conv.hearing = false;
@@ -357,7 +360,7 @@
         (conv.ear ? hearEar : listen)({
             onLevel: v => document.getElementById('conv-overlay')?.style.setProperty('--lv', v.toFixed(2)),
             onPhase: p => { if (turn !== conv.turn) return; conv.hearing = true; if (p === 'hearing') setState('listening', 'Em đang nghe Sếp nói…'); else setState('thinking', 'Em đang chép lời…'); },
-            primed, onHint: () => { if (turn === conv.turn) setState('listening', 'Em chưa nghe thấy tiếng Sếp…'); },
+            primed, cue, onHint: () => { if (turn === conv.turn) setState('listening', 'Em chưa nghe thấy tiếng Sếp…'); },
             onText: t => { if (turn !== conv.turn) return; conv.hearing = true; if (!d) { d = line('me', ''); if (!conv.ear) setState('listening'); } d.textContent = t; d.parentNode.scrollTop = 1e6; },
             done: ({ text, reason }) => {
                 if (!conv.on || turn !== conv.turn) return;
@@ -402,7 +405,7 @@
         speak(reply, { onEnd: (ok, viaCloud) => {
             if (!conv.on || turn !== conv.turn || conv.state !== 'speaking') return;
             if (ask && !ask.voice) return setState('asking');
-            setTimeout(() => conv.on && turn === conv.turn && hear({ primed: !viaCloud, mute: !ok }), isIOS() && !conv.ear ? 0 : 350);   // chờ loa tắt hẳn
+            setTimeout(() => conv.on && turn === conv.turn && hear({ primed: !viaCloud, cue: viaCloud, mute: !ok }), isIOS() && !conv.ear ? 0 : 350);   // chờ loa tắt hẳn
         } });
     }
     async function choose(o) {
@@ -412,7 +415,7 @@
         const reply = (conv.replies || []).join('\n') || 'Dạ được ạ.'; conv.replies = null;
         if (!conv.on || turn !== conv.turn) return;
         line('tk', reply.replace(/[*#`]/g, '')); setState('speaking');
-        speak(reply, { onEnd: (ok, viaCloud) => conv.on && turn === conv.turn && conv.state === 'speaking' && setTimeout(() => turn === conv.turn && hear({ primed: !viaCloud }), 350) });
+        speak(reply, { onEnd: (ok, viaCloud) => conv.on && turn === conv.turn && conv.state === 'speaking' && setTimeout(() => turn === conv.turn && hear({ primed: !viaCloud, cue: viaCloud }), 350) });
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden && conv.on) { conv.turn++; session?.cancel(); hush(); closeEar(); setState('paused'); } });
 

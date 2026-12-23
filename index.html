@@ -1116,7 +1116,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.6</span>
+                    <span class="text-[11px] text-emerald-200">v5.7</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -2820,6 +2820,9 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
+                            <button onclick="ThuKyScout.editEvent('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
+                                <i data-lucide="pencil" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i> Sửa
+                            </button>
                             <button onclick="exportSingleEventICS('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
                                 <i data-lucide="download" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i> .ics
                             </button>
@@ -5313,17 +5316,17 @@ ${pending || 'Trống'}
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
     <script src="js/gcal-sync.js?v=0b3b9670"></script>
-    <script src="js/ear.js?v=9af4387c"></script>
+    <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=da191bd9"></script>
+    <script src="js/voice.js?v=284fb46a"></script>
     <script src="js/local.js?v=cb583b41"></script>
     <script src="js/commands.js?v=f14f282b"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
     <script src="js/planner.js?v=221ef2c1"></script>
     <script src="js/office.js?v=5b27efbf"></script>
-    <script src="js/scout.js?v=954326d0"></script>
+    <script src="js/scout.js?v=21f65943"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
