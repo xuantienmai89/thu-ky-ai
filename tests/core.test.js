@@ -29,3 +29,12 @@ for (const [k, v] of Object.entries(T)) test('giờ: ' + k, () => assert.equal(C
 const D = { 'trước 17h30': '17:30', '17:00': '17:00', '5 giờ chiều': '17:00', 'trong 48h': '', 'trong 2 giờ': '', 'sau 3h': '', '2 hồ sơ': '', 'sáng thứ sáu': '', '9h họp xong gửi': '09:00' };
 for (const [k, v] of Object.entries(D)) test('giờ trong hạn: ' + k, () => assert.equal(C.timeInText(k), v));
 test('ngày không có thật', () => { assert.ok(!C.validISODate('2026-02-31')); assert.ok(C.validISODate('2028-02-29')); });
+test('v6.8: lỗi khóa AI được nói rõ lý do', () => {
+    const x = (m, detail = '', o = {}) => C.explainAIError(Object.assign(new Error(m), { detail, ...o }), { model: 'gemini-x' }), s = (...a) => x(...a).short;
+    assert.equal(s('HTTP 400', 'API key not valid. Please pass a valid API key.'), 'Khóa sai'); assert.match(x('HTTP 401', 'Request had invalid authentication credentials.').help, /1 phút/);
+    assert.equal(s('HTTP 403', 'Your API key was reported as leaked. Please use another API key.'), 'Khóa đã bị khóa'); assert.equal(s('HTTP 403', 'Requests from referer https://a.b are blocked.'), 'Khóa bị giới hạn trang');
+    assert.equal(s('HTTP 403', 'Generative Language API has not been used in project 1 before or it is disabled.'), 'Dự án chưa bật Gemini'); assert.equal(s('HTTP 400', 'User location is not supported for the API use.'), 'Google chặn vùng này');
+    assert.match(x('HTTP 429', 'quota', { daily: true }).help, /hôm nay/); assert.equal(s('HTTP 404'), 'Sai tên model'); assert.equal(s('HTTP 503'), 'Gemini đang bận'); assert.equal(s('OFFLINE'), 'Mất mạng'); assert.equal(s('Failed to fetch'), 'Không gọi được'); assert.match(x('HTTP 400', 'Lạ').help, /Lạ/);
+    const good = ['AIza' + 'a'.repeat(35), 'AQ.' + 'Ab8-_'.repeat(10)]; for (const k of good) assert.equal(C.keyLooksWrong(k, true), '', k);
+    for (const k of ['123-abc.apps.googleusercontent.com', 'AIza•••••••••••••••••••••••••••••••••', 'AQ.Ab8RN...' + 'x'.repeat(30), 'AIzaNgan', 'https://aistudio.google.com/apikey']) assert.notEqual(C.keyLooksWrong(k, true), '', k);
+});

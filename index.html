@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=803a9647"></script>
+    <script src="js/core.js?v=31be4523"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -1146,6 +1146,7 @@
                             <button type="button" onclick="testAIConnection()" id="btn-test-ai" class="px-3 rounded-xl bg-[#0B4A7A] hover:bg-emerald-800 text-white font-bold flex items-center gap-1 flex-shrink-0"><i data-lucide="plug-zap" class="w-3.5 h-3.5"></i> Kiểm tra</button>
                         </div>
                         <p class="text-[10px] text-slate-500 mt-1">Chạm ô Model để chọn nhanh. Bấm "Kiểm tra" để xác nhận key và tải đủ danh sách model.</p>
+                        <p id="set-ai-why" role="status" class="hidden"></p>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
@@ -3156,7 +3157,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 if ((res.status === 429 || res.status >= 500) && attempt < retries && !opts.hop) { await sleep(Math.pow(2, attempt) * 1500); continue; }
                 const m = res.status === 404 ? `Không tìm thấy model "${model}" — đổi model trong Cài đặt` : (AI_HTTP_MSG[res.status] || 'máy chủ đang bận');
                 notify(`Gemini lỗi ${res.status}: ${m}${detail ? ' — ' + detail.slice(0, 120) : ''}`);
-                throw Object.assign(new Error(`HTTP ${res.status}`), { daily });
+                throw Object.assign(new Error(`HTTP ${res.status}`), { daily, detail });
             }
         }
 
@@ -3220,7 +3221,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 if ((res.status === 429 || res.status >= 500) && attempt < retries) { await sleep(Math.pow(2, attempt) * 1500); continue; }
                 const m = res.status === 404 ? `Không tìm thấy model "${model}" — đổi model trong Cài đặt` : (AI_HTTP_MSG[res.status] || 'máy chủ đang bận');
                 notify(`${prov.label} lỗi ${res.status}: ${m}${detail ? ' — ' + String(detail).slice(0, 120) : ''}`);
-                throw new Error(`HTTP ${res.status}`);
+                throw Object.assign(new Error(`HTTP ${res.status}`), { detail: String(detail) });
             }
         }
 
@@ -3326,8 +3327,9 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             throw lastErr || new Error('Không tra cứu được');
         }
 
-        function setAIStatus(text, kind = 'idle') {
-            const el = document.getElementById('set-ai-status');
+        function setAIStatus(text, kind = 'idle', why = '') {
+            const el = document.getElementById('set-ai-status'), box = document.getElementById('set-ai-why');
+            if (box) { box.textContent = why; box.className = why ? `mt-2 p-2 rounded-xl text-xs font-semibold leading-relaxed ${kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}` : 'hidden'; }
             if (!el) return;
             const cls = {
                 ok: 'bg-emerald-600 text-white',
@@ -3377,9 +3379,12 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
         async function testAIConnection() {
             const p = document.getElementById('set-ai-provider').value;
             const model = document.getElementById('set-ai-model').value.trim() || AI_PROVIDERS[p].defaultModel;
-            const key = p === 'gemini' ? document.getElementById('set-api-key').value.trim() : document.getElementById('set-prov-key').value.trim();
-            const btn = document.getElementById('btn-test-ai');
-            if (!key) return setAIStatus('Thiếu API key', 'err');
+            const inp = document.getElementById(p === 'gemini' ? 'set-api-key' : 'set-prov-key'), key = inp.value.replace(/[\s\u200b-\u200d\ufeff]+/g, '');   // dán từ Zalo hay dính xuống dòng
+            if (key !== inp.value) inp.value = key;
+            const btn = document.getElementById('btn-test-ai'), gemini = p === 'gemini', label = gemini ? 'Gemini' : AI_PROVIDERS[p].label, SAVE = 'Bấm Lưu cài đặt ở cuối trang để dùng.';
+            if (!key) return setAIStatus('Thiếu API key', 'err', 'Chưa có khóa. Dán khóa vào ô ở trên rồi bấm Kiểm tra.');
+            const odd = ThuKyCore.keyLooksWrong(key, gemini);
+            if (odd) return setAIStatus('Khóa sai', 'err', odd);
             btn.disabled = true;
             setAIStatus('Đang kiểm tra...', 'busy');
             try {
@@ -3404,12 +3409,21 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 } catch (e) {}
                 const ping = { contents: [{ role: 'user', parts: [{ text: 'Trả lời đúng một từ: OK' }] }] };
                 const res = p === 'gemini'
-                    ? await geminiGenerate(ping, 0, { apiKey: key, model })
-                    : await openAICompatGenerate(p, ping, 0, { apiKey: key, model });
+                    ? await geminiGenerate(ping, 0, { apiKey: key, model, quiet: true, timeout: 20000 })
+                    : await openAICompatGenerate(p, ping, 0, { apiKey: key, model, quiet: true });
                 const ok = !!getAIText(res);
-                setAIStatus(ok ? `Kết nối OK · ${model}` : 'Không có phản hồi', ok ? 'ok' : 'err');
+                setAIStatus(ok ? `Kết nối OK · ${model}` : 'Không có phản hồi', ok ? 'ok' : 'err', ok ? 'Khóa dùng được. ' + SAVE : `${label} nhận khóa nhưng không trả lời gì. Bấm Kiểm tra lại, hoặc chọn model khác.`);
             } catch (e) {
-                setAIStatus('Kết nối thất bại', 'err');
+                const why = ThuKyCore.explainAIError(e, { label, model, gemini });
+                // Model chính bận hoặc hết lượt: thử model dự phòng, chạy được thì khóa vẫn tốt vì app tự chuyển sang đó
+                if (gemini && (e.message === 'AI_SLOW' || /HTTP (404|429|5\d\d)/.test(e.message))) for (const m of BACKUP_MODELS) {
+                    if (m === model) continue;
+                    try {
+                        if (!getAIText(await geminiGenerate({ contents: [{ role: 'user', parts: [{ text: 'Trả lời đúng một từ: OK' }] }] }, 0, { apiKey: key, model: m, quiet: true, timeout: 12000 }))) continue;
+                        return setAIStatus('Khóa tốt · đang dùng dự phòng', 'ok', `Khóa dùng được. Model ${model} đang ${/404/.test(e.message) ? 'không có' : 'bận hoặc hết lượt'} nên app tự dùng ${m}. ` + SAVE);
+                    } catch (e2) {}
+                }
+                setAIStatus(why.short, 'err', why.help);
             } finally {
                 btn.disabled = false;
             }

@@ -149,7 +149,36 @@
         if (choice && k in choice) return !!choice[k];
         return !!e.gext.free || k[0] === '[' && NEWS_TAG.test(k.slice(1, -1));
     }
-    const api = { VERSION: '4.3.0', newsKey, isNews, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
+    /** Key vừa dán có gì bất thường thấy được ngay không; '' là chưa thấy gì */
+    function keyLooksWrong(key, gemini) {
+        if (/apps\.googleusercontent\.com/i.test(key)) return 'Đây là Client ID của Google, không phải khóa AI. Khóa Gemini lấy tại aistudio.google.com/apikey.';
+        if (/[^\x21-\x7e]/.test(key) || /^https?:/i.test(key)) return 'Khóa có ký tự lạ. Sao chép lại bằng nút copy ở trang lấy khóa rồi dán lại.';
+        if (/\.\.\.|\*{3}|•/.test(key)) return 'Khóa bị che hoặc cắt bớt. Sao chép lại bằng nút copy ở trang lấy khóa, đừng bôi đen để chép.';
+        if (gemini && key.length < 30) return 'Khóa bị thiếu ký tự. Sao chép lại bằng nút copy ở trang lấy khóa.';
+        return '';
+    }
+    /** Vì sao gọi AI không được, nói bằng lời kèm cách xử lý. err = { message: 'HTTP 401' | 'AI_SLOW' | 'OFFLINE' | …, detail, daily } */
+    function explainAIError(err, { label = 'Gemini', model = '', gemini = true } = {}) {
+        const code = +(String(err?.message).match(/HTTP (\d+)/) || [])[1] || 0, d = String(err?.detail || ''), say = (short, help) => ({ short, help });
+        if (err?.message === 'OFFLINE') return say('Mất mạng', 'Máy đang không có mạng. Bật Wi-Fi hoặc 4G rồi bấm Kiểm tra lại.');
+        if (err?.message === 'AI_SLOW') return say('Trả lời quá chậm', `${label} chưa trả lời kịp nên chưa biết khóa đúng hay sai. Chờ vài phút rồi bấm Kiểm tra lại.`);
+        if (!code) return say('Không gọi được', `Không gọi được ${label}. Có thể mạng yếu, hoặc mạng cơ quan, VPN hay app chặn quảng cáo đang chặn. Thử đổi sang 4G.`);
+        if (/location is not supported/i.test(d)) return say('Google chặn vùng này', 'Google báo nơi đang dùng mạng chưa được hỗ trợ. Tắt VPN rồi thử lại.');
+        if (/leaked/i.test(d)) return say('Khóa đã bị khóa', 'Google đã chặn khóa này vì phát hiện bị lộ. Tạo khóa mới, dán lại, và đừng gửi ảnh có khóa cho ai.');
+        if (/referer|referrer/i.test(d)) return say('Khóa bị giới hạn trang', 'Khóa này chỉ cho phép dùng ở trang web khác. Tạo khóa mới tại aistudio.google.com/apikey.');
+        if (/expired/i.test(d)) return say('Khóa hết hạn', 'Khóa đã hết hạn. Tạo khóa mới rồi dán lại.');
+        if (/has not been used in project|is disabled|SERVICE_DISABLED/i.test(d)) return say('Dự án chưa bật Gemini', 'Dự án của khóa này chưa bật Gemini API. Tạo khóa mới tại aistudio.google.com/apikey.');
+        if (code === 401) return say('Khóa chưa chạy', gemini ? 'Google chưa nhận khóa này. Khóa mới tạo cần khoảng 1 phút, chờ rồi bấm Kiểm tra lại. Vẫn lỗi thì tạo khóa mới và chép bằng nút copy.' : `${label} không nhận khóa này. Sao chép lại khóa rồi dán lại.`);
+        if (code === 400 && /api.?key/i.test(d)) return say('Khóa sai', `${label} báo khóa không đúng. Sao chép lại bằng nút copy ở trang lấy khóa, dán đè lên khóa cũ.`);
+        if (code === 402) return say('Hết tiền', `Tài khoản ${label} đã hết tiền, cần nạp thêm.`);
+        if (code === 403) return say('Khóa không có quyền', `${label} nhận ra khóa nhưng không cho dùng. Tạo khóa mới bằng Gmail cá nhân; tài khoản Google của cơ quan hay trường học có thể bị chặn.`);
+        if (code === 404) return say('Sai tên model', `Khóa được nhận, nhưng không có model "${model}". Chạm ô Model để chọn model khác.`);
+        if (code === 429) return say('Hết lượt', err.daily ? `Khóa đúng, nhưng đã hết lượt miễn phí hôm nay. Mai dùng lại được.` : 'Khóa đúng, nhưng đang hết lượt. Chờ vài phút rồi bấm Kiểm tra lại.');
+        if (code >= 500) return say(`${label} đang bận`, `Máy chủ ${label} đang bận, chưa chắc là do khóa. Chờ vài phút rồi bấm Kiểm tra lại.`);
+        return say(`Lỗi ${code}`, `${label} từ chối${d ? ': ' + d.slice(0, 160) : '.'}`);
+    }
+
+    const api = { keyLooksWrong, explainAIError, VERSION: '4.3.0', newsKey, isNews, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ThuKyCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
