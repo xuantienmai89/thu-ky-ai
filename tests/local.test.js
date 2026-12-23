@@ -86,3 +86,20 @@ test('đặt lịch thiếu giờ thì hỏi lại, rồi nhận câu trả lờ
     assert.equal(miss('đặt lịch họp với Lan'), 'slot,,,false'); assert.equal(miss('đặt lịch họp với Lan chiều mai'), 'slot,2026-12-24,,false'); assert.equal(miss('đặt lịch họp với Lan 9 giờ sáng nay'), 'slot,2026-12-23,,true');
     assert.deepEqual([L.slotFill('9 giờ sáng thứ sáu', '', ctx).date, L.slotFill('sáng mai', '', ctx).date], ['2026-12-25', '2026-12-24']);
 });
+test('v6.2: "đặt lịch cho anh…" hiểu trên máy, bữa ăn không bị cắt tên', () => {
+    const L = require('../js/local.js'), c = { today: '2026-12-23', now: '20:05', people: ['Lan'] }, u = t => { const r = L.understand(t, c); return r && [r.do, r.act.title, r.act.date, r.act.time].join('|'); };
+    assert.equal(u('Đặt lịch cho anh bảy giờ bốn mươi lăm ngày mai ăn sáng'), 'add|Ăn sáng|2026-12-24|07:45');
+    assert.equal(u('đặt lịch cho anh ăn sáng lúc 7 giờ 45 ngày mai'), 'add|Ăn sáng|2026-12-24|07:45');
+    assert.equal(u('đặt lịch ăn tối với Lan 7 giờ mai'), 'add|Ăn tối với Lan|2026-12-24|19:00');
+    assert.equal(u('đặt lịch ăn sáng mai 7 giờ'), 'add|Ăn sáng|2026-12-24|07:00');
+    assert.equal(u('đặt lịch cho anh ăn sáng với thầy đụ ngày mai'), 'slot|Ăn sáng với thầy đụ|2026-12-24|');
+    assert.equal(u('đặt lịch cho anh Hùng 7 giờ mai họp'), null); assert.equal(u('đặt lịch cho anh lan 7 giờ mai họp'), null);
+});
+test('v6.2: lọc suy luận AI ghi lẫn vào tên, lấy lại ngày giờ', () => {
+    const L = require('../js/local.js'), c = { today: '2026-12-23', now: '20:05', people: [] };
+    const bad = "Ăn sáng cùng thầy Đụ / Ăn sáng ngày mai (24/12 lúc 07:45 - 60 phút)? Sếp nói: 'Đặt lịch cho anh' → Lấy title là Ăn sáng. Title: Ăn sáng. Date: 2026-12-24, Time: 07:45, Duration: 60.";
+    assert.equal(L.cleanTitle(bad), 'Ăn sáng'); assert.equal(L.cleanTitle(bad.split(' Title: ')[0]), 'Ăn sáng cùng thầy Đụ');
+    for (const t of ['Họp: rà soát hồ sơ (vòng 2) / thẩm định', 'Bay HN → SG', 'Update website']) assert.equal(L.cleanTitle(t), t);
+    const r = (t, x = {}) => { const a = L.repairEvent({ type: 'create_event', title: bad, ...x }, t, c); return `${a.title}|${a.date}|${a.time}`; };
+    assert.equal(r('ừ đặt đi em'), 'Ăn sáng|2026-12-24|07:45'); assert.equal(r('mai 8 giờ sáng nhé'), 'Ăn sáng|2026-12-24|08:00', 'lời Sếp thắng'); assert.equal(r('x', { date: '2026-12-25', time: '09:00' }), 'Ăn sáng|2026-12-25|09:00');
+});

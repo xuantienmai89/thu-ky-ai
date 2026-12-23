@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.2
+- **Không báo "đã đặt" khi chưa đặt:** lịch thiếu ngày hoặc giờ thì Orion hỏi lại đúng phần thiếu; AI nói đã làm mà app không có gì thay đổi thì Orion nói thật.
+- "Đặt lịch cho anh bảy giờ bốn mươi lăm ngày mai ăn sáng" được hiểu ngay trên máy, không cần AI. AI lỡ ghi suy luận vào tên lịch thì app tự lọc lại.
+
 ## Có gì mới ở v6.1
 - **Đọc lịch Google chính:** Sếp chạm "Cho phép" một lần (thẻ Hôm nay hoặc Cài đặt) thì Orion thấy lịch 14 ngày trước và 60 ngày tới, để báo trùng giờ, nhắc chuẩn bị, tìm giờ trống, khớp file ghi âm. Quyền xin là `calendar.events.owned.readonly`: chỉ xem. Lịch đó không sửa, xóa được từ app và không bị đẩy ngược lên Google.
 - Chưa đọc: lịch cả ngày, lịch đã từ chối, lịch người khác chia sẻ. Phiên Google khoảng 1 giờ; quá 4 giờ chưa đọc lại thì app xin đăng nhập ở lần chạm kế tiếp.
