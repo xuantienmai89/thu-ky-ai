@@ -6,7 +6,7 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
 const FAKE = () => {
     const w = window; Object.assign(w, { __spoken: [], __starts: 0, __cut: false, __ttsEnd: 0, __tts: false, __deafs: 0, __allDeaf: false, __mute: false });
     class SR {
-        start() { this.on = true; w.__starts++; w.__rec = this; this.deaf = w.__allDeaf || w.__cut || w.__tts || Date.now() - w.__ttsEnd < 300 || (w.__starts > 1 && Date.now() - w.__ttsEnd > 3000); if (this.deaf) w.__deafs++; setTimeout(() => this.onstart?.(), 40); }
+        start() { const bad = w.__err || (w.__strict && !navigator.userActivation.isActive ? 'not-allowed' : ''); if (bad) { setTimeout(() => { this.onerror?.({ error: bad }); this.onend?.(); }, 20); return; } w.__inTap = navigator.userActivation.isActive && !w.__spoken.length; this.on = true; w.__starts++; w.__rec = this; this.deaf = w.__allDeaf || w.__cut || w.__tts || Date.now() - w.__ttsEnd < 300 || (w.__starts > 1 && Date.now() - w.__ttsEnd > 3000); if (this.deaf) w.__deafs++; setTimeout(() => this.onstart?.(), 40); }
         quit() { if (!this.on) return; this.on = false; this.onend?.(); }
         stop() { if (this.on) { w.__cut = true; setTimeout(() => this.quit(), 50); } } abort() { if (this.on) { w.__cut = true; setTimeout(() => this.quit(), 10); } }
     }
@@ -42,6 +42,9 @@ const FAKE = () => {
         p = await open(); await p.evaluate(() => { __mute = true; }); await p.click('#btn-conv'); ok(await p.st('listening') && /loa chưa phát/.test(await p.innerText('#conv-state')), 'loa kẹt: vẫn nghe và báo rõ');
         p = await open(); await p.click('#btn-mic'); ok(await p.talk('chào em buổi tối', 900), 'nút mic thường cũng nghe được'); await p.waitForTimeout(1500); ok(/buổi tối/.test(JSON.stringify(sent.at(-1).contents)), 'và gửi đúng câu');
     }
+    p = await open(); await p.click('#btn-mic'); await p.waitForTimeout(150); ok(await p.evaluate(() => __starts === 1 && __inTap), 'nút mic: lần đầu bật mic ngay trong cú chạm');
+    for (const [e, re] of [['not-allowed', /Đóng hẳn app rồi mở lại/], ['service-not-allowed', /Bật Đọc chính tả/], ['audio-capture', /Micrô đang bận/]]) { p = await open(); await p.evaluate(x => { __err = x; }, e); await p.click('#btn-mic'); await p.waitForTimeout(400); const t = await p.innerText('#toast-container'); ok(re.test(t) && /Chép lỗi/.test(t), 'báo đúng nguyên nhân: ' + e); }
+    await p.screenshot({ path: '/tmp/ip_err.png' });
     ok(!errs.length, 'không có lỗi JavaScript ' + errs.join('|'));
     await b.close(); srv.close(); console.log(fails ? `\n${fails} HỎNG` : '\nTẤT CẢ ĐẠT'); process.exit(fails ? 1 : 0);
 })();

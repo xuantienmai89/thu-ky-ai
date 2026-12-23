@@ -21,14 +21,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
     <!-- Giao diện: CSS Tailwind build sẵn (không còn phụ thuộc CDN) & Font Inter -->
-    <link rel="stylesheet" href="css/app.css?v=5.1.0">
+    <link rel="stylesheet" href="css/app.css?v=5.1.1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=5.1.0"></script>
+    <script src="js/core.js?v=5.1.1"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -1113,7 +1113,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.1</span>
+                    <span class="text-[11px] text-emerald-200">v5.1.1</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -5260,15 +5260,15 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=5.1.0"></script>
-    <script src="js/ear.js?v=5.1.0"></script>
-    <script src="js/voice.js?v=5.1.0"></script>
-    <script src="js/local.js?v=5.1.0"></script>
-    <script src="js/commands.js?v=5.1.0"></script>
-    <script src="js/vault.js?v=5.1.0"></script>
-    <script src="js/planner.js?v=5.1.0"></script>
-    <script src="js/office.js?v=5.1.0"></script>
-    <script src="js/outbox.js?v=5.1.0"></script>
+    <script src="js/gcal-sync.js?v=5.1.1"></script>
+    <script src="js/ear.js?v=5.1.1"></script>
+    <script src="js/voice.js?v=5.1.1"></script>
+    <script src="js/local.js?v=5.1.1"></script>
+    <script src="js/commands.js?v=5.1.1"></script>
+    <script src="js/vault.js?v=5.1.1"></script>
+    <script src="js/planner.js?v=5.1.1"></script>
+    <script src="js/office.js?v=5.1.1"></script>
+    <script src="js/outbox.js?v=5.1.1"></script>
     <script data-lazy="js/ear-worklet.js?v=4.3.0 js/asr-worker.js?v=4.3.0">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
         window.addEventListener('DOMContentLoaded', () => ThuKyOutbox.init());

@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.1.1
+- **Sửa lỗi micrô trên iPhone:** app xin quyền micrô ngay khi chạm. Báo đúng nguyên nhân (chưa cho phép, tắt Đọc chính tả, micrô bận) và có nút "Chép lỗi".
+
 ## Có gì mới ở v5.1
 Nghe đúng hơn, làm ngay, không mất lệnh:
 - **Làm ngay trên máy** (`js/local.js`): thêm, dời, xong, xóa, giao việc, lời hứa, ghi chú, hỏi lịch, hỏi giờ rảnh, việc quá hạn. Chỉ nhận khi hiểu trọn câu; câu mơ hồ vẫn để AI lo. Hiểu chưa đúng thì chạm "Để Gemini hiểu lại".

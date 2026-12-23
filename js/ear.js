@@ -66,15 +66,17 @@
     function dropMic() { try { src?.disconnect(); } catch (e) { /* đã ngắt */ } stream?.getTracks().forEach(t => t.stop()); src = stream = null; }
     function close() { dropMic(); sinkFrame = null; try { node?.disconnect(); sink?.disconnect(); } catch (e) { /* đã ngắt */ } node = sink = null; const c = ctx; ctx = null; loaded = null; if (c && c.state !== 'closed') c.close().catch(() => {}); }
     async function open() {
-        const mine = ctx;
-        await loaded;
-        const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const mine = ctx, asked = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });   // xin quyền trước mọi việc chờ, để còn nằm trong cú chạm
+        asked.catch(() => {});
+        const s = await asked;
+        try { await loaded; } catch (e) { s.getTracks().forEach(t => t.stop()); throw e; }
         if (ctx !== mine) { s.getTracks().forEach(t => t.stop()); throw new Error('closed'); }
         dropMic(); stream = s;
         if (!node) { node = new AudioWorkletNode(ctx, 'orion-ear', { numberOfInputs: 1, numberOfOutputs: 1 }); node.port.onmessage = e => sinkFrame?.(e.data); sink = ctx.createGain(); sink.gain.value = 0; node.connect(sink); sink.connect(ctx.destination); }
         src = ctx.createMediaStreamSource(stream); src.connect(node);
         log('mở micrô thu âm');
     }
+    const why = e => e.name === 'NotAllowedError' ? 'denied' : e.name === 'NotReadableError' || e.name === 'AbortError' ? 'busy' : 'dead';
     const alive = () => !!stream && stream.getAudioTracks().some(t => t.readyState === 'live' && !t.muted);
 
     // ---------- Bộ chép lời trên máy ----------
@@ -131,14 +133,15 @@
             if (finished || vad.speaking || (frames > 3 && vad.peak > 0)) return;
             if (healed) return finish('', 'dead');
             healed = true; log(`micrô câm (${frames} khối), mở lại`);
-            try { await c.resume(); await open(); if (!finished) watch(); } catch (e) { finish('', e.name === 'NotAllowedError' ? 'denied' : 'dead'); }
+            try { await c.resume(); await open(); if (!finished) watch(); } catch (e) { finish('', why(e)); }
         }, 1500); };
         (async () => {
             try {
                 if (c !== ctx || !c) throw new Error('closed');
+                const mic = alive() ? null : (opening = opening || open().finally(() => { opening = null; })); mic?.catch(() => {});
                 await Promise.race([c.resume(), new Promise(r => setTimeout(r, 800))]);
-                if (!alive()) await (opening = opening || open().finally(() => { opening = null; }));
-            } catch (e) { log('không mở được micrô: ' + e.name); return finish('', e.name === 'NotAllowedError' ? 'denied' : 'dead'); }
+                await mic;
+            } catch (e) { log('không mở được micrô: ' + e.name); return finish('', why(e)); }
             if (finished) return;
             vad = createVad({ rate: c.sampleRate, endMs: Math.min(silenceMs, 2500) }); log(`bắt đầu nghe, ${c.sampleRate} Hz, ${c.state}`);
             sinkFrame = f => {
