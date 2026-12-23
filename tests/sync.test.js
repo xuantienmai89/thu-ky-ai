@@ -168,3 +168,7 @@ test('liên kết vĩnh viễn: nhận đúng địa chỉ, giải thích lỗi 
     assert.match(G.explain({ reach: true }), /bước 4/); assert.match(G.explain({ reach: true }, false), /mất mạng/); assert.match(G.explain({ why: 'khoa' }), /Chép mã/);
     assert.match(G.explain({ why: 'Google Calendar API has not been used in project 1 before or it is disabled' }), /bước 3/); assert.match(G.explain({ why: 'trang' }), /\/exec/); assert.match(G.explain({ why: 'lạ' }), /lạ/);
 });
+test('trang quyền riêng tư: có thật, mở được từ Cài đặt, nêu đủ các quyền Google đang xin', () => {
+    const p = read('privacy.html'); assert.match(read('index.html'), /href="privacy\.html"/);
+    for (const x of ['Lịch do ứng dụng tạo', 'Xem lịch chính', 'Google Drive', 'Sử dụng hạn chế', 'gồm cả lịch đọc từ Google Calendar']) assert.ok(p.includes(x), x);
+});

@@ -198,6 +198,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 | `index.html` | Giao diện và toàn bộ tính năng chính |
 | `js/gcal-sync.js` | Schema v3 (tem thay đổi, tombstone, outbox) và đồng bộ Google Calendar |
 | `js/glink.js` | Kết nối Google Calendar vĩnh viễn qua Apps Script |
+| `privacy.html` | Trang quyền riêng tư, Google đòi có thì mới cho công khai app |
 | `css/app.css` | Tailwind build sẵn (không phụ thuộc CDN) |
 | `js/vendor/lucide-0.460.0.min.js` | Bộ icon, ghim phiên bản |
 | `manifest.webmanifest`, `icons/` | Cài app lên màn hình chính |
