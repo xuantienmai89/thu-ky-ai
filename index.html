@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#0B4A7A">
 
     <!-- Chính sách bảo mật nội dung (CSP): chỉ cho phép gửi dữ liệu tới các máy chủ Google cần thiết -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; manifest-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 
     <!-- Web App Manifest tĩnh + icon PNG (Android cài như app thật, iPhone nhận icon) -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -1116,7 +1116,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.4</span>
+                    <span class="text-[11px] text-emerald-200">v5.5</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1248,7 +1248,7 @@
                     </label>
                     <div>
                         <label for="set-voice" class="block text-slate-500 mb-1">🗣️ Giọng đọc</label>
-                        <select id="set-voice" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></select>
+                        <select id="set-voice" onchange="showVoiceHint()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></select>
                         <p id="set-voice-hint" class="text-[11px] text-slate-400 mt-1"></p>
                     </div>
                     <div>
@@ -3956,15 +3956,24 @@ ${pending || 'Trống'}
 
         // Danh sách giọng của máy có thể tới trễ (voiceschanged) → vẽ lại mà không làm mất lựa chọn đang có
         function renderVoiceOptions(selected) {
-            const sel = document.getElementById('set-voice'), list = ThuKyVoice.voices();
-            const add = (id, label) => { const o = document.createElement('option'); o.value = id; o.textContent = label; sel.appendChild(o); };
+            const sel = document.getElementById('set-voice'), list = ThuKyVoice.voices(), cloud = ThuKyCloudVoice.isCloud(selected);
+            const add = (id, label, box = sel) => { const o = document.createElement('option'); o.value = id; o.textContent = label; box.appendChild(o); };
             sel.textContent = '';
             add('', 'Để Orion tự chọn');
             list.forEach(v => add(v.id, v.label));
-            if (selected && !list.some(v => v.id === selected)) add(selected, 'Giọng đã chọn (máy chưa thấy)');
+            if (getApiKey() || cloud) { const g = document.createElement('optgroup'); g.label = 'Giọng Gemini, có nhấn nhá (cần mạng)'; ThuKyCloudVoice.VOICES.forEach(v => add(v.id, v.label, g)); sel.appendChild(g); }
+            if (selected && !cloud && !list.some(v => v.id === selected)) add(selected, 'Giọng đã chọn (máy chưa thấy)');
             sel.value = selected || '';
+            showVoiceHint();
+        }
+        function showVoiceHint() {
+            const list = ThuKyVoice.voices(), hint = document.getElementById('set-voice-hint');
+            if (ThuKyCloudVoice.isCloud(document.getElementById('set-voice').value)) {
+                hint.textContent = 'Lời em đọc được gửi lên Google để tạo tiếng. Với key miễn phí, Google được dùng nội dung đó để cải thiện sản phẩm. Câu có dữ liệu khách hàng, số tài khoản, số điện thoại hoặc nhắc tới mục Mật thì em đọc bằng giọng trên máy, không gửi. Hết lượt miễn phí hoặc mất mạng, em cũng tự về giọng trên máy. Nên để tốc độ 1x hoặc 1.2x để nghe rõ nhấn nhá.';
+                return;
+            }
             const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-            document.getElementById('set-voice-hint').textContent =
+            hint.textContent =
                 (list.length > 1 ? `Máy này có ${list.length} giọng tiếng Việt.` : list.length ? 'Máy này mới có 1 giọng tiếng Việt.' : 'Máy này chưa có giọng tiếng Việt.')
                 + (list.length > 1 ? '' : ios ? ' Tải thêm ở Cài đặt iPhone → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt, rồi mở lại app.' : ' Tải thêm trong phần chuyển văn bản thành giọng nói của máy, rồi mở lại app.');
         }
@@ -5290,7 +5299,8 @@ ${pending || 'Trống'}
     <script src="js/ear.js?v=9af4387c"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
-    <script src="js/voice.js?v=b47617fb"></script>
+    <script src="js/cloud-voice.js?v=a6b0a26c"></script>
+    <script src="js/voice.js?v=d14ce191"></script>
     <script src="js/local.js?v=29fe2c20"></script>
     <script src="js/commands.js?v=e440bb1e"></script>
     <script src="js/vault.js?v=5e1eb919"></script>

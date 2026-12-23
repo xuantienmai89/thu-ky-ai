@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.5
+- **Giọng Gemini có nhấn nhá** (`js/cloud-voice.js`): 10 giọng trong ⚙️ Cài đặt → Giọng đọc, dùng key Gemini có sẵn. Tắt cho tới khi chọn. Lời đọc được gửi lên Google; câu có dữ liệu khách hàng, số định danh, số điện thoại hoặc nhắc tới mục Mật luôn đọc bằng giọng trên máy. Hết lượt miễn phí, mất mạng hay quá chậm thì tự về giọng trên máy.
+
 ## Có gì mới ở v5.4
 - **Lịch âm Việt Nam** (`js/lunar.js`): hiện ngay đầu app dưới ngày dương, và trong từng lịch họp. Tính trên máy, múi giờ +7. Hỏi "hôm nay bao nhiêu âm" thì Orion trả lời theo đúng lịch này.
 
@@ -60,7 +63,7 @@ Ba thói quen giúp Orion làm thư ký tốt hơn, tính ngay trên máy, khôn
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js`, `node tests/v51.manual.js`, `node tests/v52.manual.js`, `node tests/v53.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js`, `node tests/v51.manual.js`, `node tests/v52.manual.js`, `node tests/v53.manual.js`, `node tests/v55.manual.js` (cần `playwright-core` và Chrome).
 
 **Số `?v=`:** sau khi sửa file trong `js/` hay `css/`, chạy `node tools/bump-versions.js`. Script gắn `?v=` theo nội dung file, file nào đổi thì số của file đó đổi. Muốn tự chạy trước mỗi commit thì bật một lần cho mỗi bản clone: `git config core.hooksPath tools/hooks`.
 
