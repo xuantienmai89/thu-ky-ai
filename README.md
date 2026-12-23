@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.7
+- **Sửa lỗi micrô trên iPhone:** chạm nút micrô nhỏ là xin quyền ngay trong cú chạm. Báo đúng nguyên nhân (chưa cho phép, tắt Đọc chính tả, micrô bận) và có nút "Chép lỗi", không chứa lời nói.
+- **Nút Sửa trong tab Lịch:** đổi tên, ngày, giờ, thời lượng, địa điểm; báo ngay nếu trùng giờ; hoàn tác được. Lịch lặp thì chỉ đổi buổi đó.
+
 ## Có gì mới ở v5.6
 - **Orion tự soi** (`js/scout.js`): báo lịch có tên và ngày giờ mâu thuẫn, trùng giờ, hai nơi sát giờ, giờ lạ, thiếu địa điểm, lời hứa mai tới hạn, việc giao im ắng, rằm và mùng 1. Hiện trong thẻ Hôm nay, có nút Sửa và Bỏ qua. Hỏi "có gì cần để mắt không".
 - **Nhắn trước**: buổi sáng, 30 phút trước họp (kèm những gì đã chốt lần trước), cuối ngày. Nói "đừng báo rằm nữa" hay "đừng tự báo nữa" để tắt. Chỉ khi app đang mở; tin 7h45 trên Google Calendar có thêm số lịch nên xem lại.
