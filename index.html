@@ -17,8 +17,8 @@
 
     <!-- Web App Manifest tĩnh + icon PNG (Android cài như app thật, iPhone nhận icon) -->
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=robot">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=robot">
 
     <!-- Giao diện: CSS Tailwind build sẵn (không còn phụ thuộc CDN) & Font Inter -->
     <link rel="stylesheet" href="css/app.css?v=6a9dd4be">
@@ -5262,12 +5262,20 @@ ${pending || 'Trống'}
         // File này KHÔNG mã hóa: gồm mọi dữ liệu, trí nhớ và toàn bộ lịch sử chat; không có API key
         async function exportBackupJSON() {
             const blob = new Blob([JSON.stringify(await ThuKyVault.collect(), null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url; a.download = `ThuKy_Backup_${todayISO}.json`; a.click();
-            URL.revokeObjectURL(url);
+            const name = `ThuKy_Backup_${todayISO}.json`;
+            // App ghim màn hình chính của iPhone không có mục Tải về: mở bảng Chia sẻ để Lưu vào Tệp. Bấm hủy thì không báo là đã sao lưu
+            const file = /iPhone|iPad|iPod/.test(navigator.userAgent) && window.File ? new File([blob], name, { type: 'application/json' }) : null;
+            if (file && navigator.canShare?.({ files: [file] })) {
+                try { await navigator.share({ files: [file] }); } catch (e) {
+                    if (e.name === 'AbortError') return showToast('Chưa sao lưu: Sếp đã đóng bảng Chia sẻ.', 'info');
+                    return showToast('Chưa sao lưu được, Sếp bấm Sao lưu lại giúp em.', 'error');
+                }
+            } else {
+                const url = URL.createObjectURL(blob), a = document.createElement('a');
+                a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+            }
             settings.lastExportAt = Date.now(); saveAllData(); ThuKyPlanner.renderCard();
-            showToast('Đã tải file sao lưu JSON!', 'success');
+            showToast(file ? 'Đã sao lưu ra file. Sếp kiểm tra file trong ứng dụng Tệp nhé.' : 'Đã tải file sao lưu JSON!', 'success');
         }
 
         // Lưu Client ID ngay khi bấm "Kết nối" (không cần bấm Lưu cài đặt trước)
@@ -5383,7 +5391,7 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=6c75a096"></script>
+    <script src="js/voice.js?v=47e1eaca"></script>
     <script src="js/local.js?v=1a870b00"></script>
     <script src="js/commands.js?v=b4d20ed2"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
