@@ -38,7 +38,7 @@
 
     // ---------- Gói dữ liệu ----------
     async function collect() {
-        return { format: 'thuky-backup', version: 4, savedAt: new Date().toISOString(), workspace: window.getWorkspaceSnapshot(), memories, chat: await all('chat').catch(() => chatHistory) };
+        return { format: 'thuky-backup', version: 4, savedAt: new Date().toISOString(), workspace: window.getWorkspaceSnapshot(), memories, chat: await all('chat').catch(() => chatHistory), meets: await window.ThuKyMeet?.texts().catch(() => []) || [] };
     }
     async function restore(data) {
         const ws = data?.workspace || data;   // file sao lưu cũ (v3) không có lớp workspace
@@ -51,6 +51,7 @@
         Object.assign(settings, keep);
         if (Array.isArray(data.memories)) { memories = data.memories; saveMemories(); }
         if (Array.isArray(data.chat)) await archiveMany(data.chat);
+        if (Array.isArray(data.meets)) await window.ThuKyMeet?.addTexts(data.meets).catch(e => console.warn('Chưa khôi phục được lời chép cuộc họp:', e));
         saveAllData();
         return undoData;
     }
@@ -65,11 +66,11 @@
         if (days.length > KEEP_SNAPS) await tx('snaps', 'readwrite', s => { days.slice(0, days.length - KEEP_SNAPS).forEach(d => s.delete(d)); });
     }
     async function wipe() {
-        const saved = { chat: await all('chat'), snaps: await all('snaps') };
+        const saved = { chat: await all('chat'), snaps: await all('snaps'), meet: await window.ThuKyMeet?.wipe().catch(() => null) };
         await tx('chat', 'readwrite', s => s.clear()); await tx('snaps', 'readwrite', s => s.clear());
         return saved;
     }
-    async function putBack(saved) { await archiveMany(saved.chat); await tx('snaps', 'readwrite', s => { saved.snaps.forEach(x => s.put(x)); }); }
+    async function putBack(saved) { if (saved.meet) await window.ThuKyMeet?.putBack(saved.meet).catch(() => {}); await archiveMany(saved.chat); await tx('snaps', 'readwrite', s => { saved.snaps.forEach(x => s.put(x)); }); }
 
     // ---------- Mã hóa ----------
     const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s); };

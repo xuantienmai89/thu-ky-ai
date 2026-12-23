@@ -4,6 +4,13 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.6
+- **Nói gọn hơn mà không phải chờ AI** (`js/local.js`): "mai 9h họp với phòng tín dụng", "mai nhớ nộp tiền điện", "10 phút nữa nhắc anh tắt bếp", "họp 2 tiếng với Lan 9 giờ sáng thứ ba". Đã có lịch đúng giờ đó thì để AI xem, không đặt trùng.
+- Sửa lỗi cắt tên việc: "rà soát nợ quá hạn" từng thành "Rà soát nợ quá"; "vay ngắn hạn", "quá hạn 90 ngày" cũng vậy.
+- Sửa lỗi giờ nhắc: nói "chiều nay" lúc đã 16:20 thì nhắc 17:00, không còn đặt 14:00 đã qua. Hết buổi thì chỉ ghi ngày.
+- **Sao lưu có cả lời chép cuộc họp** (không có tiếng). File tải về máy vẫn không mã hóa, bản trên Google Drive thì có.
+- **Xóa dữ liệu** xóa luôn bản ghi âm và lời chép trên máy; Hoàn tác lấy lại đủ.
+
 ## Có gì mới ở v7.5
 - **Nói với Siri là được nhắc, kể cả khi chưa mở app** (`js/glink.js`): câu có giờ rõ trong hôm nay, ngày mai hoặc kiểu "2 tiếng nữa" thì đoạn mã Google đặt ngay một nhắc tạm trên lịch Thư Ký và Siri đọc lại giờ sẽ nhắc. Mở app, Orion xếp câu đó thành mục chính thức rồi gỡ nhắc tạm. Câu không chắc giờ thì không đoán, chờ app xếp như trước.
 - Câu có dữ liệu nhạy cảm (số tài khoản, số dư, "mật") thì nhắc tạm không hiện nội dung.
@@ -80,7 +87,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
 ## Có gì mới ở v6.0
 - **Ghi âm cuộc họp thành biên bản** (`js/meet.js`): ghi bằng app Ghi âm của iPhone, đưa file vào app. Gemini chép lời, tách người nói, viết điều đã chốt, việc giao kèm hạn, lời hứa, điểm còn treo. Mỗi ý có nút nghe lại đúng đoạn; ý có số hoặc câu dẫn không khớp chữ chép thì tự đánh dấu ⚠. Sếp duyệt rồi mới vào sổ. Mất mạng hay đóng app thì lần mở sau làm tiếp.
-- File ghi âm được gửi lên Gemini và xóa khỏi Google khi làm xong (không xóa được thì Google tự xóa sau 48 giờ). Trên máy: tiếng giữ 30 ngày sau khi lưu, chữ chép giữ lại; cả hai không nằm trong bản sao lưu, chỉ biên bản có trong đó.
+- File ghi âm được gửi lên Gemini và xóa khỏi Google khi làm xong (không xóa được thì Google tự xóa sau 48 giờ). Trên máy: tiếng giữ 30 ngày sau khi lưu, chữ chép giữ lại. Từ v7.6 bản sao lưu có biên bản và chữ chép, không có tiếng.
 - **Vá nhắc lịch:** đóng màn hình trò chuyện là tự mở đăng nhập lại Google nếu còn lịch chưa đẩy lên; trong lúc trò chuyện cũng báo rõ là chưa có nhắc, kèm nút đăng nhập.
 - **Tắt được phần hỏi trước khi gửi AI** trong Cài đặt, hoặc chạm "Gửi luôn, từ nay khỏi hỏi". Mục đánh dấu Mật vẫn không gửi.
 

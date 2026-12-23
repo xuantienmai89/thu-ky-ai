@@ -415,6 +415,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const go = (acts, list) => { refs = new Map(list.map((x, i) => ['X' + (i + 1), { k: x.k, id: x.r.id }])); return apply(acts, text, { chat: true }); };
         const wrap = (r, reply) => r.say ? { reply: r.ask && !r.badges.length ? r.say : (r.ask?.no && reply ? `${reply}\n${r.ask.say}` : r.say), badges: r.badges, txId: r.txId, ask: r.ask } : { reply, badges: r.badges, txId: r.txId };
         if (u.do === 'add') {
+            if (u.bare && events.some(e => e.date === u.act.date && e.time === u.act.time)) return null;   // có thể Sếp đang nói về lịch đã có: để AI xem
             const a = u.act, r = go([a], []), due = d => d ? `${dayName(d)}${a.deadline ? ' ' + a.deadline : ''}` : '';
             if (a.type === 'create_event') return wrap(r, `Dạ, em đặt "${a.title}" lúc ${a.time} ${dayName(a.date)}${a.duration !== 60 ? `, ${durationLabel(a.duration)}` : ''}${a.location ? `, ở ${a.location}` : ''} ạ.`);
             if (a.type === 'create_note') return wrap(r, 'Dạ, em ghi vào Sổ tay rồi ạ.');
