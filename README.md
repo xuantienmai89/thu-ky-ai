@@ -4,6 +4,12 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.9
+- **Kết nối Google Calendar vĩnh viễn** (Cài đặt → Google Calendar → **Kết nối vĩnh viễn**): làm một lần trên máy tính khoảng 5 phút, sau đó app không hỏi đăng nhập lại. App đưa sẵn một đoạn mã để dán vào Google Apps Script trong tài khoản của chính bạn; đoạn mã ghi lịch giúp app. Miễn phí, không cần máy chủ, không cần nằm trong danh sách Test users.
+  - Đoạn mã chỉ ghi vào lịch phụ, lịch chính chỉ đọc. Phiên Google không rời khỏi Google. Liên kết và khóa chỉ nằm trong máy, không vào file sao lưu; giữ kín như mật khẩu.
+  - Sao lưu lên Google Drive vẫn dùng cách đăng nhập cũ.
+- **Không dùng kết nối vĩnh viễn thì cũng ít phải đăng nhập hơn:** app nhớ phiên tới khi hết hạn nên đóng mở lại không mất, xin phiên mới ngay trong lần chạm Lưu, và không bắt chọn lại tài khoản.
+
 ## Có gì mới ở v6.8
 - **Nút Kiểm tra khóa AI nói rõ lý do** thay cho "Kết nối thất bại": khóa sai, khóa mới tạo chưa chạy, khóa bị Google chặn, dự án cần xác minh bằng điện thoại (kèm nút mở đúng trang), hết lượt, mất mạng, sai model, kèm cách xử lý. Khoảng trắng dính khi dán được tự bỏ. Model chính bận mà model dự phòng chạy được thì báo khóa vẫn tốt.
 - **Số phiên bản trong Cài đặt đúng với bản đang dùng** (trước đây đứng ở v5.9). Số chỉ còn ghi một chỗ, `#app-version` trong `index.html`; bài kiểm thử báo lỗi nếu nó khác mục mới nhất ở đây.
@@ -179,7 +185,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 | Hoàn thành, xóa | Sự kiện được gỡ (bấm **Hoàn tác** thì sự kiện quay lại) |
 | Việc **Mật** hoặc có dữ liệu khách hàng (MST, số tiền, tờ trình, hạn mức…) | Tên bị che thành `Việc #XXXX`, hoặc dùng **"Tên hiện trên Google Calendar"** bạn đặt trong ô sửa việc |
 
-- **Phiên đăng nhập Google hết hạn sau khoảng 1 giờ** và chỉ được giữ trong bộ nhớ, không lưu xuống máy. Khi app có mục chưa đẩy lên, chip ở đầu trang sẽ báo **"⚠ Đăng nhập lại Google (n)"**. Chạm vào chip là đẩy tiếp, không mất mục nào.
+- **Phiên đăng nhập Google hết hạn sau khoảng 1 giờ** (giữ trong máy tới khi hết hạn). Muốn khỏi đăng nhập lại, dùng **Kết nối vĩnh viễn** (v6.9). Khi app có mục chưa đẩy lên, chip ở đầu trang sẽ báo **"⚠ Đăng nhập lại Google (n)"**. Chạm vào chip là đẩy tiếp, không mất mục nào.
 - Lịch "Thư Ký" chỉ **đẩy một chiều** (app → Google): sửa trong lịch đó trên Google thì app không biết. Lịch chính thì ngược lại, app chỉ đọc.
 
 ## Khuyến nghị bảo mật
@@ -191,6 +197,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 |---|---|
 | `index.html` | Giao diện và toàn bộ tính năng chính |
 | `js/gcal-sync.js` | Schema v3 (tem thay đổi, tombstone, outbox) và đồng bộ Google Calendar |
+| `js/glink.js` | Kết nối Google Calendar vĩnh viễn qua Apps Script |
 | `css/app.css` | Tailwind build sẵn (không phụ thuộc CDN) |
 | `js/vendor/lucide-0.460.0.min.js` | Bộ icon, ghim phiên bản |
 | `manifest.webmanifest`, `icons/` | Cài app lên màn hình chính |

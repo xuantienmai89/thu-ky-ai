@@ -5,7 +5,8 @@
  *  - Schema v3: mỗi bản ghi tự có modifiedAt (đồng hồ lai) + deviceId, xóa → tombstone.
  *  - Outbox: bản ghi đổi → gcalPending=true; đẩy khi có token (không bao giờ thất bại âm thầm).
  *  - OAuth: Google Identity Services token client, scope calendar.app.created
- *    (chỉ đụng tới lịch do app tạo). Token CHỈ nằm trong RAM.
+ *    (chỉ đụng tới lịch do app tạo). v6.9: nhớ phiên trong máy tới khi hết hạn, để mở lại app không phải đăng nhập.
+ *  - v6.9: có kết nối vĩnh viễn (js/glink.js) thì mọi lệnh Calendar đi qua Apps Script của Sếp, không cần phiên.
  *  - v6.1: Sếp cho phép thì ĐỌC thêm lịch chính (calendar.events.owned.readonly). Các lịch đó mang dấu `gext`,
  *    nằm chung trong events nhưng chỉ đọc: không đẩy ngược lên Google, không sửa hay xóa từ app.
  *  - Id sự kiện tất định (idempotent): tạo lại không bao giờ sinh bản trùng.
@@ -19,6 +20,7 @@
 
     const META_KEY = 'thuky_sync_meta_v3';
     const DATA_KEY = 'thuky_workspace_v2';
+    const SESS_KEY = 'thuky_gsession', HINT_KEY = 'thuky_ghint';   // nằm ngoài dữ liệu làm việc nên không vào file sao lưu
     const SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
     const DRIVE = 'https://www.googleapis.com/auth/drive.file';   // chỉ xin khi bật sao lưu Drive; chỉ thấy file do app tạo
     const MAIN = 'https://www.googleapis.com/auth/calendar.events.owned.readonly';   // chỉ xem lịch của chính Sếp; chỉ xin khi Sếp chạm Cho phép
@@ -70,7 +72,23 @@
     const DEFAULT_CLIENT_ID = '856627698523-lbdqrk8i5ms9drdf5b2ju5669kjiei9s.apps.googleusercontent.com';
     function clientId() { return (settings.gcalClientId || '').trim() || DEFAULT_CLIENT_ID; }
     function enabled() { return !!settings.gcalPush && !!clientId(); }
-    function tokenValid() { return !!token && Date.now() < tokenExp; }
+    const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+    const lsPut = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { /* bộ nhớ bị khóa */ } };
+    let link = null, linkBad = '';                      // kết nối vĩnh viễn; linkBad: lý do cầu nối hỏng, tới khi mở lại app
+    const linked = () => !!link && !linkBad;
+    const popupValid = () => !!token && Date.now() < tokenExp;
+    function tokenValid() { return linked() || popupValid(); }
+    function dropToken() { token = null; tokenExp = 0; mainOK = driveOK = false; lsPut(SESS_KEY, ''); }
+    function restoreSession() {
+        try {
+            const s = JSON.parse(lsGet(SESS_KEY) || 'null'); if (!s) return;
+            if (s.c !== clientId() || !(s.e > Date.now() + 30e3) || s.e > Date.now() + 2 * 3600e3) return lsPut(SESS_KEY, '');
+            token = s.t; tokenExp = s.e; readScopes(s.s);
+        } catch (e) { lsPut(SESS_KEY, ''); }
+    }
+    function readScopes(scope) { const l = String(scope || '').split(' '); driveOK = l.includes(DRIVE); mainOK = l.includes(MAIN); }
+    // Biết trước Gmail thì cửa sổ Google không hỏi chọn tài khoản, tự đóng ngay
+    const ask = prompt => ({ prompt, ...(lsGet(HINT_KEY) ? { login_hint: lsGet(HINT_KEY) } : {}) });
 
     function isPushTarget(coll, rec) {
         if (rec.gext) return false;
@@ -145,7 +163,7 @@
         });
         const cutoff = Date.now() - TOMBSTONE_TTL_MS;
         meta.tombstones = meta.tombstones.filter(t => t.pending || Date.parse(t.deletedAt) > cutoff);
-        if (changed) { saveMeta(); scheduleFlush(); }
+        if (changed) { saveMeta(); scheduleFlush(); sameTap(); }
         renderChip();
     }
 
@@ -183,8 +201,9 @@
             scope: want,
             callback: onToken,
             error_callback: err => {
+                const quiet = autoAsk; autoAsk = false;
                 setState(pendingCount() ? 'needs_auth' : 'off');
-                if (err && err.type === 'popup_closed') return;
+                if (quiet || (err && err.type === 'popup_closed')) return;
                 showToast('Không mở được cửa sổ đăng nhập Google. Kiểm tra trình duyệt có chặn popup không.', 'error');
             }
         });
@@ -193,7 +212,9 @@
     }
 
     // PHẢI gọi trực tiếp từ một lần chạm của người dùng (trình duyệt chặn popup nếu không)
-    function connect() {
+    function connect(popup) {
+        if (popup !== true && linked()) { flush(); return showToast('Google Calendar đang kết nối vĩnh viễn, Sếp không cần đăng nhập.', 'success'); }
+        autoAsk = false;
         const cid = clientId();
         if (!cid) {
             showToast('Chưa nhập Google OAuth Client ID — mở Cài đặt.', 'error', { label: 'Cài đặt', fn: openSettingsModal });
@@ -205,10 +226,11 @@
             loadGIS().catch(e => showToast(e.message, 'error'));
             return;
         }
-        client.requestAccessToken({ prompt: meta.consented ? '' : 'consent' });
+        client.requestAccessToken(ask(meta.consented ? '' : 'consent'));
     }
 
     function onToken(resp) {
+        const quiet = autoAsk; autoAsk = false;
         if (!resp || resp.error) {
             showToast('Đăng nhập Google thất bại: ' + (resp?.error_description || resp?.error || 'không rõ'), 'error');
             setState(pendingCount() ? 'needs_auth' : 'off');
@@ -219,13 +241,20 @@
             return;
         }
         token = resp.access_token;
-        driveOK = String(resp.scope || '').includes(DRIVE);
+        readScopes(resp.scope);
         if (settings.driveBackup && !driveOK) showToast('Chưa được phép lưu file vào Drive. Kết nối lại và tick quyền Google Drive.', 'error');
-        mainOK = String(resp.scope || '').split(' ').includes(MAIN);
-        if (settings.readMainCal && !mainOK) { settings.readMainCal = false; persistLocal(); showToast('Google chưa cho em đọc lịch chính. Khi cần, Sếp bật lại trong Cài đặt và tick quyền xem lịch.', 'info'); }
+        if (settings.readMainCal && !mainOK && !linked()) { settings.readMainCal = false; persistLocal(); showToast('Google chưa cho em đọc lịch chính. Khi cần, Sếp bật lại trong Cài đặt và tick quyền xem lịch.', 'info'); }
         tokenExp = Date.now() + Math.max(60, (Number(resp.expires_in) || 3600) - 60) * 1000;
+        lsPut(SESS_KEY, JSON.stringify({ t: token, e: tokenExp, s: resp.scope || '', c: clientId() }));
         authToastShown = false;
         meta.consented = true;
+        turnOn();
+        saveMeta();
+        if (!quiet) showToast('Đã kết nối Google!', 'success');
+        flush();
+        window.ThuKyVault?.auto();
+    }
+    function turnOn() {
         if (!settings.gcalPush) {
             settings.gcalPush = true;
             // Lần đầu bật: xếp hàng toàn bộ lịch họp & hạn chót hiện có
@@ -234,15 +263,19 @@
             delegations.forEach(d => { if (isPushTarget('delegations', d)) d.gcalPending = true; });
             persistLocal();
         }
-        saveMeta();
-        showToast('Đã kết nối Google!', 'success');
-        flush();
-        window.ThuKyVault?.auto();
+    }
+    /** Bật hoặc bỏ kết nối vĩnh viễn */
+    function useLink(l) {
+        link = l || null; linkBad = ''; window.ThuKyGLink?.save(link);
+        if (!link) { setState(pendingCount() && !popupValid() ? 'needs_auth' : 'ok'); return showToast('Đã thôi kết nối vĩnh viễn. App quay lại cách đăng nhập Google.', 'info'); }
+        turnOn(); authToastShown = false; retryDelay = 0;
+        showToast('Đã kết nối vĩnh viễn. Từ nay lịch tự lên Google, không hỏi đăng nhập nữa.', 'success');
+        flush(); renderSettingsStatus();
     }
 
     function disconnect() {
         try { if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token, () => {}); } catch (e) { /* bỏ qua */ }
-        token = null; tokenExp = 0; mainOK = false;
+        dropToken(); lsPut(HINT_KEY, ''); link = null; linkBad = ''; window.ThuKyGLink?.save(null);
         settings.gcalPush = false; settings.readMainCal = false; dropMain();
         persistLocal();
         setState('off');
@@ -252,7 +285,10 @@
     // ---------- Calendar REST ----------
     async function gapi(method, path, body, allow = []) {
         let res;
-        try {
+        if (linked()) {
+            try { const r = await window.ThuKyGLink.call(link, method, path, body); res = { ok: r.status < 400, status: r.status, json: async () => JSON.parse(r.text) }; }
+            catch (e) { if (e.link) { linkBad = window.ThuKyGLink.explain(e); renderSettingsStatus(); } throw e; }
+        } else try {
             res = await fetch(API + path, {
                 method,
                 headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -261,7 +297,7 @@
         } catch (e) {
             throw Object.assign(new Error('Mất kết nối mạng'), { code: 0 });
         }
-        if (res.status === 401) { token = null; throw Object.assign(new Error('Phiên đăng nhập Google đã hết hạn'), { code: 401 }); }
+        if (res.status === 401) { if (linked()) linkBad = 'Google không nhận quyền của đoạn mã.'; else dropToken(); throw Object.assign(new Error('Phiên đăng nhập Google đã hết hạn'), { code: 401 }); }
         if (!res.ok && !allow.includes(res.status)) {
             let msg = '', reason = '';
             try { const err = (await res.json())?.error; msg = err?.message || ''; reason = err?.errors?.[0]?.reason || ''; } catch (e) { /* bỏ qua */ }
@@ -373,6 +409,7 @@
             return upsert(coll, rec);
         }
         if (r.status === 404 || r.status === 409) throw Object.assign(new Error('Google chưa nhận mục này'), { code: r.status });
+        if (/^[^@\s]+@(?!group\.calendar)[^@\s]+$/.test(r.data?.creator?.email || '') && !linked()) lsPut(HINT_KEY, r.data.creator.email);
         rec.gcal = { calendarId: cid, eventId: eid, etag: r.data?.etag || '', updated: r.data?.updated || '' };
         pushed.add(key);
     }
@@ -489,7 +526,7 @@
     }
     function dropMain() { if (!events.some(e => e.gext)) return; events = events.filter(e => !e.gext); persistLocal(); window.renderSchedule?.(); }
     async function pullMain(force) {
-        if (!mainOK || !settings.readMainCal || !tokenValid() || pulling || (!force && Date.now() - (meta.mainAt || 0) < 270e3)) return;
+        if (!(mainOK || linked()) || !settings.readMainCal || !tokenValid() || pulling || (!force && Date.now() - (meta.mainAt || 0) < 270e3)) return;
         pulling = true;
         try {
             const a = dayPlus(-14), out = []; let page = '';
@@ -549,7 +586,14 @@
     // ---------- Giao diện trạng thái ----------
     // Tự đăng nhập lại khi có mục chờ: Google chỉ cho mở cửa sổ đăng nhập sau một lần chạm của người dùng,
     // nên gắn vào lần chạm kế tiếp bất kỳ (đã đồng ý quyền rồi thì cửa sổ tự đóng ngay). Tối đa 1 lần / 10 phút.
-    let autoArmed = false, lastAutoAuth = 0;
+    let autoArmed = false, lastAutoAuth = 0, autoAsk = false;
+    // Sếp vừa chạm nút lưu: trình duyệt còn cho mở cửa sổ, xin phiên luôn trong lần chạm đó thay vì chờ lần sau
+    function sameTap() {
+        if (tokenValid() || !meta?.consented || !enabled() || !pendingCount() || !navigator.userActivation?.isActive || document.hidden) return;
+        if (Date.now() - lastAutoAuth < 600e3 || window.ThuKyVoice?.active) return;   // đang nói: không chen vào
+        const client = getTokenClient(); if (!client) return;
+        lastAutoAuth = Date.now(); autoAsk = true; client.requestAccessToken(ask(''));
+    }
     function armAutoReauth() {
         if (autoArmed || !meta?.consented || Date.now() - lastAutoAuth < 600e3) return;
         autoArmed = true;
@@ -562,7 +606,7 @@
             const client = getTokenClient();
             if (!client) { setTimeout(armAutoReauth, 3000); return; }   // Google chưa tải xong: chờ lần chạm sau
             lastAutoAuth = Date.now(); if (settings.readMainCal) { meta.mainTry = Date.now(); saveMeta(); }
-            client.requestAccessToken({ prompt: '' });
+            autoAsk = true; client.requestAccessToken(ask(''));
         }, { capture: true, once: true });
     }
     function setState(s) { state = s; if (s === 'needs_auth') armAutoReauth(); renderChip(); renderSettingsStatus(); }
@@ -595,7 +639,8 @@
         const last = meta?.lastSyncAt ? new Date(meta.lastSyncAt).toLocaleString('vi-VN') : 'chưa có';
         const mb = document.getElementById('set-gcal-main'); if (mb) mb.textContent = settings.readMainCal ? 'Thôi đọc lịch chính' : 'Cho em đọc lịch chính';
         const main = !settings.readMainCal ? '' : mainErr ? ` • Lịch chính: ${mainErr}` : ` • Đọc lịch chính lúc ${meta?.mainAt ? new Date(meta.mainAt).toLocaleString('vi-VN') : 'chưa đọc'}`;
-        el.textContent = `${tokenValid() ? 'Đang kết nối' : 'Cần đăng nhập lại'} • ${pendingCount()} mục chờ • Lần cuối: ${last}${main}`;
+        const how = linked() ? 'Đã kết nối vĩnh viễn' : (link ? `Kết nối vĩnh viễn đang hỏng: ${linkBad} ` : '') + (popupValid() ? 'Đang kết nối' : pendingCount() ? 'Cần đăng nhập lại' : 'Đã kết nối, có lịch mới app sẽ tự xin đăng nhập');
+        el.textContent = `${how} • ${pendingCount()} mục chờ • Lần cuối: ${last}${main}`;
     }
 
     function onChipClick() {
@@ -617,6 +662,7 @@
         meta = loadMeta();
         migrateIfNeeded();
         rebuildBaseline();
+        link = window.ThuKyGLink?.load() || null; restoreSession();
         if (enabled() && !meta.delegationsQueued) {
             // v3.3: việc đã giao cũng lên lịch → xếp hàng các việc giao đang mở một lần
             delegations.forEach(d => { if (isPushTarget('delegations', d)) d.gcalPending = true; });
@@ -633,17 +679,19 @@
         if (mainStale()) armAutoReauth();
         setInterval(() => { if (!document.hidden) pullMain(); }, 300e3);
         window.addEventListener('online', () => flush());
-        setState(enabled() ? (pendingCount() ? 'needs_auth' : 'ok') : 'off');
+        setState(enabled() ? (pendingCount() ? (tokenValid() ? 'pending' : 'needs_auth') : 'ok') : 'off');
+        if (enabled() && tokenValid()) scheduleFlush(1500);   // còn phiên hoặc kết nối vĩnh viễn: tự đẩy nốt, không hỏi
     }
 
     window.ThuKySync = {
         init, onSave, connect, disconnect, flush, markAllPending, onChipClick, loadGIS,
-        renderSettingsStatus, pendingCount, isT3, toggleMain, pullMain,
+        renderSettingsStatus, pendingCount, isT3, toggleMain, pullMain, useLink,
+        get linked() { return linked(); },
         /** Hỏi một lần trong thẻ Hôm nay: đã nối Google mà chưa trả lời chuyện đọc lịch chính */
         get askMain() { return enabled() && settings.readMainCal === undefined && !(settings.mainAsk > Date.now()); },
         get state() { return state; },
         get connected() { return tokenValid(); },
-        get driveToken() { return tokenValid() && driveOK ? token : null; },
+        get driveToken() { return popupValid() && driveOK ? token : null; },
         get meta() { return meta; },
         _eventIdFor: eventIdFor, _buildBody: buildBody
     };
