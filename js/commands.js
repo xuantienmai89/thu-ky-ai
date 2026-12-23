@@ -287,6 +287,16 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
                 if (i < 0) { const s = p.options.map(r => words(text + ' ').filter(w => ` ${fold(describe(p.k, r)).replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${w} `)).length), max = Math.max(...s); if (max > 0 && s.filter(x => x === max).length === 1) i = s.indexOf(max); }
                 if (p.options[i]) { say(text); p.pickOne(p.options[i]); return true; }
             }
+            if (p.kind === 'slot') {   // vừa hỏi "mấy giờ ạ?"
+                const t = Local.slotFill(text, p.part, localCtx());
+                if (t) {
+                    const act = { ...p.act, date: t.date || p.act.date, time: t.time || p.act.time, duration: t.dur || p.act.duration }; pending = null; say(text);
+                    if (!act.date && act.time > nowHM()) act.date = todayISO;
+                    const late = act.date === todayISO && !!act.time && act.time <= nowHM(); if (late) act.time = '';
+                    const r = act.date && act.time ? runLocal({ do: 'add', act }, text) : askSlot({ act, part: t.part || p.part, late });
+                    appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask }); return true;
+                }
+            }
             if (p.kind === 'quick') {   // câu hỏi kèm lựa chọn: trả lời bằng lời, bằng số thứ tự hoặc "đồng ý"
                 const m = f.match(/^(?:cai |cuoc |so |chon |thu )*(nhat|dau tien|dau|mot|hai|ba|tu|bon|\d)(?: (?:nhe|em|di|nha))*$/), i = m ? ORD.findIndex(o => o.includes(m[1])) : -1;
                 const o = p.options.find(x => x.re?.test(f)) || (YES.test(f) && p.options.find(x => x.yes)) || p.options[i];
@@ -301,7 +311,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         }
         const a = f.match(/^(?:thu ky oi |em oi |orion oi |orion )?(hom nay|ngay mai|mai)(?: (?:toi|anh|sep|minh))?(?: (?:co|phai lam|can lam))+ (?:gi|nhung gi|viec gi|lich gi|lich hop gi|nhung viec gi)(?: (?:khong|vay|the|nhi|em|a))*$/);
         if (a) { say(text); appendChatMessage('ai', agenda(a[1] === 'hom nay' ? 0 : 1), [], true, null, { local: true }); return true; }
-        const pl = ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
+        const pl = ThuKyScout.handleLocal(f, text) || ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
         if (pl?.opened) return true;
         if (pl) { if (pl.ask) expect(pl.ask); say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask }); return true; }
         const u = Local.understand(text, localCtx()), r = u && runLocal(u, text);
@@ -351,7 +361,14 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (k === 'T') return { ...(p.date || (t && !r.dueDate) ? { dueDate: p.date || todayISO } : {}), ...(t ? { deadline: t } : {}) };
         return p.date ? { dueDate: p.date, ...(t ? { content: `Trước ${t}` } : {}) } : null;
     }
+    /** Lịch còn thiếu ngày hoặc giờ: hỏi đúng phần thiếu, giữ phần đã có */
+    function askSlot({ act, part, late }) {
+        pending = { kind: 'slot', at: Date.now(), act, part };
+        const name = act.title.charAt(0).toLowerCase() + act.title.slice(1), when = act.date ? ' ' + partDay(act.date, part) : act.time ? ` lúc ${act.time}` : '';
+        return { reply: late ? `Dạ giờ đó hôm nay qua rồi. Sếp muốn ${name} lúc mấy giờ, ngày nào ạ?` : `Dạ, ${name}${when}. ${act.date ? 'Mấy giờ' : act.time ? 'Ngày nào' : 'Ngày nào, mấy giờ'} ạ?` };
+    }
     function runLocal(u, text) {
+        if (u.do === 'slot') return askSlot(u);
         if (u.do === 'ask') return answer(u);
         const go = (acts, list) => { refs = new Map(list.map((x, i) => ['X' + (i + 1), { k: x.k, id: x.r.id }])); return apply(acts, text, { chat: true }); };
         const wrap = (r, reply) => r.say ? { reply: r.ask && !r.badges.length ? r.say : (r.ask?.no && reply ? `${reply}\n${r.ask.say}` : r.say), badges: r.badges, txId: r.txId, ask: r.ask } : { reply, badges: r.badges, txId: r.txId };
@@ -430,7 +447,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             const f = fold(text).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
             if (pending.kind !== 'quick' || YES.test(f) || NO.test(f) || /^(?:cai |cuoc |so |chon |thu )*(?:nhat|dau tien|dau|mot|hai|ba|tu|bon|\d)$/.test(f) || pending.options.some(o => o.re?.test(f))) return { text, ask: false };
         }
-        return Local.fixHeard(text, { people: ctx.people, known: t => { const f = fold(Local.trim(t)).replace(/[^a-z0-9 ]+/g, ' ').trim(); return PH.has(f) || ThuKyOffice.knows(f, t) || !!Local.understand(t, ctx); } });
+        return Local.fixHeard(text, { people: ctx.people, known: t => { const f = fold(Local.trim(t)).replace(/[^a-z0-9 ]+/g, ' ').trim(); return PH.has(f) || ThuKyOffice.knows(f, t) || ThuKyScout.knows(t) || !!Local.understand(t, ctx); } });
     }
     function askHeard(was, fixed) {
         const ask = { voice: true, say: `Em nghe là "${fixed}", đúng không ạ?`, no: () => appendChatMessage('ai', 'Dạ, Sếp nói lại giúp em.', [], true, null, { local: true }), options: [

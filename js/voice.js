@@ -14,7 +14,7 @@
     // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
     const T0 = Date.now(), diary = [];
     const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
-    const diaryText = () => `Orion v5.5 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const diaryText = () => `Orion v5.6 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
     const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
     /**
@@ -382,7 +382,9 @@
         setState('thinking');
         conv.replies = []; conv.ask = null;
         document.getElementById('chat-input').value = text;
+        const t0 = Date.now(), wait = [[5000, 'Em vẫn đang nghĩ…'], [12500, 'AI trả lời chậm, em đang thử lại…']].map(([ms, s]) => setTimeout(() => { if (conv.on && turn === conv.turn && conv.state === 'thinking') setState('thinking', s); }, ms));
         try { await handleChatSubmit(); } catch (e) { conv.replies.push('Dạ em bị gián đoạn, Sếp nói lại giúp em.'); }
+        wait.forEach(clearTimeout); note(`nghĩ ${((Date.now() - t0) / 1000).toFixed(1)} giây`);
         const replies = conv.replies, ask = conv.ask; conv.replies = null;
         if (!conv.on || turn !== conv.turn) return;
         const reply = replies.join('\n') || (ask ? ask.say : 'Dạ em chưa nghe rõ, Sếp nói lại giúp em.');

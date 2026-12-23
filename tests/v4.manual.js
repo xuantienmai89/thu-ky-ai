@@ -17,7 +17,7 @@ const FAKE = () => {
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
     const sent = [], drive = { files: [], log: [] }; let reply = () => ({ reply: 'Dạ vâng ạ.' }), reject400 = false;
     async function open(seed) {
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
         await ctx.route(u => !u.href.startsWith('http://localhost:8124'), async rt => {
             const q = rt.request(), u = decodeURIComponent(q.url());
             if (u.includes('generativelanguage')) { const body = q.postDataJSON(); sent.push(body); if (reject400 && body.generationConfig?.thinkingConfig) return rt.fulfill({ status: 400, json: { error: { message: 'thinking unsupported' } } }); return rt.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(reply(body)) }] }, finishReason: 'STOP' }] } }); }
@@ -82,7 +82,7 @@ const FAKE = () => {
     await G(() => __say('hôm nay anh')); await p.waitForTimeout(1500); ok(sent.length === 0, 'ngập ngừng 1,5 giây chưa bị gửi'); await G(() => __say('hôm nay anh hơi mệt em ạ'));
     await p.screenshot({ path: '/tmp/v4_conv.png' }); await p.waitForFunction(() => __spoken.length > 0, null, { timeout: 9000 });
     const sp = await G(() => __spoken.join(' ')); ok(/15 giờ/.test(sp) && !/\*|😊/.test(sp), 'trả lời thành tiếng, đọc giờ tự nhiên: ' + sp);
-    ok(/hơi mệt/.test(JSON.stringify(sent[0].contents)) && /TRÒ CHUYỆN BẰNG GIỌNG NÓI/.test(JSON.stringify(sent[0].systemInstruction)) && sent[0].generationConfig.thinkingConfig?.thinkingLevel === 'low', 'AI được dặn nói chuyện tự nhiên và trả lời nhanh');
+    ok(/hơi mệt/.test(JSON.stringify(sent[0].contents)) && /TRÒ CHUYỆN BẰNG GIỌNG NÓI/.test(JSON.stringify(sent[0].systemInstruction)) && sent[0].generationConfig.thinkingConfig?.thinkingLevel === 'minimal', 'AI được dặn nói chuyện tự nhiên và trả lời nhanh');
     ok(await st('listening') && await G(() => __starts) === 2, 'nói xong tự nghe tiếp');
     await p.waitForTimeout(50); reject400 = true; reply = () => ({ reply: 'Vâng ạ.' }); await G(() => { __speakMs = 3000; __say('kể tiếp đi em'); }); ok(await st('speaking'), 'model không nhận chế độ nhanh thì tự lùi về cách thường'); reject400 = false;
     ok(/hơi mệt/.test(JSON.stringify(sent.at(-1).contents)), 'nhớ câu nói trước đó');

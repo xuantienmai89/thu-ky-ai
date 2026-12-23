@@ -41,7 +41,7 @@ test('câu lắt léo hay gặp', () => {
     const a = t => { const r = u(t); return r?.act ? [r.act.type.slice(7), r.act.title, r.act.assignee || r.act.promisedTo || '', (r.act.date || r.act.dueDate || '').slice(5), r.act.time || r.act.deadline || ''].join('|') : null; };
     for (const [t, want] of [['nhắc anh mai họp phụ huynh cho con lúc 7 giờ tối', 'task|Họp phụ huynh cho con||12-24|19:00'], ['nhắc anh mười hai giờ đêm nay xem bóng đá', 'task|Xem bóng đá||12-24|00:00'], ['đặt lịch tập gym từ sáu đến bảy giờ sáng mai', 'event|Tập gym||12-24|06:00'], ['thêm việc giao cho Hùng gửi số liệu', 'delegation|Gửi số liệu|Hùng||'],
         ['anh hứa với Mai mai gửi file', 'task|Gửi file|Mai|12-24|'], ['nhắc anh ăn trưa với mẹ ngày mai', 'task|Ăn trưa với mẹ||12-24|'], ['thêm việc nộp thuế trước 31/1', 'task|Nộp thuế||01-31|'], ['đặt lịch đi khám với bác sĩ Nam 2 giờ chiều thứ hai tuần sau ở bệnh viện Bạch Mai', 'event|Đi khám với bác sĩ Nam||12-28|14:00']]) assert.equal(a(t), want, t);
-    for (const t of ['nhắc anh trước cuộc họp với Lan 15 phút', 'thêm việc đọc xong cuốn sách trong 3 ngày', 'hủy lịch họp với Lan chiều mai và báo cho Lan', 'giao cho Lan và Hùng chuẩn bị tài liệu', 'em có rảnh không', 'đặt lịch họp với Lan 3 giờ chiều qua', 'đặt lịch họp với Lan 8 giờ sáng nay', 'thêm việc cho Lan gửi báo giá', 'nhắc tôi việc hôm qua']) assert.equal(u(t), null, t + ' → ' + JSON.stringify(u(t)));
+    for (const t of ['nhắc anh trước cuộc họp với Lan 15 phút', 'thêm việc đọc xong cuốn sách trong 3 ngày', 'hủy lịch họp với Lan chiều mai và báo cho Lan', 'giao cho Lan và Hùng chuẩn bị tài liệu', 'em có rảnh không', 'đặt lịch họp với Lan 3 giờ chiều qua', 'thêm việc cho Lan gửi báo giá', 'nhắc tôi việc hôm qua']) assert.equal(u(t), null, t + ' → ' + JSON.stringify(u(t)));
 });
 test('sửa, xong, xóa', () => {
     const e = (t, o) => { const r = u(t); assert.ok(r, t); assert.partialDeepStrictEqual ? assert.partialDeepStrictEqual(r, o, t) : assert.deepEqual({ ...r, ...o }, r, t); };
@@ -59,7 +59,7 @@ test('câu hỏi về lịch và việc', () => {
     q('cuộc họp tiếp theo mấy giờ', { q: 'next' }); q('ai đang trễ việc', { q: 'late' }); q('mấy giờ rồi', { q: 'clock' }); q('hôm nay thứ mấy', { q: 'date', date: '2026-12-23' }); q('số điện thoại của Lan', { q: 'phone', who: 'Lan' }); q('tìm ghi chú về dự án 3', { q: 'find', what: 'dự án 3' });
 });
 test('không chắc thì nhường AI', () => {
-    for (const t of ['đặt lịch họp với Lan chiều mai', 'đặt lịch họp với Lan mỗi thứ hai lúc 9 giờ', 'đặt lịch họp với Lan 3 giờ chiều mai và nhắc anh mua hoa', 'giao cho Tuấn làm báo cáo', 'anh hứa gửi Tuấn tài liệu', 'đặt vé máy bay đi Đà Nẵng', 'họp với Lan có cần chuẩn bị gì không', 'dời cuộc họp với Lan', 'dời sang tuần sau', 'dời cuộc họp với Lan sang chỗ khác', 'xong rồi', 'việc này chưa xong', 'bài này sắp xong rồi', 'chuyển khoản cho Lan ngày mai', 'chuyển cho Lan sang ngày mai',
+    for (const t of ['đặt lịch họp với Lan mỗi thứ hai lúc 9 giờ', 'đặt lịch họp với Lan 3 giờ chiều mai và nhắc anh mua hoa', 'giao cho Tuấn làm báo cáo', 'anh hứa gửi Tuấn tài liệu', 'đặt vé máy bay đi Đà Nẵng', 'họp với Lan có cần chuẩn bị gì không', 'dời cuộc họp với Lan', 'dời sang tuần sau', 'dời cuộc họp với Lan sang chỗ khác', 'xong rồi', 'việc này chưa xong', 'bài này sắp xong rồi', 'chuyển khoản cho Lan ngày mai', 'chuyển cho Lan sang ngày mai',
         'thời tiết hôm nay thế nào', 'giá vàng hôm nay', 'soạn tin xin lỗi Lan vì trễ hẹn', 'dịch câu này sang tiếng Anh', 'hôm nay ăn gì', 'thứ sáu đi đâu chơi', 'mai mưa không', 'nhắc anh việc gì ấy nhỉ', 'nếu mai mưa thì hủy lịch đá bóng', 'đừng nhắc anh nữa', 'nhắc Hùng nộp báo cáo', 'thêm việc', 'nợ xấu là gì', 'số nào đẹp', 'anh muốn hỏi về lịch sử', 'tuần này thị trường thế nào', 'ngày mai VN-Index có tăng không', 'họp Fed tuần này kết luận gì', 'xóa việc thì làm thế nào', 'đổi tên việc mua hoa thành mua hồng', 'xem ghi chú nào mới nhất', 'ghi chú về cuộc họp', 'hủy', 'hôm nay']) assert.equal(u(t), null, t + ' → ' + JSON.stringify(u(t)));
 });
 
@@ -76,3 +76,13 @@ test('nghe na ná: khớp câu lệnh, chưa chắc thì hỏi, câu đã hiểu
     for (const t of ['cảm ơn em', 'thôi khỏi', 'trời mưa không', 'anh đói rồi', 'kể chuyện cười đi', 'giá vàng hôm nay thế nào', 'mua hai cân thịt bò', 'hôm nay ăn gì', 'đặt lịch học đàn cho con thứ bảy']) assert.equal(f(t).text, t, t);
 });
 test('bộ nghe rơi mất tên: không tự điền bừa', () => { for (const t of ['đặt lịch họp với ba giờ chiều mai', 'dời cuộc họp với sang bốn giờ', 'anh hứa gửi thứ năm']) assert.equal(u(t), null, t + JSON.stringify(u(t))); });
+
+test('đặt lịch thiếu giờ thì hỏi lại, rồi nhận câu trả lời', () => {
+    const r = u('Đặt lịch sáng mai đi ăn sáng với thầy đụ'); assert.equal(r.do, 'slot'); assert.deepEqual([r.act.date, r.act.time, r.part, r.act.title], ['2026-12-24', '', 'sáng', 'Đi ăn sáng với thầy đụ']);
+    const s = (t, p = 'sáng') => L.slotFill(t, p, ctx)?.time;
+    for (const [t, p, want] of [['7 giờ', 'sáng', '07:00'], ['bảy rưỡi', 'sáng', '07:30'], ['tám', 'sáng', '08:00'], ['lúc 7 giờ nhé', 'sáng', '07:00'], ['7 giờ', 'tối', '19:00'], ['3 giờ chiều', '', '15:00'], ['khoảng 9 giờ 15', '', '09:15']]) assert.equal(s(t, p), want, t + ' ' + p);
+    for (const t of ['hôm nay có lịch gì', 'thôi', 'xóa lịch 7 giờ', 'cuối tuần', '7 giờ họp với Lan']) assert.equal(s(t), undefined, t);
+    const miss = t => { const x = u(t); return [x.do, x.act.date, x.act.time, !!x.late].join(); };
+    assert.equal(miss('đặt lịch họp với Lan'), 'slot,,,false'); assert.equal(miss('đặt lịch họp với Lan chiều mai'), 'slot,2026-12-24,,false'); assert.equal(miss('đặt lịch họp với Lan 9 giờ sáng nay'), 'slot,2026-12-23,,true');
+    assert.deepEqual([L.slotFill('9 giờ sáng thứ sáu', '', ctx).date, L.slotFill('sáng mai', '', ctx).date], ['2026-12-25', '2026-12-24']);
+});

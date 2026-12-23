@@ -4,6 +4,12 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.6
+- **Orion tự soi** (`js/scout.js`): báo lịch có tên và ngày giờ mâu thuẫn, trùng giờ, hai nơi sát giờ, giờ lạ, thiếu địa điểm, lời hứa mai tới hạn, việc giao im ắng, rằm và mùng 1. Hiện trong thẻ Hôm nay, có nút Sửa và Bỏ qua. Hỏi "có gì cần để mắt không".
+- **Nhắn trước**: buổi sáng, 30 phút trước họp (kèm những gì đã chốt lần trước), cuối ngày. Nói "đừng báo rằm nữa" hay "đừng tự báo nữa" để tắt. Chỉ khi app đang mở; tin 7h45 trên Google Calendar có thêm số lịch nên xem lại.
+- **Làm ngầm**: "tìm hiểu X rồi báo anh" thì Orion tự làm bằng AI, cất vào Sổ tay rồi báo.
+- **Trò chuyện nhanh hơn**: đặt lịch mà thiếu ngày hoặc giờ ("đặt lịch sáng mai ăn sáng với Lan") thì Orion hỏi "Mấy giờ ạ?" ngay trên máy, không qua AI. AI trả lời quá 12 giây thì thử lại một lần, vẫn chậm thì giữ câu đó để làm sau, không treo ở "Em đang nghĩ…".
+
 ## Có gì mới ở v5.5
 - **Giọng Gemini có nhấn nhá** (`js/cloud-voice.js`): 10 giọng trong ⚙️ Cài đặt → Giọng đọc, dùng key Gemini có sẵn. Tắt cho tới khi chọn. Lời đọc được gửi lên Google; câu có dữ liệu khách hàng, số định danh, số điện thoại hoặc nhắc tới mục Mật luôn đọc bằng giọng trên máy. Hết lượt miễn phí, mất mạng hay quá chậm thì tự về giọng trên máy.
 
@@ -63,7 +69,7 @@ Ba thói quen giúp Orion làm thư ký tốt hơn, tính ngay trên máy, khôn
 - Hoàn tác đúng từng mục. "AI Biên bản" luôn giữ bản gốc. Hiểu "3 giờ chiều". Đầy bộ nhớ thì báo đỏ.
 - Trước lần chạy đầu, app tự cất một bản sao dữ liệu v3.6 (`thuky_backup_pre_v37`).
 
-Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js`, `node tests/v51.manual.js`, `node tests/v52.manual.js`, `node tests/v53.manual.js`, `node tests/v55.manual.js` (cần `playwright-core` và Chrome).
+Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.js` , `node tests/v4.manual.js`, `node tests/v41.manual.js`, `node tests/iphone.manual.js`, `node tests/ear.manual.js`, `node tests/v50.manual.js`, `node tests/v51.manual.js`, `node tests/v52.manual.js`, `node tests/v53.manual.js`, `node tests/v55.manual.js`, `node tests/v56.manual.js` (cần `playwright-core` và Chrome).
 
 **Số `?v=`:** sau khi sửa file trong `js/` hay `css/`, chạy `node tools/bump-versions.js`. Script gắn `?v=` theo nội dung file, file nào đổi thì số của file đó đổi. Muốn tự chạy trước mỗi commit thì bật một lần cho mỗi bản clone: `git config core.hooksPath tools/hooks`.
 
