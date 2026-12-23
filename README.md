@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.1
+- **Trang Kết nối vĩnh viễn dễ làm hơn:** điện thoại chỉ còn hai việc (mở app trên máy tính, dán liên kết mang về). Máy tính đi từng bước một, có hình minh họa chỗ cần bấm; kiểm tra lỗi thì có nút về đúng bước phải làm lại.
+
 ## Có gì mới ở v7.0
 - **App tự báo khi có bản mới:** iPhone giữ app chạy ngầm nhiều ngày nên hay dùng mãi bản cũ. Giờ mỗi lần quay lại app, app xem số phiên bản trên mạng; có bản mới thì hiện dòng **"Có bản mới. Chạm để cập nhật"** ở đầu app. Chạm mới tải lại, chữ đang gõ dở trong ô chat được giữ. Bấm × thì 6 giờ sau báo lại.
   - Dòng báo dựa vào `#app-version`, nên mỗi lần đưa bản mới lên phải tăng số này.

@@ -90,31 +90,68 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
 
     // ---------- Hướng dẫn từng bước ----------
     const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); showToast(done, 'success'); return true; } catch (e) { showToast('Máy không cho chép tự động.', 'error'); return false; } };
+    // ---------- Trang hướng dẫn: điện thoại chỉ dán liên kết; máy tính đi từng bước, mỗi lần một bước ----------
+    const SECRET = 'Đã chép. Chỉ gửi cho chính Sếp: ai có liên kết này sửa được lịch của Sếp.';
+    const CSS = `.gl-n{color:#64748b;font-weight:700;font-size:13px}.gl-t{font-weight:800;font-size:18px;margin:2px 0 8px}.gl-bar{height:6px;border-radius:3px;background:rgba(100,116,139,.25);margin:4px 0 14px}.gl-bar i{display:block;height:6px;border-radius:3px;background:#1F86DB}
+.gl ol{list-style:decimal;padding-left:22px}.gl li{margin:6px 0}.gl-pic{border:1px solid rgba(100,116,139,.35);border-radius:12px;padding:12px;margin:12px 0 0;font-size:13px;background:#f8fafc;color:#334155}.gl-pic p{margin:0 0 8px;color:#64748b;font-size:12.5px}.gl-pic .r{display:flex;align-items:center;gap:12px;padding:7px 4px;flex-wrap:wrap}
+.gl-pic b.k{outline:3px solid #f59e0b;outline-offset:2px;border-radius:6px;padding:3px 9px;background:#fff;color:#0f172a}.gl-pic b.btn{background:#1a73e8;color:#fff}.gl-adr{font-weight:800;overflow-wrap:anywhere;margin:4px 0 8px}`;
+    const pic = body => `<div class="gl-pic" aria-hidden="true"><p>Trên trang Google, bấm chỗ viền vàng:</p>${body}</div>`;
+    const STEPS = [
+        ['Chép mã và mở Google Script', '<p>Bấm nút xanh bên dưới. App chép sẵn mã rồi mở trang Google Script ở thẻ mới.</p><p>Google hỏi thì đăng nhập đúng Gmail dùng để nhắc lịch. Xong quay lại thẻ này xem bước 2.</p>'],
+        ['Dán mã', '<ol><li>Bấm vào khung chữ ở giữa trang Google Script.</li><li>Nhấn <b>Ctrl + A</b> để chọn hết chữ có sẵn.</li><li>Nhấn <b>Ctrl + V</b> để dán mã đè lên.</li><li>Nhấn <b>Ctrl + S</b> để lưu.</li></ol><p style="margin-top:8px">Máy Mac thì dùng phím ⌘ thay cho Ctrl.</p>'],
+        ['Thêm Google Calendar API', '<ol><li>Cột bên trái, bấm dấu <b>+</b> cạnh chữ <b>Services</b> (Dịch vụ).</li><li>Trong danh sách hiện ra, chọn <b>Google Calendar API</b>.</li><li>Bấm <b>Add</b> (Thêm).</li></ol>' + pic('<div class="r">Files</div><div class="r">Libraries</div><div class="r">Services <b class="k">+</b></div>')],
+        ['Triển khai', '<ol><li>Góc trên bên phải, bấm <b>Deploy</b> (Triển khai), chọn <b>New deployment</b>.</li><li>Bấm hình bánh răng ⚙, chọn <b>Web app</b>.</li><li>Chọn hai ô như hình dưới, rồi bấm <b>Deploy</b>.</li></ol>' + pic('<div class="r">Execute as <b class="k">Me</b></div><div class="r">Who has access <b class="k">Anyone</b></div><div class="r"><b class="k btn">Deploy</b></div>')],
+        ['Cho phép', '<ol><li>Bấm <b>Authorize access</b>, chọn Gmail của Sếp.</li><li>Google báo chưa xác minh. Đây là mã của chính Sếp nên cứ đi tiếp: bấm <b>Advanced</b> (Nâng cao), rồi bấm dòng <b>Go to…</b> ở dưới.</li><li>Đánh dấu hết các ô quyền, bấm <b>Continue</b> hoặc <b>Allow</b>.</li></ol>' + pic('<div class="r">Google hasn’t verified this app</div><div class="r"><b class="k">Advanced</b></div><div class="r"><b class="k">Go to Untitled project (unsafe)</b></div>')],
+        ['Dán liên kết về đây', '<p>Google hiện một địa chỉ dưới chữ <b>Web app</b>. Bấm <b>Copy</b> ngay dưới địa chỉ đó, dán vào ô này rồi bấm <b>Kiểm tra</b>.</p>' + pic('<div class="r">Web app</div><div class="r">URL: https://script.google.com/macros/s/…/exec</div><div class="r"><b class="k">Copy</b></div>')]
+    ];
+    const INPUT = '<input id="gl-url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dán liên kết vào đây" aria-label="Liên kết Google Script" style="margin-top:12px"><p id="gl-msg" role="status" style="margin-top:8px"></p>';
+    const isPhone = () => /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 600);
+    let step = 0;
+
     function open() {
-        const { sheet, btn } = root.ThuKyPlanner.ui, acts = (...b) => { const d = document.createElement('div'); d.className = 'pl-acts'; d.append(...b); return d; }, linked = load();
-        const el = sheet('Kết nối Google vĩnh viễn', `<p>${linked ? '<b>Máy này đang kết nối vĩnh viễn.</b> Làm lại các bước dưới đây nếu Sếp muốn đổi tài khoản.' : 'Làm một lần khoảng 5 phút trên máy tính, sau đó app không hỏi đăng nhập Google Calendar nữa. Miễn phí.'}</p>
-<p class="pl-h">Đã làm trên máy khác rồi?</p><p>Dán liên kết chép từ máy đó vào ô cuối trang rồi bấm Kiểm tra.</p><p class="pl-h">Làm lần đầu (trên máy tính)</p>
-<ol style="padding-left:20px;list-style:decimal" class="space-y-2"><li>Mở app này trên máy tính, vào lại đúng trang này rồi bấm <b>Chép mã</b>.</li>
-<li>Mở <a href="https://script.google.com/create" target="_blank" rel="noopener" class="underline">trang Google Script</a>, đăng nhập Gmail dùng để nhắc lịch. Xóa hết chữ có sẵn, dán mã vào, bấm <b>Lưu</b> (hình đĩa mềm).</li>
-<li>Cột bên trái, cạnh chữ <b>Services</b> (Dịch vụ) bấm dấu <b>+</b>, chọn <b>Google Calendar API</b>, bấm <b>Add</b> (Thêm).</li>
-<li>Góc trên bên phải bấm <b>Deploy</b> (Triển khai) → <b>New deployment</b>. Bấm hình bánh răng, chọn <b>Web app</b>. Ô <b>Execute as</b> chọn <b>Me</b>, ô <b>Who has access</b> chọn <b>Anyone</b>. Bấm <b>Deploy</b>.</li>
-<li>Bấm <b>Authorize access</b>, chọn Gmail. Google báo chưa xác minh vì đây là mã của riêng Sếp: bấm <b>Advanced</b> (Nâng cao) → <b>Go to…</b> → đánh dấu các quyền → <b>Allow</b>.</li>
-<li>Chép <b>Web app URL</b>, dán vào ô dưới đây rồi bấm <b>Kiểm tra</b>.</li></ol>
-<input id="gl-url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" aria-label="Liên kết Web app" style="margin-top:12px"><p id="gl-msg" role="status" style="margin-top:8px"></p>`);
-        const q = s => el.querySelector(s), msg = (t, bad) => { q('#gl-msg').textContent = t; q('#gl-msg').className = bad ? 'pl-warn' : ''; };
-        const first = btn('Chép mã', () => copy(code(myKey()), 'Đã chép mã. Dán vào trang Google Script.'), 'p'); q('ol').before(acts(first));
-        const row = acts(), again = btn('Kiểm tra lại', () => { row.replaceChildren(test); test.click(); }), test = btn('Kiểm tra', async () => {
-            const l = parse(q('#gl-url').value, myKey());
-            if (!l) return msg('Liên kết chưa đúng. Nó bắt đầu bằng https://script.google.com/ và kết thúc bằng /exec.', true);
-            test.disabled = true; msg('Đang kiểm tra, có thể mất vài giây…');
-            try {
-                await check(l); msg('Kết nối chạy tốt. Sếp dùng trên máy này, hay chép sang điện thoại?');
-                row.replaceChildren(btn('Dùng trên máy này', () => { root.ThuKySync.useLink(l); root.ThuKyPlanner.closeSheet(); }, 'p'),
-                    btn('Chép liên kết sang máy khác', () => copy(share(l), 'Đã chép. Chỉ gửi cho chính Sếp: ai có liên kết này sửa được lịch của Sếp.')), again);
-            } catch (e) { msg(explain(e, navigator.onLine !== false), true); } finally { test.disabled = false; }
-        }, 'p');
-        row.append(test); if (linked) row.append(btn('Chép liên kết đang dùng', () => copy(share(linked), 'Đã chép. Chỉ gửi cho chính Sếp: ai có liên kết này sửa được lịch của Sếp.')), btn('Thôi kết nối vĩnh viễn', () => { root.ThuKySync.useLink(null); root.ThuKyPlanner.closeSheet(); }));
-        el.append(row);
+        const { sheet, btn } = root.ThuKyPlanner.ui, close = () => root.ThuKyPlanner.closeSheet(), box = sheet('Kết nối Google vĩnh viễn', `<style>${CSS}</style><div class="gl"></div>`).querySelector('.gl');
+        const q = s => box.querySelector(s), acts = (...b) => { const d = document.createElement('div'); d.className = 'pl-acts'; d.append(...b); return d; };
+        const draw = (html, ...b) => { box.innerHTML = html; box.append(acts(...b)); box.parentElement.scrollTop = 0; };
+        const msg = (t, bad) => { q('#gl-msg').textContent = t; q('#gl-msg').className = bad ? 'pl-warn' : ''; };
+        /** Kiểm tra liên kết trong ô; hỏng thì nói lý do và cho nhảy thẳng về bước cần làm lại */
+        const tester = (label, done, phone) => {
+            const b = btn(label, async () => {
+                const l = parse(q('#gl-url').value, myKey()); q('#gl-back')?.remove();
+                if (!l) return msg(phone ? 'Liên kết chưa đúng. Trên máy tính, bấm “Chép liên kết cho điện thoại” rồi dán lại vào đây.' : 'Liên kết chưa đúng. Nó bắt đầu bằng https://script.google.com/ và kết thúc bằng /exec.', true);
+                b.disabled = true; msg('Đang kiểm tra, có thể mất vài giây…');
+                try { await check(l); done(l); } catch (e) {
+                    const t = explain(e, navigator.onLine !== false), n = !phone && /bước (\d)/.exec(t)?.[1]; msg((phone && /bước \d/.test(t) ? 'Cần sửa trên máy tính. ' : '') + t, true);
+                    if (n && +n < STEPS.length) { const g = btn('Về bước ' + n, () => { step = n - 1; wizard(); }); g.id = 'gl-back'; b.after(g); }
+                } finally { b.disabled = false; }
+            }, 'p'); return b;
+        };
+        const use = l => { root.ThuKySync.useLink(l); close(); };
+
+        function phoneView() {
+            const adr = location.host + location.pathname.replace(/index\.html$/, '').replace(/\/$/, '');
+            draw(`<p>Việc này phải làm <b>trên máy tính</b>, một lần, khoảng 5 phút. Xong thì mang liên kết về điện thoại.</p>
+<p class="pl-h">1. Trên máy tính</p><p>Mở Chrome, vào địa chỉ:</p><p class="gl-adr">${adr}</p><p>Bấm <b>Cài đặt</b> (bánh răng), tìm mục Google Calendar, bấm <b>Kết nối vĩnh viễn</b>. App dẫn Sếp đi từng bước, kết thúc bằng nút <b>Chép liên kết cho điện thoại</b>.</p>
+<p class="pl-h">2. Trên điện thoại này</p><p>Gửi liên kết đó cho chính Sếp (Zalo, mục Cloud của tôi), rồi dán vào đây:</p>${INPUT}`,
+                tester('Kết nối', use, true), btn('Chép địa chỉ app', () => copy(location.origin + location.pathname.replace(/index\.html$/, ''), 'Đã chép địa chỉ app.')), btn('Đang dùng máy tính', () => wizard()));
+        }
+        function wizard() {
+            const last = step === STEPS.length - 1, [t, body] = STEPS[step], next = btn(step ? 'Đã xong, sang bước ' + (step + 2) : 'Sang bước 2', () => { step++; wizard(); }, step ? 'p' : ''), back = btn('Quay lại', () => { step--; wizard(); });
+            const html = `<p class="gl-n">Bước ${step + 1} trên ${STEPS.length}</p><p class="gl-t">${t}</p><div class="gl-bar"><i style="width:${Math.round((step + 1) / STEPS.length * 100)}%"></i></div>${body}`;
+            if (last) return draw(html + INPUT, tester('Kiểm tra', finished), back);
+            if (step) return draw(html, next, ...(step === 1 ? [btn('Chép lại mã', () => copy(code(myKey()), 'Đã chép mã.'))] : []), back);
+            draw(html, btn('Chép mã và mở Google Script', async () => {
+                await copy(code(myKey()), 'Đã chép mã. Sang thẻ mới để dán.'); const w = window.open('https://script.google.com/create', '_blank'); if (w) w.opener = null;
+                step = 1; wizard(); if (!w) box.insertAdjacentHTML('afterbegin', '<p class="pl-warn">Trình duyệt chặn mở thẻ mới. <a href="https://script.google.com/create" target="_blank" rel="noopener" class="underline">Bấm vào đây để mở Google Script</a>.</p>');
+            }, 'p'), next, btn('Đã có liên kết', () => { step = STEPS.length - 1; wizard(); }));
+        }
+        function finished(l) {
+            step = 0;
+            draw('<p class="gl-t">Kết nối chạy tốt!</p><p><b>Cho điện thoại:</b> bấm nút dưới, gửi liên kết cho chính Sếp. Trên điện thoại vào lại trang Kết nối vĩnh viễn, dán vào ô rồi bấm Kết nối.</p><p style="margin-top:8px"><b>Cho máy này:</b> bấm Dùng trên máy này.</p><p class="pl-warn">Giữ kín liên kết như mật khẩu.</p>',
+                btn('Chép liên kết cho điện thoại', () => copy(share(l), SECRET), 'p'), btn('Dùng trên máy này', () => use(l)));
+        }
+        const now = load(), start = () => isPhone() ? phoneView() : wizard();
+        if (!now) return start();
+        draw('<p class="gl-t">Máy này đang kết nối vĩnh viễn</p><p>App tự ghi lịch lên Google, không cần đăng nhập lại.</p>', btn('Chép liên kết cho máy khác', () => copy(share(now), SECRET), 'p'), btn('Làm lại từ đầu', () => { step = 0; start(); }), btn('Thôi kết nối vĩnh viễn', () => { root.ThuKySync.useLink(null); close(); }));
     }
     root.ThuKyGLink = { code, parse, share, load, save, call, check, explain, open, _key: myKey };
 })(typeof window !== 'undefined' ? window : globalThis);
