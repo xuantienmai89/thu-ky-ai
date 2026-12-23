@@ -132,13 +132,15 @@
         const chat = document.getElementById('chat-messages'); if (!chat) return;
         let el = document.getElementById('pl-today');
         if (!el) { sheetStyle(); el = document.createElement('details'); el.id = 'pl-today'; el.open = settings.todayOpen !== false; el.addEventListener('toggle', () => { if (el.dataset.auto) { delete el.dataset.auto; return; } if (settings.todayOpen !== el.open) { settings.todayOpen = el.open; persistLocal(); } }); chat.before(el); }
-        const ev = events.filter(e => e.date === todayISO).sort((a, b) => a.time.localeCompare(b.time)), late = tasks.filter(t => open(t) && t.dueDate && t.dueDate < todayISO).sort(byUrgency), due = tasks.filter(t => open(t) && t.dueDate === todayISO), chase = delegations.filter(d => open(d) && d.dueDate <= todayISO), load = dayLoad(events, tasks, todayISO), now = nowHM();
+        const news = events.filter(e => e.date === todayISO && isNews(e) && mins(e.time) + 60 > mins(nowHM())).sort((a, b) => a.time.localeCompare(b.time));
+        const ev = meetings().filter(e => e.date === todayISO).sort((a, b) => a.time.localeCompare(b.time)), late = tasks.filter(t => open(t) && t.dueDate && t.dueDate < todayISO).sort(byUrgency), due = tasks.filter(t => open(t) && t.dueDate === todayISO), chase = delegations.filter(d => open(d) && d.dueDate <= todayISO), load = dayLoad(meetings(), tasks, todayISO), now = nowHM();
         el.innerHTML = `<summary><span style="white-space:nowrap">Hôm nay</span><span style="font-weight:600;color:#64748b">${ev.length} họp · ${due.length} đến hạn${late.length ? ` · <b style="color:#be123c">${late.length} quá hạn</b>` : ''}${chase.length ? ` · ${chase.length} đôn đốc` : ''}</span></summary>`;
         const bd = document.createElement('div'); bd.className = 'bd'; el.appendChild(bd);
         if (load.over) bd.insertAdjacentHTML('beforeend', `<div class="pl-warn">Hôm nay ${hours(load.meet)} họp và khoảng ${hours(load.work)} việc. Nên dời bớt.</div>`);
         const top = topTasks(); if (top.length) row(bd, '⭐ ' + top.map(t => (open(t) ? '' : '✓ ') + t.title).join('  ·  '), 'Việc chính hôm nay');
         const next = ev.find(e => mins(e.time) + (e.duration || 60) > mins(now));
         if (next) row(bd, `${next.time} ${next.title}`, next.location || 'Lịch họp kế tiếp', btn('Chuẩn bị', () => ThuKyOffice.prep(next)));
+        if (news.length) row(bd, `📰 ${news[0].time} ${news[0].isConfidential ? 'một mục Mật' : news[0].title}`, `Tin cần theo dõi${news.length > 1 ? `, còn ${news.length - 1} tin nữa hôm nay` : ''}`, btn('Xem', () => switchWorkspaceTab('schedule')));
         root.ThuKyScout?.card(bd);
         late.slice(0, 3).forEach(t => row(bd, t.title, `${promise(t)}Quá hạn ${Math.abs(getDaysDiff(t.dueDate))} ngày`, btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         due.slice(0, 3).forEach(t => row(bd, t.title, promise(t) + 'Hạn hôm nay' + (t.deadline ? ' ' + t.deadline : ''), btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
@@ -162,7 +164,7 @@
 
     // ---------- Kế hoạch sáng: chọn tối đa 3 việc chính, xem giờ trống ----------
     function morning() {
-        const box = sheet('Kế hoạch hôm nay'), load = dayLoad(events, tasks, todayISO), ev = events.filter(e => e.date === todayISO).sort((a, b) => a.time.localeCompare(b.time));
+        const box = sheet('Kế hoạch hôm nay'), load = dayLoad(meetings(), tasks, todayISO), ev = meetings().filter(e => e.date === todayISO).sort((a, b) => a.time.localeCompare(b.time));
         if (load.over) box.insertAdjacentHTML('beforeend', `<div class="pl-warn">${hours(load.meet)} họp, khoảng ${hours(load.work)} việc: hơi quá sức. Dời bớt việc ít gấp nhé.</div>`);
         head(box, 'Lịch họp trong Thư Ký'); ev.length ? ev.forEach(e => row(box, `${e.time} ${e.title}`, `${e.duration || 60} phút`)) : row(box, 'Chưa có lịch họp nào');
         head(box, 'Chọn tối đa 3 việc chính');
@@ -172,7 +174,7 @@
         acts(box, btn('Chốt kế hoạch', () => { settings.dayPlan = { date: todayISO, top: [...pick] }; saveAllData(); closeSheet(); renderCard(); slots([...pick].map(id => tasks.find(t => t.id === id)).filter(t => t && open(t))); }, 'p'), btn('Để sau', closeSheet));
     }
     function slots(list) {
-        const s = suggest(list, events, todayISO, { now: nowHM() });
+        const s = suggest(list, meetings(), todayISO, { now: nowHM() });
         if (!s.length) return showToast(list.length ? 'Hôm nay không còn khoảng trống đủ dài trong giờ làm.' : 'Đã chốt kế hoạch.', 'info');
         const box = sheet('Gợi ý giờ làm'); box.insertAdjacentHTML('beforeend', '<p>Em tính mỗi việc 30 phút, quanh lịch họp. Bỏ chọn cái Sếp không muốn.</p>');
         const on = new Set(s); s.forEach(x => { const c = document.createElement('input'); c.type = 'checkbox'; c.checked = true; c.setAttribute('aria-label', x.task.title); c.onchange = () => c.checked ? on.add(x) : on.delete(x); row(box, x.task.title, `${x.time}, ${x.minutes} phút`).prepend(c); });
@@ -188,7 +190,7 @@
         const said = tasks.filter(t => open(t) && t.promisedTo && t.dueDate > todayISO && t.dueDate <= addDays(todayISO, 2)).sort(byUrgency);
         head(box, 'Lời Sếp đã hứa'); said.forEach(t => row(box, t.title, `${promise(t)}hạn ${fmtDateVN(t.dueDate)}`));
         row(box, 'Hôm nay Sếp có hứa thêm gì với ai không?', '', btn('🎙 Nói cho em ghi', ramble));
-        const ev = events.filter(e => e.date === tm).sort((a, b) => a.time.localeCompare(b.time)), l = dayLoad(events, tasks, tm);
+        const ev = meetings().filter(e => e.date === tm).sort((a, b) => a.time.localeCompare(b.time)), l = dayLoad(meetings(), tasks, tm);
         head(box, 'Ngày mai'); if (l.over) box.insertAdjacentHTML('beforeend', `<div class="pl-warn">Mai đã ${hours(l.meet)} họp và khoảng ${hours(l.work)} việc.</div>`);
         ev.length ? ev.forEach(e => row(box, `${e.time} ${e.title}`)) : row(box, 'Chưa có lịch họp trong Thư Ký');
         acts(box, btn('Xong ngày hôm nay', () => { settings.lastShutdown = todayISO; saveAllData(); closeSheet(); showToast('Sếp nghỉ ngơi nhé. Mọi việc em đã giữ.', 'success'); }));
@@ -284,7 +286,7 @@
 
     // ---------- Biên bản đọc bằng giọng ----------
     function minutes(ev) {
-        ThuKyVoice.end(); if (!ev?.title) ev = events.find(e => e.date === todayISO && mins(e.time) <= mins(nowHM()) && mins(e.time) + (e.duration || 60) + 60 > mins(nowHM()));
+        ThuKyVoice.end(); if (!ev?.title) ev = meetings().find(e => e.date === todayISO && mins(e.time) <= mins(nowHM()) && mins(e.time) + (e.duration || 60) + 60 > mins(nowHM()));
         const box = sheet('Đọc biên bản'); box.insertAdjacentHTML('beforeend', `<input id="pl-mt" aria-label="Tên cuộc họp" value="${esc(ev ? ev.title : 'Biên bản ' + nowLabel())}"><p style="margin:8px 0">Đọc các ý chính sau cuộc họp. Lời Sếp đọc luôn được giữ nguyên văn. Có thể gõ sửa trực tiếp.</p><textarea rows="9" aria-label="Nội dung"></textarea><div class="pl-live" aria-live="polite"></div>`);
         const ta = box.querySelector('textarea'), live = box.querySelector('.pl-live'), title = () => box.querySelector('#pl-mt').value.trim() || 'Biên bản';
         const met = t => ({ title: t, date: ev?.date || todayISO, ...(ev?.id ? { eventId: ev.id } : {}), ...(ev?.seriesId ? { seriesId: ev.seriesId } : {}) });
@@ -330,7 +332,7 @@
     }
     /** Nội dung nhắc 7h45 trên Google Calendar: chỉ có SỐ LƯỢNG, không có tên việc. */
     function digest(date) {
-        const e = events.filter(x => x.date === date).length, d = tasks.filter(t => open(t) && t.dueDate === date).length, l = tasks.filter(t => open(t) && t.dueDate && t.dueDate < date).length, c = delegations.filter(x => open(x) && x.dueDate <= date).length, w = root.ThuKyScout?.countFor(date) || 0;
+        const e = meetings().filter(x => x.date === date).length, d = tasks.filter(t => open(t) && t.dueDate === date).length, l = tasks.filter(t => open(t) && t.dueDate && t.dueDate < date).length, c = delegations.filter(x => open(x) && x.dueDate <= date).length, w = root.ThuKyScout?.countFor(date) || 0;
         return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`, w && `${w} lịch nên xem lại`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
     }
     function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) saveAllData(); } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }

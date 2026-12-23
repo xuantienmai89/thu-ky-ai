@@ -175,7 +175,7 @@
     const U = () => root.ThuKyPlanner.ui;
     const nowHM = () => new Date().toTimeString().slice(0, 5);
     const topIds = () => settings.dayPlan?.date === todayISO ? settings.dayPlan.top : [];
-    const data = () => ({ events, tasks, delegations, notes, contacts, date: todayISO, now: nowHM(), top: topIds() });
+    const data = () => ({ events: meetings(), tasks, delegations, notes, contacts, date: todayISO, now: nowHM(), top: topIds() });
     const tell = text => appendChatMessage('ai', text, [], true, null, { local: true });
     const leaveVoice = fn => { root.ThuKyVoice.end(); fn(); };
     function nextMonday() { let d = P0().addDays(todayISO, 1); while (new Date(d + 'T12:00:00').getDay() !== 1) d = P0().addDays(d, 1); return d; }
@@ -231,7 +231,7 @@
         if (b.empty && !more.length) u.row(box, 'Chưa có biên bản hay việc nào liên quan');
         u.acts(box, u.btn('📝 Đọc biên bản cuộc họp này', () => P0().minutes(ev), 'p'), u.btn('🎧 Từ file ghi âm', () => root.ThuKyMeet.open(ev)), u.btn('🔊 Đọc cho tôi nghe', () => speakText(meetingText(ev, b, todayISO))));
     }
-    const upcoming = () => events.filter(e => e.date > todayISO || (e.date === todayISO && mins(e.time) + (e.duration || 60) > mins(nowHM()))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const upcoming = () => meetings().filter(e => e.date > todayISO || (e.date === todayISO && mins(e.time) + (e.duration || 60) > mins(nowHM()))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
     // ---------- Câu nói trả lời ngay trên máy ----------
     const CALL = '^(?:em oi |thu ky oi |orion oi |orion )?', TAIL = '(?: (?:di|em|nhe|giup|cho|anh|toi|sep|a))*$';

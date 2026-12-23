@@ -476,7 +476,7 @@
         const a = new Date(g.start.dateTime), b = new Date(g.end?.dateTime || g.start.dateTime); if (isNaN(a)) return null;
         const at = a.getHours() * 60 + a.getMinutes(), dur = Math.max(5, Math.min(1440 - at, Math.round((b - a) / 60000) || 60));
         return { id: 'g' + g.id, title: String(g.summary || '').trim() || '(Lịch không tên)', date: dayOf(a), time: `${pad2(a.getHours())}:${pad2(a.getMinutes())}`, duration: dur, location: String(g.location || '').trim(),
-            ...(['private', 'confidential'].includes(g.visibility) ? { isConfidential: true } : {}), ...(g.recurringEventId ? { seriesId: 'g' + g.recurringEventId } : {}), gext: { link: /^https:\/\/(www|calendar)\.google\.com\//.test(g.htmlLink || '') ? g.htmlLink : '' } };
+            ...(['private', 'confidential'].includes(g.visibility) ? { isConfidential: true } : {}), ...(g.recurringEventId ? { seriesId: 'g' + g.recurringEventId } : {}), gext: { link: /^https:\/\/(www|calendar)\.google\.com\//.test(g.htmlLink || '') ? g.htmlLink : '', ...(g.transparency === 'transparent' && !(g.attendees || []).length ? { free: true } : {}) } };
     }
     /** Thay toàn bộ lịch đọc từ Google trong khoảng vừa tải; buổi cũ hơn giữ lại nửa năm để tra biên bản */
     function mergeMain(list, from) {
@@ -494,7 +494,7 @@
         try {
             const a = dayPlus(-14), out = []; let page = '';
             for (let i = 0; i < 8; i++) {
-                const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeMin: a.toISOString(), timeMax: dayPlus(61).toISOString(), fields: 'nextPageToken,items(id,status,summary,location,eventType,visibility,htmlLink,recurringEventId,start,end,attendees(self,responseStatus))', ...(page ? { pageToken: page } : {}) });
+                const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeMin: a.toISOString(), timeMax: dayPlus(61).toISOString(), fields: 'nextPageToken,items(id,status,summary,location,eventType,visibility,htmlLink,recurringEventId,transparency,start,end,attendees(self,responseStatus))', ...(page ? { pageToken: page } : {}) });
                 const r = await gapi('GET', '/calendars/primary/events?' + q); out.push(...(r.data?.items || []));
                 page = r.data?.nextPageToken || ''; if (!page) break;
             }

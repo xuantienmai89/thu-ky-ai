@@ -139,7 +139,17 @@
     /** Chặt hơn needsConfirm: chữ chép ra không viết hoa nên không dựa vào tên riêng được */
     function needsConfirmSpoken(text) { return isSensitive(text) || SPOKEN_BIG_RE.test(nfc(text)); }
 
-    const api = { VERSION: '4.3.0', fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
+    // ---------- Tin cần theo dõi: lịch Google chỉ để biết ("[Vĩ mô] Mỹ công bố GDP"), không phải cuộc họp ----------
+    const NEWS_TAG = /^(?:vi mo|tin|tin tuc|macro|news|kinh te|thi truong|chung khoan|lich su kien|su kien kinh te|lich kinh te|kqkd|co tuc|economic|earnings)(?: |$)/;
+    /** Nhóm của một lịch Google: chữ trong ngoặc vuông đầu tên, không có thì theo chuỗi hoặc từng mục */
+    function newsKey(e) { const m = nfc(e.title).match(/^\s*\[([^\]]{1,30})\]/); return m ? '[' + fold(m[1]).trim() + ']' : e.seriesId || e.id; }
+    /** Chỉ lịch đọc từ Google mới có thể là tin. choice = điều Sếp đã chọn cho từng nhóm, luôn thắng */
+    function isNews(e, choice = {}) {
+        if (!e?.gext) return false; const k = newsKey(e);
+        if (choice && k in choice) return !!choice[k];
+        return !!e.gext.free || k[0] === '[' && NEWS_TAG.test(k.slice(1, -1));
+    }
+    const api = { VERSION: '4.3.0', newsKey, isNews, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ThuKyCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

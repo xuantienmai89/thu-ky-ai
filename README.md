@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.4
+- **Soát lời AI cho cả việc và giao việc:** ngày, giờ, người nhận, đã xóa, đã xong. AI bỏ sót hạn mà Sếp đã nói thì app điền; AI nói khác điều vừa ghi thì Orion nói lại đúng. Giao việc mà chưa rõ người nhận thì hỏi.
+- **Tin cần theo dõi:** lịch Google như "[Vĩ mô] Mỹ công bố GDP", hoặc mục đặt là Rảnh, vẫn hiện nhưng không tính là họp, không báo trùng, không chiếm giờ trống. Trong tab Lịch có nút đổi "Chỉ là tin" / "Tính là họp" cho cả nhóm.
+
 ## Có gì mới ở v6.3
 - **Hiểu cách nói giờ tắt:** "bảy giờ bốn lăm" là 7:45, "ba mốt" là 31, "không năm" là 05. Còn con số chưa hiểu thì không tự đặt.
 - **Chữa giờ ngay sau khi đặt:** "không, 7 giờ 45 cơ", "sửa lại thành 8 giờ" sửa đúng lịch vừa đặt, không cần AI.
