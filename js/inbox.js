@@ -8,7 +8,7 @@
     'use strict';
     const LS = 'thuky_inbox', EVERY = 60e3, IDLE = 180e3, KINDS = ['task', 'event', 'delegation', 'note'];
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    let st = {}, busy = null, old = false, actAt = Date.now(), waiting = null;
+    let st = {}, busy = null, old = false, actAt = Date.now(), waiting = null, last = '';
     const G = () => root.ThuKyGLink, P = () => root.ThuKyPlanner, link = () => G()?.load() || null;
     const load = () => { try { st = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { st = {}; } for (const k of ['msgs', 'gone', 'seen']) if (!Array.isArray(st[k])) st[k] = []; if (!st.id) st.id = 'm' + Math.random().toString(36).slice(2, 10); };
     const save = () => { st.seen = st.seen.slice(-80); try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* bộ nhớ đầy */ } };
@@ -28,8 +28,8 @@
             r.l.forEach(x => {
                 if (st.seen.includes(x.i)) { if (!st.gone.includes(x.i)) st.gone.push(x.i); return; }
                 st.used = 1; const known = st.msgs.find(m => m.i === x.i); if (x.z) msgs.push(known || { i: x.i, t: x.t, at: saidAt(x.i) }); else siri(x, msgs);
-                if (!known) waiting?.(x);
             });
+            if (r.c && r.c.i !== last) { last = r.c.i; waiting?.(r.c, r.l.find(x => x.i === last)?.t); }
             st.msgs = msgs; save(); if (JSON.stringify(msgs) !== before) P()?.renderCard();
             await flush(l); return 'ok';
         } catch (e) { if (e.old) { old = true; return 'old'; } return e; }
@@ -136,7 +136,7 @@ ${z ? '<li>Mở <b>Cài đặt</b> của iPhone, vào <b>Trợ năng</b>, <b>C�
         const copy = async () => { try { await navigator.clipboard.writeText(url(kind)); return true; } catch (e) { showToast('Máy không cho chép tự động.', 'error'); return false; } };
         acts(box.querySelector('#in-go'), btn('Chép liên kết và mở Phím tắt', async () => { if (await copy()) { showToast('Đã chép liên kết. Giữ kín như mật khẩu.', 'success'); location.href = 'shortcuts://create-shortcut'; } }, 'p'), btn('Chép lại liên kết', async () => { if (await copy()) showToast('Đã chép liên kết.', 'success'); }));
         const wait = box.querySelector('#in-wait'), t = setInterval(() => { if (!document.hidden) check(); }, 4000);
-        waiting = x => { if (!!x.z !== z) return; wait.className = ''; wait.style.fontWeight = '700'; wait.textContent = `Nhận được rồi: “${short(x.t)}”. Cài xong ạ.`; waiting = null; clearInterval(t); };
+        waiting = (c, t0) => { if (!!c.z !== z) return; wait.className = ''; wait.style.fontWeight = '700'; wait.textContent = t0 ? `Nhận được rồi: “${short(t0)}”. Cài xong ạ.` : 'Nhận được rồi, máy kia đang mở nên đã làm câu đó. Cài xong ạ.'; waiting = null; clearInterval(t); };
         onClose(() => { clearInterval(t); waiting = null; });
     }
 

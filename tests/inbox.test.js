@@ -18,6 +18,7 @@ test('phím tắt: gửi dồn không đè nhau, đầy thì báo, không đụn
 test('một câu Siri chỉ một máy nhận; tin nhắn thì máy nào cũng thấy, máy xếp trước được', () => {
     const G = google(); G.phimTat({}, 'mua sữa'); G.phimTat({ z: 1 }, 'tin Zalo'); const n = m => G.ask({ x: 'nhan', m }).l;
     assert.equal(n('a').length, 2); assert.deepEqual(n('b').map(x => x.t), ['tin Zalo']); assert.equal(n('a').length, 2, 'máy a hỏi lại vẫn thấy câu của mình');
+    const c = G.ask({ x: 'nhan', m: 'b' }).c; assert.equal(c.z, 1); assert.equal(c.t, undefined, 'dấu đã nhận không chứa chữ');
     const i = n('b')[0].i; assert.deepEqual(G.ask({ x: 'bo', l: [i] }).l, [i]); assert.deepEqual(G.ask({ x: 'bo', l: [i] }).l, []);
     const k = Object.keys(G.props).find(x => /^h/.test(x)), o = JSON.parse(G.props[k]); o.g -= 7 * 3600e3; G.props[k] = JSON.stringify(o); assert.equal(n('b').length, 1, 'máy a bỏ đó 7 tiếng thì máy b nhận');
 });

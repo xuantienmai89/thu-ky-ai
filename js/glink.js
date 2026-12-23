@@ -65,6 +65,7 @@ function kho(q) {
       let k = Date.now();
       while (hop.includes('h' + k)) k++;
       p.setProperty('h' + k, JSON.stringify({ t: t.slice(0, 2000), z: q.z ? 1 : 0 }));
+      p.setProperty('cuoi', JSON.stringify({ i: 'h' + k, z: q.z ? 1 : 0 }));   // để trang cài đặt biết đã tới, dù máy nào nhận
       return { ok: true, cat: t.length > 2000 };
     }
     if (q.x === 'nhan') {   // câu nói với Siri chỉ giao cho một máy; tin nhắn thì máy nào cũng thấy
@@ -78,7 +79,7 @@ function kho(q) {
         }
         l.push({ i: k, t: o.t, z: o.z ? 1 : 0 });
       });
-      return { l: l };
+      return { l: l, c: JSON.parse(p.getProperty('cuoi') || 'null') };
     }
     if (q.x === 'bo') { const l = hop.filter(k => (q.l || []).includes(k)); l.forEach(k => p.deleteProperty(k)); return { l: l }; }
     if (q.x === 'ban') return { ban: 2 };
