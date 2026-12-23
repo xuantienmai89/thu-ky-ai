@@ -123,6 +123,28 @@
         return null;
     }
     function personEnd(s, people) { for (const n of [...people].sort((a, b) => b.length - a.length)) { const m = s.match(rx(`^(.+) (?:cho|với) ${HON}@?${esc(nfc(n))}$`)); if (m) return { name: n, rest: m[1] }; } return null; }
+    // Người chưa có trong danh bạ: tên là 1-4 chữ đứng ngay trước một động từ làm việc ("giao lan làm báo cáo")
+    const VERB = `(?:làm|soạn|viết|nộp|gửi|gọi|chuẩn bị|kiểm tra|rà soát|soát|xem|in|liên hệ|đặt|mua|hoàn thiện|hoàn thành|hoàn tất|cập nhật|lập|tổng hợp|báo cáo|trình|ký|lấy|đón|tiếp khách|theo dõi|xử lý|thu hồi|thu thập|thẩm định|định giá|đôn đốc|phụ trách|nhắc|tìm|sửa|trả lời|chốt|phối hợp|thống kê|khảo sát|mang|chuyển|nhận|xác minh|đối chiếu|bổ sung|giải quyết|sắp xếp|tổ chức|đăng ký|đàm phán|thuyết trình|họp|gặp|dịch|photo|scan)`;
+    const NOTNAME = new Set('anh em tôi mình sếp ai chị cô chú bác bạn ông bà họ nó tớ người mọi các những một hai mấy cả việc sơ báo cáo liệu ban phòng tổ nhóm đội bộ phận nhánh khách hàng ngân viên lại luôn nốt nhanh gấp tiếp hết phải cần đi cho với của và để đang đã sẽ không chưa trước sau này kia đó nào hợp đồng tiền giấy tờ con lo giúp ấy hiểm hành vệ mật xe nhiệm vụ dịch'.split(' '));
+    function stranger(s) {
+        const t = s.replace(/^@/, ''), b = t.slice(t.match(rx(`^${HON}`))[0].length), m = b.match(rx(`^((?:\\p{L}+ ){1,4}?)(?:(?:phải|cần|đi|lo) )?(?=${VERB}${E})`)); if (!m || rx(`^${VERB}${E}`).test(b)) return null;
+        const w = m[1].trim().split(' '); if (w.some((x, i) => NOTNAME.has(x.toLowerCase()) && !(i && i === w.length - 1 && /^anh$/iu.test(x))) || /^lưu /u.test(b)) return null;   // "Tuấn Anh" là tên, "giao lưu" thì không
+        return { name: w.map(cap).join(' '), rest: b.slice(m[0].length).trim() };
+    }
+    /** Giao cho ai? Tên đủ, hoặc tên gọi trùng đúng một người ("Lan" → "Nguyễn Thị Lan"), hoặc người mới. Nhiều người khớp thì trả options để hỏi. */
+    function assignee(s, people) {
+        const p = personAt(s, people), x = stranger(s), low = v => nfc(v).toLowerCase();
+        if (p && !(x && wordsN(x.name) === wordsN(p.name) + 1 && low(x.name).startsWith(low(p.name) + ' ') && (/^\p{Lu}/u.test(p.rest) || /^(?:anh|chi|hương|phương|linh|trang) /iu.test(p.rest)))) return p;
+        if (!x) return null;
+        const n = low(x.name), end = people.filter(q => low(q).endsWith(' ' + n)), near_ = people.filter(q => low(q).startsWith(n + ' ') && !end.includes(q));
+        if (end.length === 1 && !near_.length) return { name: end[0], rest: x.rest };
+        return end.length + near_.length ? { ...x, options: [...end, ...near_].slice(0, 3) } : { ...x, isNew: true };
+    }
+    /** "…thứ sáu nộp", "…mai phải xong": chữ cuối chỉ nói hạn, không phải tên việc */
+    function dropDue(s, ctx) {
+        const t = s.replace(/,? (?:(?:là|phải|cần|thì) )*(?:nộp|xong|hoàn thành|hoàn tất)$/iu, ''); if (t === s) return s;
+        const w = when(t, ctx), last = v => fold(v).split(/[^a-z0-9]+/).filter(Boolean).pop(); return (w.date || w.time) && !w.bad && last(t) !== last(w.rest) ? t : s;
+    }
     const tidyTitle = s => cap(s.replace(/^(?:là|rằng|việc|:|-)\s+/iu, '').replace(/^[\s,:;.-]+|[\s,:;-]+$/g, ''));
     const DANGLE = /(?:^| )(?:với|cho|của|về|ở|tại|là|và|để|bằng|từ|đến|gửi|cùng)$/iu;   // cụt: bộ nghe rơi mất chữ sau
     const wordsN = s => s.split(' ').filter(Boolean).length;
@@ -241,7 +263,7 @@
         const people = ctx.people || []; let m, give = null;
         const vow = body => {
             let p, title; const s = body.replace(/^sẽ /iu, '');
-            if ((m = s.match(/^(?:với|cùng) (.+)$/iu)) && (p = personAt(m[1], people))) title = p.rest.replace(/^(?:(?:là|sẽ|rằng) )+/iu, '');
+            if ((m = s.match(/^(?:với|cùng) (.+)$/iu)) && (p = personAt(m[1], people) || (x => x && !x.options ? x : null)(assignee(m[1], people)))) title = p.rest.replace(/^(?:(?:là|sẽ|rằng) )+/iu, '');
             else if ((p = personEnd(s, people))) title = /^(?:gọi|gặp|đón|thăm|mời|ghé|đi)$/iu.test(p.rest.split(' ')[0]) ? s : p.rest;
             else { const w = s.split(' '); for (let i = 1; i <= 2 && !p; i++) { p = personAt(w.slice(i).join(' ').replace(/^cho /iu, ''), people); if (p) title = p.rest ? `${w.slice(0, i).join(' ')} ${p.rest}` : (/^(?:gọi|gặp|đón|thăm|mời)/iu.test(s) ? s : ''); } }
             if (!p || !title || !title.trim() || /^(?:và|cùng|với|,)(?: |$)/iu.test(title)) return null;
@@ -262,16 +284,17 @@
             return w.time && w.date ? { do: 'add', act } : { do: 'slot', act, part: w.part || w.meal || '', late };   // chỉ thiếu ngày hoặc giờ: hỏi lại ngay, không cần AI
         }
         if ((m = raw.match(R_TASK)) && !(give = m[1].match(R_GIVE))) {
-            const w = when(m[1], ctx); if (w.bad || w.date === ctx.today && w.time && w.time < ctx.now) return null;
+            const w = when(dropDue(m[1], ctx), ctx); if (w.bad || w.date === ctx.today && w.time && w.time < ctx.now) return null;
             if (w.time && !w.date) { w.date = w.time > ctx.now ? ctx.today : addDays(ctx.today, 1); }
             const title = tidyTitle(w.rest); if (!title || wordsN(title) < 2 && title.length < 4 || /^(?:Trước|Sau|Khi|Lúc|Cho|Với|Để|Nếu) /.test(title)) return null;
             return { do: 'add', act: { type: 'create_task', title, dueDate: w.date, deadline: w.time || (w.date && PART[w.part]) || '', category: 'Cá nhân' } };
         }
         if ((m = give || raw.match(R_GIVE))) {
-            const w = when(m[1], ctx); if (w.bad || w.dur) return null;
-            const p = personAt(w.rest, people); if (!p || /^(?:và|cùng|với|,)(?: |$)/iu.test(p.rest)) return null;
+            const w = when(dropDue(m[1], ctx), ctx); if (w.bad || w.dur) return null;
+            const p = assignee(w.rest, people) || (rx(`^${VERB}${E}`).test(w.rest) ? personEnd(w.rest, people) : null); if (!p || /^(?:và|cùng|với|,)(?: |$)/iu.test(p.rest)) return null;
             const title = tidyTitle(p.rest); if (wordsN(title) < 2) return null;
-            return { do: 'add', act: { type: 'create_delegation', assignee: p.name, title, dueDate: w.date || (w.time ? ctx.today : ''), content: w.time ? `Trước ${w.time}` : '' } };
+            const act = { type: 'create_delegation', assignee: p.name, title, dueDate: w.date || (w.time ? ctx.today : ''), content: w.time ? `Trước ${w.time}` : '' };
+            return p.options ? { do: 'who', act, options: p.options } : { do: 'add', act, ...(p.isNew ? { isNew: true } : {}) };
         }
         if ((m = raw.match(R_NOTE))) { const c = cap(m[1]); if (wordsN(c) < 2) return null; return { do: 'add', act: { type: 'create_note', title: c.length > 60 ? c.slice(0, 57).replace(/ \S*$/, '') + '…' : c, content: c } }; }
         if (/^(?:đổi tên|chuyển (?:khoản|tiền|cho|phát))/iu.test(raw)) return null;
@@ -291,6 +314,7 @@
             const a = when(m[2], ctx); if (a.bad) return null; const t = m[1].toLowerCase();
             return { do: 'edit', type: 'delete', kinds: /việc/.test(t) ? ['T', 'D'] : t === 'ghi chú' ? ['N'] : t === 'lời hứa' ? ['T'] : ['E'], ...(t === 'lời hứa' ? { vow: true } : {}), q: a.rest.replace(/^với /iu, ''), at: { date: a.date, time: a.time, part: a.part } };
         }
+        if ((m = raw.match(/^(?:bảo|kêu|dặn) (.+)$/iu)) && (x => x && !(x.isNew && wordsN(x.name) > 1))(assignee(when(m[1], ctx).rest, people))) return command(`giao ${m[1]}`, ctx);   // "bảo Lan mai nộp báo cáo"
         if (!/(?:gần|sắp|suýt|chưa) xong/iu.test(raw) && (m = raw.match(R_DONE1) || raw.match(R_DONE2))) {
             const a = when(m[1].replace(/(?:^| )rồi$/iu, ''), ctx); if (a.bad || !a.rest) return null;
             if (ALLOF.test(a.rest)) return a.date ? { do: 'all', type: 'complete', date: a.date } : null;
@@ -344,7 +368,7 @@
     const PRON = new Set('anh em toi minh sep ai chi co chu bac ban ho no gi nao may khong day do nay kia ca'.split(' '));
     const SLOT = [
         [rx('^(nhắc |nhắn nhắc )(\\S+(?: \\S+)?)$'), 1], [rx('^()(\\S+(?: \\S+)?)( còn nợ (?:anh |em )?(?:gì|những gì|việc gì).*)$'), 1], [rx('^(.*nợ )(\\S+(?: \\S+)?)( (?:gì|những gì|việc gì|cái gì).*)$'), 1],
-        [rx('^((?:giao|phân công)(?: việc)? cho |nhờ )(\\S+(?: \\S+)?)( .+)$'), 1], [rx('^(.*hứa (?:với |gửi |cho |đưa |trả lời |trả |gọi |gọi cho |gửi cho )(?:lại )?)(\\S+(?: \\S+)?)( .+)?$'), 1], [rx('^(.*(?:họp|hẹn|gặp|cà phê|ăn trưa|ăn tối) với )(\\S+(?: \\S+)?)( .+)?$'), 1], [rx('^(.*số (?:điện thoại )?(?:của )?)(\\S+(?: \\S+)?)$'), 1]
+        [rx('^((?:giao|phân công)(?: việc)?(?: cho)? |(?:nhờ|bảo|kêu|dặn) )(\\S+(?: \\S+)?)( .+)$'), 1], [rx('^(.*hứa (?:với |gửi |cho |đưa |trả lời |trả |gọi |gọi cho |gửi cho )(?:lại )?)(\\S+(?: \\S+)?)( .+)?$'), 1], [rx('^(.*(?:họp|hẹn|gặp|cà phê|ăn trưa|ăn tối) với )(\\S+(?: \\S+)?)( .+)?$'), 1], [rx('^(.*số (?:điện thoại )?(?:của )?)(\\S+(?: \\S+)?)$'), 1]
     ];
     function fixNames(text, people) {   // sure = chỉ khác dấu; đoán theo âm thì phải hỏi lại
         let s = nfc(text), sure = true;
