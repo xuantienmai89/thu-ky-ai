@@ -4,6 +4,11 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.9
+- **AI dự phòng, tự động hoàn toàn:** model chính nghẽn, hết lượt hoặc quá chậm thì app tự chuyển sang `gemini-3.5-flash-lite`, rồi `gemma-4-31b-it`; model chính ổn lại thì tự quay về. Cùng key Gemini, đều có gói miễn phí, vẫn qua lớp che dữ liệu nhạy cảm. Dòng dưới tên Orion ghi rõ khi đang dùng dự phòng.
+- **Model mặc định mới `gemini-3.8-flash`:** máy đang để model mặc định cũ được đổi một lần; model tự chọn khác thì giữ nguyên.
+- **Sửa tra Google miễn phí:** từ 1/12/2026 Google chuyển `gemini-2.5-flash` sang model không tra miễn phí được, nên app chỉ còn dùng `gemini-2.5-flash-lite`.
+
 ## Có gì mới ở v5.8
 - **Làm ngầm có tra mạng:** "tìm hiểu X rồi báo anh" thì Orion tra Google qua Gemini, viết báo cáo vào Sổ tay kèm nguồn bấm được. Key không được phép tra hoặc AI không thật sự tra thì ghi rõ là chưa tra được mạng. Chỉ gửi nội dung việc, không gửi lịch, việc hay điều Orion nhớ về Sếp.
 - Câu hỏi về lịch và việc trong app ("tổng hợp việc tuần này rồi báo anh") không còn bị hiểu là việc làm ngầm.
@@ -90,7 +95,7 @@ Kiểm thử: `node --test tests/*.test.js`; giao diện: `node tests/ui.manual.
 
 ## Bộ não AI
 - **Chọn AI trả lời chat:** Google Gemini (mặc định), ChatGPT (OpenAI), DeepSeek hoặc OpenRouter (một key dùng được Claude, GPT, Llama…). Mỗi nhà cung cấp có ô key riêng, chỉ lưu trên máy.
-- **Tra cứu web:** hỏi thời tiết, tin tức, giá vàng, tỷ giá, chứng khoán… thì Thư Ký tự tra Google (Gemini + Google Search) rồi trả lời kèm nguồn. Ô **Nơi ở** dùng làm địa điểm mặc định khi hỏi thời tiết. Phần tra cứu dùng model Gemini đang chọn (kể cả Pro) khi tài khoản API đã bật thanh toán; nếu chưa, app tự chuyển sang `gemini-2.5-flash` / `gemini-2.5-flash-lite` (miễn phí khoảng 500 lượt/ngày) và nhớ lựa chọn này trong 6 giờ.
+- **Tra cứu web:** hỏi thời tiết, tin tức, giá vàng, tỷ giá, chứng khoán… thì Thư Ký tự tra Google (Gemini + Google Search) rồi trả lời kèm nguồn. Ô **Nơi ở** dùng làm địa điểm mặc định khi hỏi thời tiết. Phần tra cứu dùng model Gemini đang chọn (kể cả Pro) khi tài khoản API đã bật thanh toán; nếu chưa, app tự chuyển sang `gemini-2.5-flash-lite` (miễn phí khoảng 500 lượt/ngày) và nhớ lựa chọn này trong 6 giờ.
 - **Đọc ảnh và tra cứu web luôn chạy bằng Gemini**, kể cả khi chat dùng AI khác. Nên giữ key Gemini.
 - Nếu một nhà cung cấp chặn gọi trực tiếp từ trình duyệt, app báo lỗi kết nối; khi đó chọn OpenRouter hoặc quay về Gemini.
 

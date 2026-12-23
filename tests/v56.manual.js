@@ -36,7 +36,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
     const t1 = Date.now(); await talk('Kể anh nghe một chuyện vui'); await p.waitForTimeout(6000); ok(/vẫn đang nghĩ/.test(await p.innerText('#conv-state')), 'quá 5 giây có báo: ' + await p.innerText('#conv-state'));
     await p.waitForFunction(() => ThuKyVoice.state !== 'thinking', null, { timeout: 30000 }); const s = (Date.now() - t1) / 1000;
     ok(s < 27 && calls.length === 2, `AI treo thì dừng sau ${s.toFixed(0)} giây, thử ${calls.length} lần`); ok(/chưa làm được câu này/.test(await last()) && (await p.evaluate(() => ThuKyOutbox.list().length)) === 1, 'giữ câu lại để làm sau');
-    mode = 'old'; calls.length = 0; await state('listening').catch(() => {}); await talk('Em khỏe không'); await p.waitForFunction(() => /Dạ em đây/.test(document.querySelector('#conv-overlay').textContent)); ok(calls.join() === 'minimal,low', 'model không nhận mức nghĩ ngắn nhất thì tự lùi một mức: ' + calls);
+    mode = 'old'; calls.length = 0; await p.evaluate(() => { settings.aiModel = 'gemini-3-flash-preview'; }); await state('listening').catch(() => {}); await talk('Em khỏe không'); await p.waitForFunction(() => /Dạ em đây/.test(document.querySelector('#conv-overlay').textContent)); ok(calls.join() === 'minimal,low', 'model không nhận mức nghĩ ngắn nhất thì tự lùi một mức: ' + calls);
     ok(!errs.length, 'không lỗi trang ' + errs.join(' | '));
     await b.close(); srv.close(); console.log(fails ? `\n${fails} HỎNG` : '\nTẤT CẢ ĐẠT'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('LỖI', e.message.slice(0, 900)); process.exit(1); });

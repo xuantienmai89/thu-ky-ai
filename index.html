@@ -1116,7 +1116,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.8</span>
+                    <span class="text-[11px] text-emerald-200">v5.9</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1142,7 +1142,7 @@
                             <input type="password" id="set-api-key" autocomplete="off" spellcheck="false" placeholder="AIza..." class="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-mono">
                             <button type="button" onclick="toggleApiKeyVisibility('set-api-key')" class="px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700" title="Hiện/ẩn key"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
                         </div>
-                        <p id="set-gemini-note" class="text-[10px] text-slate-500 mt-1">Nên giữ key Gemini kể cả khi dùng AI khác: tra cứu web và đọc ảnh luôn chạy bằng Gemini.</p>
+                        <p id="set-gemini-note" class="text-[10px] text-slate-500 mt-1">Nên giữ key Gemini kể cả khi dùng AI khác: tra cứu web và đọc ảnh luôn chạy bằng Gemini. Model chính nghẽn hoặc hết lượt thì app tự dùng model dự phòng miễn phí, cùng key này.</p>
                     </div>
                     <div id="set-prov-key-box" class="hidden">
                         <label class="block text-slate-500 mb-1"><span id="set-prov-key-label">API key</span> — <a id="set-prov-key-link" href="#" target="_blank" rel="noopener" class="text-emerald-700 dark:text-emerald-400 underline font-semibold">lấy key</a></label>
@@ -1442,7 +1442,7 @@
             pinEnabled: false,
             pinHash: '',
             autoLockMinutes: 0,
-            aiModel: 'gemini-3-flash-preview',
+            aiModel: 'gemini-3.8-flash', modelV: 59,
             aiProvider: 'gemini',
             aiModels: {},
             webSearch: 'auto',
@@ -1629,7 +1629,7 @@
                 if (Array.isArray(d.weeklyReviews)) weeklyReviews = d.weeklyReviews;
                 if (Array.isArray(d.chatHistory)) chatHistory = d.chatHistory;
                 if (Array.isArray(d.undoLog)) undoLog = d.undoLog;
-                if (d.settings) settings = { ...settings, ...d.settings };
+                if (d.settings) settings = { ...settings, ...upgradeModel(d.settings) };
                 return true;
             } catch (e) { return false; }
         }
@@ -3004,19 +3004,22 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         // ==========================================
         // 9. GEMINI API ENGINE (TÍCH HỢP GIAO VIỆC TỰ ĐỘNG)
         // ==========================================
-        const DEFAULT_AI_MODEL = 'gemini-3-flash-preview';
-        const SEARCH_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite']; // 2 model còn tra Google miễn phí
+        const DEFAULT_AI_MODEL = 'gemini-3.8-flash';
+        const BACKUP_MODELS = ['gemini-3.5-flash-lite', 'gemma-4-31b-it']; // cùng key Gemini, đều miễn phí; model chính nghẽn hoặc hết lượt thì chuyển sang
+        /** Bản lưu từ trước v5.9 còn ghi model mặc định cũ hoặc model Google đã ngừng: đổi sang mặc định mới, đúng một lần */
+        function upgradeModel(s) { return s.modelV >= 59 ? s : { ...s, modelV: 59, ...(['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-pro'].includes(s.aiModel) ? { aiModel: DEFAULT_AI_MODEL } : {}) }; }
+        const SEARCH_MODELS = ['gemini-2.5-flash-lite']; // model duy nhất còn tra Google miễn phí (2.5 Flash bị chuyển sang 3.5 Flash-Lite từ 1/12/2026)
         // Nhà cung cấp AI. Mọi chỗ gọi AI trong app vẫn dùng payload kiểu Gemini;
         // với nhà cung cấp khác, callGeminiAPI tự dịch sang chuẩn OpenAI Chat Completions.
         const AI_PROVIDERS = {
             gemini: { label: 'Gemini', keyLS: LS_KEY_API, defaultModel: DEFAULT_AI_MODEL,
-                models: ['gemini-3-flash-preview', 'gemini-3.1-pro-preview', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite'] },
+                models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview', 'gemma-4-31b-it', 'gemini-2.5-flash-lite'] },
             openai: { label: 'ChatGPT', keyLS: 'thuky_key_openai', base: 'https://api.openai.com/v1', keyUrl: 'https://platform.openai.com/api-keys', keyHint: 'sk-...',
                 defaultModel: 'gpt-5.6-luna', models: ['gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol'], noTemperature: true },
             deepseek: { label: 'DeepSeek', keyLS: 'thuky_key_deepseek', base: 'https://api.deepseek.com', keyUrl: 'https://platform.deepseek.com/api_keys', keyHint: 'sk-...',
                 defaultModel: 'deepseek-flash', models: ['deepseek-flash', 'deepseek-v4-pro'] },
             openrouter: { label: 'OpenRouter', keyLS: 'thuky_key_openrouter', base: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/keys', keyHint: 'sk-or-...',
-                defaultModel: 'openrouter/auto', models: ['openrouter/auto', 'anthropic/claude-sonnet-4.5', 'openai/gpt-5.6-luna', 'deepseek/deepseek-flash', 'google/gemini-2.5-flash'] }
+                defaultModel: 'openrouter/auto', models: ['openrouter/auto', 'anthropic/claude-sonnet-4.5', 'openai/gpt-5.6-luna', 'deepseek/deepseek-v4.1-flash', 'google/gemma-4-31b-it:free'] }
         };
         function lsGet(k) { try { return (localStorage.getItem(k) || '').trim(); } catch (e) { return ''; } }
         function lsSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
@@ -3049,16 +3052,52 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         async function callGeminiAPI(payload, retries = 2, opts = {}) {
             const p = opts.provider || getProvider();
             const hasMedia = (payload.contents || []).some(c => (c.parts || []).some(x => x.inlineData));
-            if (p === 'gemini' || (hasMedia && hasGeminiAccess())) return geminiGenerate(payload, retries, opts);
+            if (p === 'gemini' || (hasMedia && hasGeminiAccess())) return geminiWithBackup(payload, retries, opts);
             if (!getProviderKey(p)) {
-                if (hasGeminiAccess()) return geminiGenerate(payload, retries, opts); // chưa có key → tạm dùng Gemini
+                if (hasGeminiAccess()) return geminiWithBackup(payload, retries, opts); // chưa có key → tạm dùng Gemini
                 notifyAIError(`Chưa có API key ${AI_PROVIDERS[p].label} — mở Cài đặt để dán key.`);
                 throw new Error('NO_API_KEY');
             }
             return openAICompatGenerate(p, payload, retries, opts);
         }
 
-        const noFastModels = new Set(), noMinimalModels = new Set();
+        // Model chính nghẽn, hết lượt, quá chậm → tự chuyển sang model dự phòng (cùng key, cùng lớp che dữ liệu nhạy cảm)
+        const coolUntil = new Map(); let backupModel = '';
+        async function geminiWithBackup(payload, retries = 2, opts = {}) {
+            const main = getAIModel(), t0 = Date.now(), wantJSON = payload.generationConfig?.responseMimeType === 'application/json';
+            const other = (payload.contents || []).some(c => (c.parts || []).some(x => x.inlineData && !/^image\//.test(x.inlineData.mimeType || '')));
+            const all = [...new Set([main, ...BACKUP_MODELS])].filter(m => m === main || !(other && /^gemma/.test(m)));   // Gemma không nghe được âm thanh
+            const ready = all.filter(m => !(coolUntil.get(m) > Date.now())), order = ready.length ? ready : all;
+            let first = null, firstNote = '';
+            for (const [i, m] of order.entries()) {
+                if (i && opts.fast && Date.now() - t0 > 20000) break;   // đang trò chuyện: không bắt Sếp chờ thêm
+                let note = '';
+                try {
+                    const res = await geminiGenerate(payload, retries, { ...opts, provider: 'gemini', model: m, hop: i < order.length - 1, note: x => { note = x; } });
+                    // Dự phòng trả sai khuôn thì coi như hỏng: hiện nguyên văn dễ thành "đã đặt lịch" trong khi chưa đặt
+                    if (m !== main && wantJSON && !safeParseJSON(getAIText(res))) throw new Error('Invalid AI response');
+                    coolUntil.delete(m);
+                    if (note && !opts.quiet) notifyAIError(note);
+                    const now = m === main ? '' : m;
+                    if (now !== backupModel) {
+                        backupModel = now; updateAISubtitle();
+                        if (now && !opts.quiet && !opts.fast) showToast('Gemini chính đang bận hoặc hết lượt, em dùng AI dự phòng ạ.', 'info');
+                    }
+                    return res;
+                } catch (e) {
+                    first = first || e; firstNote = firstNote || note;
+                    const code = +(String(e.message).match(/HTTP (\d+)/) || [])[1] || 0;
+                    const busy = code === 429 || code === 404 || code >= 500 || e.message === 'AI_SLOW';
+                    if (busy) coolUntil.set(m, Date.now() + (e.daily || code === 404 ? 3600e3 : 120e3));
+                    if (!busy && (m === main || !(code || e.message === 'Invalid AI response'))) break;   // mất mạng, key sai, câu bị từ chối: đổi model cũng vậy
+                }
+            }
+            if (firstNote && !opts.quiet) notifyAIError(firstNote);
+            throw first;
+        }
+
+        // 3.8 Flash thấp nhất là 'low', không có 'minimal'
+        const noFastModels = new Set(), noMinimalModels = new Set(['gemini-3.8-flash']);
         /** fetch có giới hạn thời gian, tính cả lúc tải câu trả lời. Đang trò chuyện (fast) thì chỉ chờ 12 giây rồi thử lại một lần. */
         async function aiFetch(url, init, fast) {
             const ctl = new AbortController(); let slow = false; const t = setTimeout(() => { slow = true; ctl.abort(); }, fast ? 12000 : 90000);
@@ -3069,9 +3108,14 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         async function geminiGenerate(payload, retries = 2, opts = {}) {
             const key = opts.apiKey ?? getApiKey();
             const model = (opts.provider && opts.provider !== 'gemini') ? getAIModel() : (opts.model ?? getAIModel());
-            const notify = opts.quiet ? () => {} : notifyAIError;
-            const guard = guardPayload(payload);
-            const thinking = opts.fast && !noFastModels.has(model) ? (/^gemini-3/.test(model) ? { thinkingLevel: /flash/.test(model) && !noMinimalModels.has(model) ? 'minimal' : 'low' } : (/^gemini-2\.5-flash/.test(model) ? { thinkingBudget: 0 } : null)) : null;
+            const notify = opts.note || (opts.quiet ? () => {} : notifyAIError);
+            const guard = guardPayload(payload), gemma = /^gemma/.test(model), gc = guard.safe.generationConfig;
+            if (gemma && gc?.responseMimeType === 'application/json') {   // Gemma không bảo đảm theo khuôn JSON → dặn bằng lời
+                const { responseMimeType, responseSchema, ...rest } = gc;
+                guard.safe.generationConfig = rest;
+                guard.safe.systemInstruction = { parts: [...(guard.safe.systemInstruction?.parts || []), { text: `ĐỊNH DẠNG BẮT BUỘC: chỉ trả về MỘT đối tượng JSON hợp lệ, không bọc markdown.${responseSchema ? ' Cấu trúc JSON (schema): ' + JSON.stringify(responseSchema) : ''}` }] };
+            }
+            const thinking = gemma ? (noFastModels.has(model) ? null : { thinkingLevel: 'minimal' }) : opts.fast && !noFastModels.has(model) ? (/^gemini-3/.test(model) ? { thinkingLevel: /flash/.test(model) && !noMinimalModels.has(model) ? 'minimal' : 'low' } : (/^gemini-2\.5-flash/.test(model) ? { thinkingBudget: 0 } : null)) : null;
             if (thinking) guard.safe.generationConfig = { ...(guard.safe.generationConfig || {}), thinkingConfig: thinking };
             if (!key && !IN_GEMINI_CANVAS) {
                 notify('Chưa có Gemini API key — mở Cài đặt để dán key.');
@@ -3086,7 +3130,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 try {
                     res = await aiFetch(url, { method: 'POST', headers, body: JSON.stringify(guard.safe) }, opts.fast);
                 } catch (netErr) {
-                    if (netErr.message === 'AI_SLOW') { if (opts.fast && !attempt) continue; notify('Gemini trả lời quá chậm.'); throw netErr; }
+                    if (netErr.message === 'AI_SLOW') { if (opts.fast && !attempt && retries && !opts.hop) continue; notify('Gemini trả lời quá chậm.'); throw netErr; }
                     if (attempt < retries) { await sleep(Math.pow(2, attempt) * 1200); continue; }
                     notify('Không kết nối được tới Gemini — kiểm tra mạng.');
                     throw netErr;
@@ -3099,18 +3143,18 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                     }
                     return guard.restore(data);
                 }
-                let detail = '';
-                try { detail = (await res.json())?.error?.message || ''; } catch (e) {}
+                let detail = '', daily = false;
+                try { const er = (await res.json())?.error; detail = er?.message || ''; daily = /per_?day/i.test(JSON.stringify(er)); } catch (e) {}
                 if (res.status === 400 && guard.safe.generationConfig?.thinkingConfig?.thinkingLevel === 'minimal') {
                     noMinimalModels.add(model); guard.safe.generationConfig.thinkingConfig = { thinkingLevel: 'low' }; attempt--; continue;
                 }
                 if (res.status === 400 && guard.safe.generationConfig?.thinkingConfig && !noFastModels.has(model)) {
                     noFastModels.add(model); delete guard.safe.generationConfig.thinkingConfig; attempt--; continue;
                 }
-                if ((res.status === 429 || res.status >= 500) && attempt < retries) { await sleep(Math.pow(2, attempt) * 1500); continue; }
+                if ((res.status === 429 || res.status >= 500) && attempt < retries && !opts.hop) { await sleep(Math.pow(2, attempt) * 1500); continue; }
                 const m = res.status === 404 ? `Không tìm thấy model "${model}" — đổi model trong Cài đặt` : (AI_HTTP_MSG[res.status] || 'máy chủ đang bận');
                 notify(`Gemini lỗi ${res.status}: ${m}${detail ? ' — ' + detail.slice(0, 120) : ''}`);
-                throw new Error(`HTTP ${res.status}`);
+                throw Object.assign(new Error(`HTTP ${res.status}`), { daily });
             }
         }
 
@@ -3246,8 +3290,8 @@ ${memoryPromptBlock(25)}${ThuKyVoice.active ? 'Câu trả lời sẽ được đ
 Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi ý: ${query})` : ''}`;
             const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
             // Ưu tiên model Gemini anh chọn (vd Pro). Gói API miễn phí không cho Gemini 3 tra Google →
-            // lỗi thì nhớ 6 giờ, lần sau đi thẳng 2.5 Flash cho nhanh. Khi bật thanh toán, tự dùng lại model đã chọn.
-            // Thử model Gemini đang chọn trước (vd Pro), rồi 2.5 Flash/Lite. Model nào bị từ chối tra Google
+            // lỗi thì nhớ 6 giờ, lần sau đi thẳng 2.5 Flash-Lite cho nhanh. Khi bật thanh toán, tự dùng lại model đã chọn.
+            // Thử model Gemini đang chọn trước (vd Pro), rồi 2.5 Flash-Lite. Model nào bị từ chối tra Google
             // (gói miễn phí / tài khoản mới) thì nhớ 6 giờ để lần sau không mất thời gian thử lại.
             const SKIP_KEY = 'thuky_search_skip_v2';
             let skip = {};
@@ -3375,7 +3419,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             if (!el) return;
             const p = getProvider();
             if (getProviderKey(p) || (p === 'gemini' && IN_GEMINI_CANVAS)) {
-                el.textContent = `${AI_PROVIDERS[p].label} · ${getProviderModel(p)}${IN_GEMINI_CANVAS && !getApiKey() && p === 'gemini' ? ' (Canvas)' : ''}${settings.webSearch !== 'off' && hasGeminiAccess() ? ' · 🌐' : ''}`;
+                el.textContent = `${AI_PROVIDERS[p].label} · ${p === 'gemini' && backupModel ? 'dự phòng ' + backupModel : getProviderModel(p)}${IN_GEMINI_CANVAS && !getApiKey() && p === 'gemini' ? ' (Canvas)' : ''}${settings.webSearch !== 'off' && hasGeminiAccess() ? ' · 🌐' : ''}`;
                 el.className = 'text-[11px] text-emerald-700 dark:text-emerald-400 font-medium truncate';
             } else if (hasGeminiAccess()) {
                 el.textContent = `⚠️ Chưa có key ${AI_PROVIDERS[p].label} — đang dùng Gemini`;
@@ -5279,7 +5323,7 @@ ${pending || 'Trống'}
             if (Array.isArray(data.weeklyReviews)) weeklyReviews = data.weeklyReviews;
             if (Array.isArray(data.chatHistory)) chatHistory = data.chatHistory;
             undoLog = Array.isArray(data.undoLog) ? data.undoLog : [];
-            if (data.settings) settings = { ...settings, ...data.settings };
+            if (data.settings) settings = { ...settings, ...upgradeModel(data.settings) };
 
             applyTheme(); applyPrivacyShieldUI(); updateAutoSpeakUI(); updateClockAndGreeting();
             renderTasks(); renderDelegations(); renderContacts(); renderSchedule(); renderNotes(); renderWeeklyReview(); renderChatHistory();
@@ -5324,7 +5368,7 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=7094b181"></script>
+    <script src="js/voice.js?v=23798b26"></script>
     <script src="js/local.js?v=cb583b41"></script>
     <script src="js/commands.js?v=f14f282b"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
