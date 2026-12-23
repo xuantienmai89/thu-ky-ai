@@ -52,6 +52,8 @@
     /** Lấy ngày, giờ, thời lượng ra khỏi câu. bad = có mà không chắc. */
     function when(text, ctx) {
         let s = digits(nfc(text)).replace(rx(`${B}${PERIOD} nay${E}`, 'giu'), '$1 hôm nay').replace(rx(`${B}${PERIOD} (mai|kia|mốt)${E}`, 'gu'), '$1 ngày $2'), r = { date: '', time: '', part: '', dur: 0, bad: PAST.test(s) || /(?<!\p{L})trong \d+ (?:ngày|tuần|tháng)(?! nữa)/iu.test(s) };
+        // "ăn sáng ngày mai": "sáng" là bữa ăn, đừng cắt thành "Ăn"; vẫn dùng làm buổi nếu Sếp không nói buổi nào khác
+        const meal = s.match(rx(`${B}(?:ăn|bữa|cơm) ${PERIOD}${E}`)); s = s.replace(rx(`${B}(ăn|bữa|cơm) ${PERIOD}${E}`, 'giu'), '$1ǀ$2');
         const cut = (re, fn) => { const m = s.match(re); if (!m) return false; if (fn(m) === false) { r.bad = true; return false; } s = nfc(s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)); return true; };
         const setDate = d => { if (r.date && r.date !== d) return false; r.date = d; };
         const setPart = p => { if (p) r.part = r.part || p.toLowerCase(); };
@@ -80,18 +82,19 @@
                 r.sameDay = !q && n === 0; return setDate(addDays(ctx.today, n));
             }]]) while (cut(re, fn)) ;
         if (!r.part && r.date) cut(rx(`(?<!(?:ăn|bữa|cơm|đồ|quán) )${B}(?:buổi )?${PERIOD}$`), m => setPart(m[1]));
+        if (meal) r.meal = meal[1].toLowerCase();
         if (a) {
             const fix = (x, p) => {   // 1–5 giờ không nói buổi: hiểu là chiều
                 let h = x.h; p = x.p || p; if (/^(chiều|tối)$/.test(p) && h < 12) h += 12; else if (p === 'trưa' && h < 10) h += 12; else if (p === 'đêm') { if (h === 12) h = 0; else if (h >= 6 && h < 12) h += 12; } else if (!p && h >= 1 && h <= 5) h += 12;
                 return h * 60 + x.mi;
             };
-            const t = fix(a, r.part || b?.p || ''); r.time = hhmm(t); r.saidPart = !!(a.p || r.part);
-            if (b) { let e = fix(b, b.p || a.p || r.part); if (e <= t && !b.p && e + 720 > t && e + 720 < 1440) e += 720; if (e <= t) r.bad = true; else r.dur = e - t; }
+            const t = fix(a, r.part || b?.p || r.meal || ''); r.time = hhmm(t); r.saidPart = !!(a.p || r.part);
+            if (b) { let e = fix(b, b.p || a.p || r.part || r.meal); if (e <= t && !b.p && e + 720 > t && e + 720 < 1440) e += 720; if (e <= t) r.bad = true; else r.dur = e - t; }
             if (r.sameDay && t <= mins(ctx.now)) r.date = addDays(r.date, 7);
             if (r.part === 'đêm' || a.p === 'đêm') if (t < 300 && r.date === ctx.today) r.date = addDays(r.date, 1);   // 12 giờ đêm nay = 0 giờ ngày mai
         }
         if (VAGUE.test(s)) r.bad = true;
-        r.rest = s.replace(rx(`${B}(?:vào|lúc|hồi|khoảng|tầm|hạn|trước|từ|ngày)$`), '').trim();
+        r.rest = s.replace(rx(`${B}(?:vào|lúc|hồi|khoảng|tầm|hạn|trước|từ|ngày)$`), '').replace(/ǀ/g, ' ').trim();
         return r;
     }
     const PART = { sáng: '09:00', trưa: '12:00', chiều: '14:00', tối: '20:00', đêm: '22:00' };
@@ -156,6 +159,28 @@
         const said = rx(`${B}${PERIOD}${E}`).test(s), w = when(said || !part ? s : `${s} ${part}`, ctx);
         return (w.time || w.date) && !w.bad && !w.rest.replace(rx(`^(?:${PERIOD})?$`), '') ? { date: w.date, time: w.time, dur: w.dur, part: w.part } : null;
     }
+    /** "đặt lịch cho anh 7 giờ mai ăn sáng": bỏ "cho anh". "cho anh Hùng…" là người khác thì giữ, để AI lo */
+    const FOR_ME = rx(`^cho (?:anh|tôi|mình|sếp) (?=\\d|(?:${NW}|lúc|vào|khoảng|tầm|ngày|buổi|sáng|trưa|chiều|tối|đêm|mai|hôm|thứ|chủ nhật|họp|hẹn|gặp|ăn|uống|đi|cà phê|khám|đón|tiễn|tiếp|bay|làm|thăm|học|tập|xem|đánh|chơi|dự|ký|gọi|về)${E})`);
+    function forMe(s, people) { const r = s.replace(FOR_ME, ''); return r === s || /^\p{Lu}/u.test(r) || personAt(s.slice(4), people) ? s : r; }
+
+    // ---------- Soát lại mục AI trả về ----------
+    /** AI đôi khi ghi cả đoạn suy luận vào tên: lấy đúng phần tên. Tên bình thường thì giữ nguyên. */
+    const LABEL = /(?<![\p{L}\p{N}])(?:title|date|time|duration|dueDate|location|deadline|type)["']?\s*[:=]/iu;
+    function cleanTitle(t) {
+        const s = nfc(t); if (!LABEL.test(s) && !/(?<!\p{L})Sếp (?:chỉ |vừa )?nói\s*:/iu.test(s) && !(s.length > 90 && /→|->|=>/.test(s))) return s;
+        const all = [...s.matchAll(/title["']?\s*[:=]\s*["'“]?(.+?)["'”]?(?=\s*[.,;]\s*["']?(?:date|time|duration|dueDate|location|deadline|type)["']?\s*[:=]|\s*[.;]?\s*$)/giu)], last = all.length && all[all.length - 1][1].trim();
+        if (last && last.length <= 90 && !LABEL.test(last)) return tidyTitle(last);
+        const head = s.split(/ \/ |[(?;:\n]|→|->|=>|\. /)[0].trim(); return LABEL.test(head) || head.length > 90 ? '' : tidyTitle(head);
+    }
+    /** Lịch AI trả về thiếu ngày hoặc giờ: lấy từ chính câu Sếp nói, rồi mới tới chỗ AI lỡ ghi trong tên */
+    function repairEvent(act, text, ctx) {
+        const has = { date: Core.validISODate(String(act.date || '').slice(0, 10)), time: !!Core.parseTime(act.time) }, a = { ...act, title: cleanTitle(act.title) };
+        if (has.date && has.time) return a;
+        const w = when(trim(text), ctx), said = !w.bad, raw = String(act.title || ''), d = raw.match(/date["']?\s*[:=]\s*["']?(\d{4}-\d{2}-\d{2})/iu), t = raw.match(/time["']?\s*[:=]\s*["']?(\d{1,2}:\d{2})/iu);
+        if (!has.date) a.date = said && w.date || (d && Core.validISODate(d[1]) && d[1] >= ctx.today ? d[1] : '');
+        if (!has.time) a.time = said && w.time || (t && Core.parseTime(t[1])) || '';
+        return a;
+    }
     function command(raw, ctx) {
         const people = ctx.people || []; let m, give = null;
         const vow = body => {
@@ -172,13 +197,13 @@
             return { do: 'add', act: { type: 'create_task', title: tidyTitle(v.title), promisedTo: v.promisedTo, dueDate: w.date || (w.time ? ctx.today : ''), deadline: w.time || (w.date && PART[w.part]) || '', category: 'Cá nhân' } };
         }
         if ((m = raw.match(R_EVENT))) {
-            const w = when(m[1], ctx); if (w.bad || !w.time && w.dur) return null;
+            const w = when(forMe(m[1], people), ctx); if (w.bad || !w.time && w.dur) return null;
             if (w.time && !w.date && w.time > ctx.now) w.date = ctx.today;
             const late = !!w.time && w.date === ctx.today && w.time < ctx.now; if (late) w.time = '';   // giờ đã qua: hỏi lại
             let title = w.rest, location = ''; const l = title.match(/^(.+?) (?:ở|tại) (.+)$/iu); if (l) { title = l[1]; location = cap(l[2]); }
             title = tidyTitle(title); if (!title || /^(?:Họp|Hẹn|Gặp)?$/.test(title) || /^(?:Với|Cho|Để)(?: |$)/.test(title)) { if (!/^(?:Với) /.test(title)) return null; title = 'Hẹn ' + title.charAt(0).toLowerCase() + title.slice(1); }
             const act = { type: 'create_event', title, date: w.date, time: w.time, duration: w.dur || 60, location };
-            return w.time && w.date ? { do: 'add', act } : { do: 'slot', act, part: w.part, late };   // chỉ thiếu ngày hoặc giờ: hỏi lại ngay, không cần AI
+            return w.time && w.date ? { do: 'add', act } : { do: 'slot', act, part: w.part || w.meal || '', late };   // chỉ thiếu ngày hoặc giờ: hỏi lại ngay, không cần AI
         }
         if ((m = raw.match(R_TASK)) && !(give = m[1].match(R_GIVE))) {
             const w = when(m[1], ctx); if (w.bad || w.date === ctx.today && w.time && w.time < ctx.now) return null;
@@ -299,7 +324,7 @@
         return { text: cap(a.p), ask: a.s < .8 || a.low < .5 || !!(a.n && a.s < 1) || RISKY.has(a.p), was: s };
     }
 
-    const calc = { understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
+    const calc = { cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
     if (typeof module !== 'undefined' && module.exports) { module.exports = calc; return; }
     root.ThuKyLocal = calc;
 })(typeof window !== 'undefined' ? window : globalThis);

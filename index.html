@@ -3722,8 +3722,9 @@ SỬA MỤC ĐÃ CÓ: dùng đúng mã đứng đầu mục ở trên (T1, E2, D
 1. Giao việc cho người khác ("giao cho @Hùng...", "nhờ Lan...") -> type="create_delegation": assignee (tên không có @), title, dueDate (YYYY-MM-DD), priority (high|medium|low), channel (Zalo|Email), content (ghi chú cam kết nếu có).
 1b. ${settings.userTitle} TỰ HỨA hoặc nhận làm gì cho người khác ("anh hứa gửi Lan...", "anh nhận với Hùng sẽ...") -> type="create_task" với promisedTo = tên người được hứa, title = việc ${settings.userTitle} phải làm, dueDate = hạn đã hứa. KHÔNG dùng create_delegation cho trường hợp này.
 2. Việc cá nhân -> type="create_task": title, category (Tín dụng/Dự án | Nội bộ | Cá nhân | Khẩn cấp), priority, dueDate (YYYY-MM-DD nếu xác định được), deadline (giờ/ghi chú ngắn, VD "17:00").
-3. Lịch họp/sự kiện -> type="create_event": title, date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.
+3. Lịch họp/sự kiện -> type="create_event": title (tên ngắn 2 đến 10 chữ), BẮT BUỘC có date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.
 4. Ghi chú/biên bản -> type="create_note": title, content.
+Mỗi trường chỉ ghi GIÁ TRỊ CUỐI CÙNG. Tuyệt đối không ghi suy luận, phương án, trích lời Sếp hay tên trường khác vào title.
 ${memoryPromptBlock()}${memoryInstructionBlock()}
 TRỢ LÝ ĐA NĂNG: ngoài quản lý công việc, hãy trả lời ĐẦY ĐỦ mọi câu hỏi khác như một chuyên gia (kiến thức chung, tài chính – đầu tư, tín dụng ngân hàng, pháp luật, sức khỏe, nấu ăn, học tập, dịch thuật, viết email/văn bản, tính toán, lên kế hoạch...). Không từ chối vì "ngoài phạm vi"; không lái câu trả lời về lịch/công việc khi không được hỏi. Câu cần phân tích sâu thì trả lời có cấu trúc (kết luận trước, rồi gạch đầu dòng).
 Quy đổi mốc tương đối theo lịch 8 ngày ở trên ("sáng mai" = 09:00 ngày mai, "chiều nay" = 14:00 hôm nay, "cuối tuần" = Thứ Sáu tuần này nếu là hạn chót). Một câu có thể sinh nhiều action.
@@ -3758,15 +3759,15 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                             type: { type: "STRING", enum: ["create_task", "create_event", "create_note", "create_delegation", "update", "complete", "reopen", "delete"] },
                                             ref: { type: "STRING" },
                                             repeat: { type: "STRING", enum: ["none", "daily", "weekdays", "weekly", "biweekly", "monthly"] },
-                                            title: { type: "STRING" },
+                                            date: { type: "STRING", description: "YYYY-MM-DD" },
+                                            time: { type: "STRING", description: "HH:MM" },
+                                            title: { type: "STRING", description: "Tên ngắn, 2 đến 10 chữ, không kèm giải thích" },
                                             assignee: { type: "STRING" },
                                             promisedTo: { type: "STRING" },
                                             dueDate: { type: "STRING" },
                                             category: { type: "STRING" },
                                             priority: { type: "STRING" },
                                             deadline: { type: "STRING" },
-                                            date: { type: "STRING" },
-                                            time: { type: "STRING" },
                                             duration: { type: "INTEGER" },
                                             location: { type: "STRING" },
                                             channel: { type: "STRING" },
@@ -3791,8 +3792,9 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     appendChatMessage('ai', raw); return true;
                 }
                 if (opt.replay) showUser(); else ThuKyOutbox.forget(userText);
-                const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg, chat: true });
+                const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg, chat: true, fill: !opt.replay && !currentImg });
                 const badges = [...done.badges, ...applyMemoryOps(parsed)];
+                if (!done.say && !badges.length && !parsed.webSearch && !parsed.weatherPlace && ThuKyCommands.emptyClaim(parsed.reply, promptText)) done.say = `Dạ em chưa ghi hay đổi được gì từ câu này ạ. ${settings.userTitle} nói lại giúp em, có tên, ngày và giờ nhé.`;
                 if (done.say) {   // có mục chưa làm được hoặc cần chọn → nói đúng sự thật, bỏ lời hứa của AI
                     appendChatMessage('ai', done.say, badges, true, null, { txId: done.txId, ask: done.ask });
                     if (settings.autoSpeak && !talking) speakText(done.say);
@@ -5381,9 +5383,9 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=efbcc546"></script>
-    <script src="js/local.js?v=cb583b41"></script>
-    <script src="js/commands.js?v=c92f7c04"></script>
+    <script src="js/voice.js?v=d652829d"></script>
+    <script src="js/local.js?v=2182eb84"></script>
+    <script src="js/commands.js?v=1f0cb3a3"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
     <script src="js/planner.js?v=a4c2482c"></script>
     <script src="js/office.js?v=9682aa84"></script>

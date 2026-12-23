@@ -175,11 +175,19 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         return COLL[target.k].get().filter(r => r.id !== target.id && (!live || open(r)) && score(r, text) >= s).slice(0, 4);
     }
     /** Trả về {badges, txId, say, ask}. say: câu phải nói thay cho lời AI (khi có việc chưa làm được). */
-    function apply(actions, text, { allowEdits = true, before: first = null, chat = false } = {}) {
+    function apply(actions, text, { allowEdits = true, before: first = null, chat = false, fill = chat } = {}) {
         const before = snapshot(), badges = first ? first() : [], problems = [], held = [];
         let choice = null;
-        actions = Array.isArray(actions) ? actions.filter(Boolean) : [];
-        const ready = [];
+        actions = (Array.isArray(actions) ? actions.filter(Boolean) : []).map(a => a.title ? { ...a, title: Local.cleanTitle(a.title), said: a.title } : a);
+        const ready = [], made = actions.filter(a => !EDIT.has(a.type)); let slot = null;
+        if (chat) made.forEach((a, i) => {
+            if (!a.title) { problems.push('Em chưa rõ tên mục cần ghi'); return; }
+            if (a.type !== 'create_event') return;
+            if (fill && actions.length === 1) made[i] = a = Local.repairEvent({ ...a, title: a.said }, text, localCtx());
+            const date = normalizeISODate(a.date), time = normalizeTime(a.time); if (date && time) return;
+            made[i] = null;   // chưa đủ ngày giờ: chưa đặt, và phải nói thật
+            if (!slot && actions.length === 1) slot = { act: { duration: 60, location: '', ...a, date, time } }; else problems.push(`Em chưa đặt lịch "${a.title}" vì chưa rõ ${date ? 'giờ' : time ? 'ngày' : 'ngày giờ'}`);
+        });
         actions.filter(a => EDIT.has(a.type)).forEach(a => {
             if (!allowEdits) { problems.push('Lệnh sửa hoặc xóa lấy từ ảnh thì em không tự làm, Sếp nói trực tiếp giúp em'); return; }
             const ref = refs.get(String(a.ref || '').toUpperCase().trim()), rec = ref && COLL[ref.k].get().find(r => r.id === ref.id);
@@ -193,11 +201,12 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         });
         const many = ready.length >= 3;
         ready.forEach(op => { if (op.type === 'delete' || many) held.push(op); else badges.push(run(op)); });
-        badges.push(...applyAIActions(actions.filter(a => !EDIT.has(a.type))));
+        badges.push(...applyAIActions(made.filter(Boolean)));
         const clash = clashes(before.E); clash.forEach(c => badges.push(`⚠ ${c.text}`));
         const txId = finish(before, badges);
         problems.forEach(p => badges.push('❓ ' + p + '.'));
         let ask = null;
+        if (slot) return { badges, txId, say: askSlot(slot).reply, ask };
         if (choice) ask = askChoice(choice); else if (held.length) ask = askConfirm(held); else if (chat && clash.length === 1 && !problems.length) expect(ask = askClash(clash[0]));
         const say = [badges.length && (ask || problems.length) ? badges.map(b => b.replace(/^\S+\s/, '')).join('. ') + '.' : '', ask ? ask.say : ''].filter(Boolean).join('\n');
         return { badges, txId, say: ask || problems.length ? say : '', ask };
@@ -459,5 +468,8 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     /** Chờ câu trả lời bằng lời cho một câu hỏi có sẵn lựa chọn */
     function expect(ask) { if (ask?.options?.some(o => o.re || o.yes) || ask?.options?.length > 1) pending = { kind: 'quick', at: Date.now(), options: ask.options, no: ask.no }; }
 
-    window.ThuKyCommands = { buildContext, apply, transact, undo, handleLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
+    /** AI nói "đã đặt, đã ghi…" cho một câu lệnh mà app không có gì thay đổi → không được nói như vậy */
+    const CLAIM = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|thêm|tạo|lên lịch|ghi|lưu|giao|dời|đổi|chuyển|xóa|xoá|hủy|huỷ|đánh dấu|cập nhật)(?!\p{L})/iu, ORDER = /^(?:đặt|thêm|tạo|lên|xếp|ghi|lưu|giao|nhờ|nhắc|dời|đổi|chuyển|hoãn|lùi|đẩy|xóa|xoá|hủy|huỷ|bỏ|đánh dấu)(?!\p{L})/iu;
+    const emptyClaim = (reply, text) => CLAIM.test(reply) && ORDER.test(Local.trim(text));
+    window.ThuKyCommands = { emptyClaim, buildContext, apply, transact, undo, handleLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
 })();
