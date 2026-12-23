@@ -34,3 +34,8 @@ test('tin cuối ngày', () => {
     const t = S.eveningText({ date, tasks: [{ title: 'A', status: 'done', completedAt: '2026-12-23T03:00:00Z' }, { title: 'B', status: 'todo', dueDate: date }], events: [E('Họp', '2026-12-24', '09:00')] });
     assert.match(t, /xong 1 việc: "A"/); assert.match(t, /Còn dở 1 việc: "B"/); assert.match(t, /Mai có 1 lịch, sớm nhất 09:00/); assert.equal(S.eveningText({ date }), '');
 });
+test('làm ngầm: việc nào tra mạng, việc nào hỏi dữ liệu trong app', () => {
+    for (const t of ['tra giá vàng hôm nay rồi báo anh', 'tìm quán ăn ngon ở Cầu Giấy rồi báo anh nhé', 'tìm hiểu lịch nghỉ Tết 2027 rồi báo anh', 'tìm hiểu lịch sử ngân hàng rồi báo anh', 'so sánh lãi suất các ngân hàng xong báo anh']) assert.ok(S.needsWeb(S.jobIn(t)), t);
+    for (const t of ['tổng hợp việc tuần này rồi báo anh', 'phân tích lịch tuần sau rồi báo anh', 'tìm ghi chú về Lan rồi báo anh', 'liệt kê các việc quá hạn rồi báo anh', 'tổng hợp cuộc họp hôm qua rồi báo anh']) assert.equal(S.jobIn(t), '', t);
+    assert.equal(S.needsWeb('soạn bài phát biểu tất niên'), false); assert.equal(S.needsWeb('soạn bài về quy định mới nhất của thẻ'), true); assert.equal(S.needsWeb('viết lời chúc giáng sinh'), false);
+});

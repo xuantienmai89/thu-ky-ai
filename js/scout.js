@@ -93,10 +93,14 @@
     }
     /** "tìm hiểu lãi suất huy động rồi báo anh" → nội dung việc; không phải thì '' */
     function jobIn(text) {
-        const m = nfc(text).trim().replace(/[.!]+$/, '').match(/^(?:(?:em|orion|em ơi|orion ơi),? )?(?:(?:hãy|giúp anh|giúp tôi) )?((?:tìm hiểu|nghiên cứu|soạn|viết|tổng hợp|phân tích|so sánh|lập|chuẩn bị|liệt kê) .{6,}?),? (?:rồi|xong|khi nào xong|xong rồi)(?: thì)? (?:(?:báo|nhắn)(?: lại)?(?: cho)? (?:anh|tôi|sếp|mình)|(?:lưu|để|cất|bỏ)(?: lại)?(?: vào)? sổ tay)(?: (?:nhé|nha|sau|em|cho anh))*$/iu);
-        return m ? m[1].trim() : '';
+        const m = nfc(text).trim().replace(/[.!]+$/, '').match(/^(?:(?:em|orion|em ơi|orion ơi),? )?(?:(?:hãy|giúp anh|giúp tôi) )?((?:tìm hiểu|nghiên cứu|tra cứu|tra google|tra|tìm|soạn|viết|tổng hợp|phân tích|so sánh|lập|chuẩn bị|liệt kê) .{6,}?),? (?:rồi|xong|khi nào xong|xong rồi)(?: thì)? (?:(?:báo|nhắn)(?: lại)?(?: cho)? (?:anh|tôi|sếp|mình)|(?:lưu|để|cất|bỏ)(?: lại)?(?: vào)? sổ tay)(?: (?:nhé|nha|sau|em|cho anh))*$/iu);
+        return m && !OWN.test(m[1]) ? m[1].trim() : '';
     }
-    const calc = { KINDS, scan, mismatch, eveningText, command, jobIn };
+    /** Hỏi về dữ liệu trong app thì không phải việc làm ngầm: đi đường thường, nơi AI đọc được lịch và việc */
+    const OWN = /(?<!\p{L})(?:lịch(?! (?:sử|nghỉ|thi|chiếu|cúp|tàu|bay))|(?:các |những |mấy )?(?:công )?việc (?:của|tuần|tháng|hôm|đã|anh|tôi|quá|trễ|còn|chưa|gấp)|cuộc họp|biên bản|sổ tay|ghi chú|lời hứa)(?!\p{L})/iu;
+    /** Việc nào cần tra mạng: tìm hiểu thì luôn tra; soạn, viết thì chỉ khi cần thông tin mới */
+    const needsWeb = t => /^(?:tìm|nghiên cứu|tra|tổng hợp|phân tích|so sánh|liệt kê)(?!\p{L})/iu.test(nfc(t)) || /(?<!\p{L})(?:mới nhất|hiện nay|hiện tại|trên mạng|giá|lãi suất|tỷ giá|tin tức|thời sự|quy định|thông tư|nghị định|luật|số liệu|thị trường)(?!\p{L})/iu.test(nfc(t));
+    const calc = { KINDS, scan, mismatch, eveningText, command, jobIn, needsWeb };
     if (node) { module.exports = calc; return; }
 
     // ---------- Từ đây dùng dữ liệu và giao diện của app ----------
@@ -176,22 +180,27 @@
 
     // ---------- Làm ngầm ----------
     let busy = false;
+    const canWeb = () => settings.webSearch !== 'off' && hasGeminiAccess(), NOT_WEB = 'Lần này em chưa tra được mạng, đây là hiểu biết sẵn có của em.';
     async function work() {
         const s = load(), j = s.jobs.find(x => !x.done && (x.next || 0) <= Date.now()); if (busy || !j || !idle() || navigator.onLine === false || !hasAIAccess()) return;
-        busy = true; let text = '', err = null;
+        busy = true; let text = '', err = null, web = null; const wanted = canWeb() && needsWeb(j.text);
         try {
-            const res = await callGeminiAPI({
+            if (wanted) try { web = await webSearchAnswer(j.text, '', { report: true }); } catch (e) { if (!/HTTP (?:400|403|404|429)/.test(e.message) && (j.tries || 0) < 2) throw e; }   // lỗi tạm thời: lát nữa tra lại; key không được tra: làm bằng hiểu biết sẵn có
+            if (web?.text) text = web.text;
+            else { const res = await callGeminiAPI({
                 systemInstruction: { parts: [{ text: `Bạn là Orion, thư ký riêng của ${settings.userTitle || 'Sếp'}. Làm trọn việc được giao bằng tiếng Việt, gọn, dùng được ngay: ý chính trước, rồi chi tiết có gạch đầu dòng. Bạn KHÔNG tra được internet: số liệu thay đổi theo thời gian (giá, lãi suất, quy định mới) thì nói rõ cần kiểm tra lại, tuyệt đối không bịa số hay nguồn. Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.` }] },
                 contents: [{ role: 'user', parts: [{ text: j.text }] }]
             }, 1, { quiet: true });
-            text = getAIText(res) || '';
+            text = getAIText(res) || ''; }
         } catch (e) { err = e; }
         busy = false; let gone = false;
         put(z => { const k = z.jobs.find(x => x.id === j.id); if (!k) { gone = true; return; } if (text) { k.done = Date.now(); k.ok = true; } else { k.tries = (k.tries || 0) + 1; k.next = Date.now() + 60000 * 2 ** k.tries; if (k.tries >= 4) { k.done = Date.now(); k.ok = false; } } });
         if (gone) return;
         if (text) {
-            const title = cut(j.text.charAt(0).toUpperCase() + j.text.slice(1)); addNoteItem({ title, content: text, tags: 'Orion làm' }); const id = notes[0].id, say = `Em làm xong "${title}", để trong Sổ tay rồi ạ.`;
-            if (root.ThuKyVoice.active) root.ThuKyVoice.remind(say); else { post(say, { ask: { voice: true, say: '', options: [{ label: 'Mở xem', run: () => { switchWorkspaceTab('notes'); openNoteEditorById(id); } }] } }); showToast('✅ ' + say, 'success'); }
+            const title = cut(j.text.charAt(0).toUpperCase() + j.text.slice(1)); const ok = !!web?.searched, blind = needsWeb(j.text) && !ok, sources = ok ? web.sources : [];
+            text = text.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').trim();
+            addNoteItem({ title, content: (blind ? `⚠️ ${NOT_WEB} Sếp kiểm tra lại số liệu trước khi dùng.\n\n` : '') + text, tags: 'Orion làm', sources }); const id = notes[0].id, say = `Em làm xong "${title}"${ok ? `, có tra Google, ${sources.length} nguồn` : ''}, để trong Sổ tay rồi ạ.${blind ? ' ' + NOT_WEB : ''}`;
+            if (root.ThuKyVoice.active) root.ThuKyVoice.remind(say); else { post(say, { sources, searchHtml: ok ? web.searchHtml : '', ask: { voice: true, say: '', options: [{ label: 'Mở xem', run: () => { switchWorkspaceTab('notes'); openNoteEditorById(id); } }] } }); showToast('✅ ' + say, 'success'); }
             if (document.hidden && settings.meetingNotify) root.ThuKyRemind.notify('Orion làm xong', say, j.id);
         } else if (load().jobs.find(x => x.id === j.id)?.done) post(`Em thử mấy lần mà chưa làm được "${cut(j.text)}" (${err?.message || 'AI không trả lời'}). Sếp giao lại giúp em sau nhé.`);
     }
@@ -206,7 +215,7 @@
         }
         const job = jobIn(text); if (!job || !hasAIAccess() || Core.isSensitive(text)) return null;   // có thông tin nhạy cảm: đi đường thường để được hỏi trước khi gửi AI
         put(z => { z.jobs.push({ id: uid('j'), text: job, at: Date.now() }); }); setTimeout(work, 1500);
-        return { reply: 'Dạ em nhận rồi. Sếp cứ làm việc khác, xong em báo và để trong Sổ tay ạ. Sếp giữ app mở giúp em, đóng app thì lần mở sau em làm tiếp.' };
+        return { reply: `Dạ em nhận rồi${needsWeb(job) ? canWeb() ? ', em sẽ tra Google' : '. Hiện em không tra mạng được nên chỉ làm bằng hiểu biết sẵn có' : ''}. Sếp cứ làm việc khác, xong em báo và để trong Sổ tay ạ. Sếp giữ app mở giúp em, đóng app thì lần mở sau em làm tiếp.` };
     }
     const tick = () => { try { speakFirst(); } catch (e) { console.warn('scout', e); } work(); };
     function init() { setTimeout(tick, 3000); setInterval(tick, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 1500); }); }

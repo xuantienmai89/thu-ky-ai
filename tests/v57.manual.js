@@ -25,7 +25,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
     await p.click('#btn-mic'); await p.waitForTimeout(900); ok(/^nói,mic/.test(await G(() => __log.join())), 'từ lượt hai vẫn có tiếng "Dạ" lót: ' + await G(() => __log.join())); await G(() => __rec.stop()); await p.waitForTimeout(700); await clear();
     for (const [code, re, name] of [['not-allowed', /chưa cho phép/, 'chưa cho phép'], ['service-not-allowed', /tắt Đọc chính tả/, 'tắt Đọc chính tả'], ['audio-capture', /đang bận/, 'micrô bận']]) {
         await G(c => { __err = c; }, code); await p.click('#btn-mic'); await p.waitForTimeout(900); ok(re.test(await toast()), 'báo đúng nguyên nhân: ' + name);
-        if (code === 'audio-capture') { await p.screenshot({ path: '/tmp/v57-mic.png' }); await p.locator('#toast-container').getByText('Chép lỗi').click(); await p.waitForTimeout(50); ok(/Orion v5\.7[\s\S]*mic báo lỗi audio-capture/.test(await G(() => window.__clip)), 'nút Chép lỗi'); }
+        if (code === 'audio-capture') { await p.screenshot({ path: '/tmp/v57-mic.png' }); await p.locator('#toast-container').getByText('Chép lỗi').click(); await p.waitForTimeout(50); ok(/Orion v5\.\d[\s\S]*mic báo lỗi audio-capture/.test(await G(() => window.__clip)), 'nút Chép lỗi'); }
         await G(() => { __err = ''; }); await clear();
     }
     await p.click('#btn-mic'); await p.waitForTimeout(100); ok(/^mic trong cú chạm/.test(await G(() => __log.join())), 'sau khi bị từ chối, chạm lại là hỏi quyền ngay'); await G(() => __rec.stop()); await p.waitForTimeout(700);
