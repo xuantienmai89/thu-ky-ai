@@ -17,7 +17,7 @@ const FAKE = () => {
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
     const sent = [], drive = { files: [], log: [] }; let reply = () => ({ reply: 'Dạ vâng ạ.' }), reject400 = false;
     async function open(seed) {
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
         await ctx.route(u => !u.href.startsWith('http://localhost:8124'), async rt => {
             const q = rt.request(), u = decodeURIComponent(q.url());
             if (u.includes('generativelanguage')) { const body = q.postDataJSON(); sent.push(body); if (reject400 && body.generationConfig?.thinkingConfig) return rt.fulfill({ status: 400, json: { error: { message: 'thinking unsupported' } } }); return rt.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(reply(body)) }] }, finishReason: 'STOP' }] } }); }

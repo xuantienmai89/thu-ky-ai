@@ -139,6 +139,7 @@
         const top = topTasks(); if (top.length) row(bd, '⭐ ' + top.map(t => (open(t) ? '' : '✓ ') + t.title).join('  ·  '), 'Việc chính hôm nay');
         const next = ev.find(e => mins(e.time) + (e.duration || 60) > mins(now));
         if (next) row(bd, `${next.time} ${next.title}`, next.location || 'Lịch họp kế tiếp', btn('Chuẩn bị', () => ThuKyOffice.prep(next)));
+        root.ThuKyScout?.card(bd);
         late.slice(0, 3).forEach(t => row(bd, t.title, `${promise(t)}Quá hạn ${Math.abs(getDaysDiff(t.dueDate))} ngày`, btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         due.slice(0, 3).forEach(t => row(bd, t.title, promise(t) + 'Hạn hôm nay' + (t.deadline ? ' ' + t.deadline : ''), btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         [...new Set(chase.map(d => d.assignee))].slice(0, 3).forEach(n => row(bd, `${n}: ${chase.filter(d => d.assignee === n).length} việc cần đôn đốc`, '', btn('Nhắn nhắc', () => chaseSheet(n))));
@@ -327,8 +328,8 @@
     }
     /** Nội dung nhắc 7h45 trên Google Calendar: chỉ có SỐ LƯỢNG, không có tên việc. */
     function digest(date) {
-        const e = events.filter(x => x.date === date).length, d = tasks.filter(t => open(t) && t.dueDate === date).length, l = tasks.filter(t => open(t) && t.dueDate && t.dueDate < date).length, c = delegations.filter(x => open(x) && x.dueDate <= date).length;
-        return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
+        const e = events.filter(x => x.date === date).length, d = tasks.filter(t => open(t) && t.dueDate === date).length, l = tasks.filter(t => open(t) && t.dueDate && t.dueDate < date).length, c = delegations.filter(x => open(x) && x.dueDate <= date).length, w = root.ThuKyScout?.countFor(date) || 0;
+        return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`, w && `${w} lịch nên xem lại`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
     }
     function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) saveAllData(); } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }
     root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handleLocal, digest, chaseText, closeSheet, ui: { sheet, btn, acts, head, row, change, done, findPerson, related } };

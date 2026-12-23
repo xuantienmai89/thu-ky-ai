@@ -5,6 +5,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
 ## Có gì mới ở v5.6
+- **Orion tự soi** (`js/scout.js`): báo lịch có tên và ngày giờ mâu thuẫn, trùng giờ, hai nơi sát giờ, giờ lạ, thiếu địa điểm, lời hứa mai tới hạn, việc giao im ắng, rằm và mùng 1. Hiện trong thẻ Hôm nay, có nút Sửa và Bỏ qua. Hỏi "có gì cần để mắt không".
+- **Nhắn trước**: buổi sáng, 30 phút trước họp (kèm những gì đã chốt lần trước), cuối ngày. Nói "đừng báo rằm nữa" hay "đừng tự báo nữa" để tắt. Chỉ khi app đang mở; tin 7h45 trên Google Calendar có thêm số lịch nên xem lại.
+- **Làm ngầm**: "tìm hiểu X rồi báo anh" thì Orion tự làm bằng AI, cất vào Sổ tay rồi báo.
 - **Trò chuyện nhanh hơn**: đặt lịch mà thiếu ngày hoặc giờ ("đặt lịch sáng mai ăn sáng với Lan") thì Orion hỏi "Mấy giờ ạ?" ngay trên máy, không qua AI. AI trả lời quá 12 giây thì thử lại một lần, vẫn chậm thì giữ câu đó để làm sau, không treo ở "Em đang nghĩ…".
 
 ## Có gì mới ở v5.5

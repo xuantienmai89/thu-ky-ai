@@ -14,7 +14,7 @@ const FAKE = () => {
 (async () => {
     await new Promise(r => srv.listen(8131, r));
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), sent = [], errs = [];
-    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
     await ctx.route(u => !u.href.startsWith(U), rt => { if (!rt.request().url().includes('generativelanguage')) return rt.abort(); sent.push(rt.request().postDataJSON()); return rt.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Dạ vâng ạ.' }) }] }, finishReason: 'STOP' }] } }); });
     await ctx.addInitScript(FAKE); await ctx.addInitScript(() => localStorage.setItem('thuky_gemini_api_key', 'KEY'));
     await ctx.clock.install({ time: new Date('2026-12-23T11:18:00+07:00') });
