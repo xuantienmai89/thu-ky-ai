@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.7
+- Hiểu thêm cách nói giờ (`js/local.js`): "họp chi nhánh 14h-15h30 ngày mai", "nhắc anh sau 2 tiếng uống thuốc".
+- "Cả ngày mai" không còn bị ghi thành tên lịch cụt chữ; câu này để AI xếp.
+
 ## Có gì mới ở v7.6
 - **Nói gọn hơn mà không phải chờ AI** (`js/local.js`): "mai 9h họp với phòng tín dụng", "mai nhớ nộp tiền điện", "10 phút nữa nhắc anh tắt bếp", "họp 2 tiếng với Lan 9 giờ sáng thứ ba". Đã có lịch đúng giờ đó thì để AI xem, không đặt trùng.
 - Sửa lỗi cắt tên việc: "rà soát nợ quá hạn" từng thành "Rà soát nợ quá"; "vay ngắn hạn", "quá hạn 90 ngày" cũng vậy.

@@ -176,6 +176,11 @@ test('v7.6: nói buổi mà buổi đó đang trôi qua thì không đặt giờ
     for (const [now, want] of [['10:00', '14:00'], ['14:00', '14:30'], ['16:20', '17:00'], ['17:20', '']]) assert.equal(luc('nhắc anh chiều nay gọi Nam', now), want, now);
     assert.equal(luc('nhắc anh sáng nay gọi Nam', '15:00'), ''); assert.equal(luc('nhắc anh chiều mai gọi Nam', '16:20'), '14:00');
 });
+test('v7.7: "14h-15h30", "sau 2 tiếng"; "cả ngày" thì để AI', () => {
+    const e = u('đặt lịch họp chi nhánh 14h-15h30 ngày mai').act; assert.deepEqual([e.title, e.date, e.time, e.duration], ['Họp chi nhánh', '2026-12-24', '14:00', 90]); assert.equal(u('đặt lịch họp với Lan 9h - 10h sáng mai').act.duration, 60);
+    const t = u('nhắc anh sau 2 tiếng uống thuốc').act; assert.deepEqual([t.title, t.dueDate, t.deadline], ['Uống thuốc', '2026-12-23', '12:00']); assert.equal(u('đặt lịch họp với Lan sau 2 giờ chiều mai').act.time, '14:00');
+    assert.equal(u('đặt lịch tiếp đoàn kiểm tra cả ngày mai'), null);
+});
 test('v7.6: câu gọn đủ ý thì hiểu luôn; câu kể chuyện thì để AI', () => {
     const a = t => { const r = u(t); return r?.act ? [r.act.type.slice(7), r.act.title, r.act.dueDate || r.act.date, r.act.deadline || r.act.time, r.act.duration || ''].join('|') : null; };
     for (const [t, want] of [['mai 9h họp với phòng tín dụng', 'event|Họp với phòng tín dụng|2026-12-24|09:00|60'], ['họp 2 tiếng với ban giám đốc 9 giờ sáng thứ ba', 'event|Họp với ban giám đốc|2026-12-29|09:00|120'], ['chiều thứ 6 đi gặp khách ở Cầu Giấy lúc 2 giờ rưỡi', 'event|Đi gặp khách|2026-12-25|14:30|60'], ['mai nhớ nộp tiền điện', 'task|Nộp tiền điện|2026-12-24||'], ['nhớ mua quà cho Lan tối nay', 'task|Mua quà cho Lan|2026-12-23|20:00|'], ['10 phút nữa nhắc anh tắt bếp', 'task|Tắt bếp|2026-12-23|10:10|'], ['sáng mai nhắc tôi gọi Hùng', 'task|Gọi Hùng|2026-12-24|09:00|']]) assert.equal(a(t), want, t);
