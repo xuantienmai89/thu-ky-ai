@@ -7,7 +7,7 @@
     'use strict';
     const KEY = 'thuky_outbox', MAX = 40, OLD = 12 * 3600e3;
     const load = () => { try { const l = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(l) ? l.filter(x => x && typeof x.text === 'string') : []; } catch (e) { return []; } };
-    const save = l => { try { l.length ? localStorage.setItem(KEY, JSON.stringify(l)) : localStorage.removeItem(KEY); } catch (e) { /* bộ nhớ đầy */ } window.ThuKyPlanner?.renderCard(); };
+    const save = l => { load().forEach(x => { if (x.ref && !l.some(y => y.id === x.id)) window.ThuKyInbox?.finish(x.ref); }); try { l.length ? localStorage.setItem(KEY, JSON.stringify(l)) : localStorage.removeItem(KEY); } catch (e) { /* bộ nhớ đầy */ } window.ThuKyPlanner?.renderCard(); };
     /** net: mất mạng · busy: máy chủ bận hoặc hết hạn mức tạm thời · fix: phải sửa trong Cài đặt */
     function reasonOf(err) {
         const m = String(err?.message || ''), code = +(m.match(/HTTP (\d+)/) || [])[1];
@@ -18,7 +18,7 @@
     const WHY = { net: 'đang không có mạng', busy: 'AI đang bận, trả lời quá chậm hoặc tạm hết lượt', fix: 'Gemini từ chối, cần xem lại trong Cài đặt' };
     let running = false;
     /** Câu nói với Siri (js/inbox.js): làm ngay khi được, tính theo lúc nói */
-    function add(text, at, from) { save([...load(), { id: uid('q'), text, at, from, reason: 'net', tries: 0, next: 0 }].slice(-MAX)); setTimeout(flush, 300); }
+    function add(text, at, from, ref) { save([...load(), { id: uid('q'), text, at, from, ref, reason: 'net', tries: 0, next: 0 }].slice(-MAX)); setTimeout(flush, 300); }
     function hold(text, err) {
         const reason = reasonOf(err), id = uid('q'), l = load().filter(x => x.text !== text);
         l.push({ id, text, at: Date.now(), reason, tries: 1, next: Date.now() + (reason === 'busy' ? 90e3 : 15e3) });

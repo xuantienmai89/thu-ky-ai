@@ -21,9 +21,9 @@ const IP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     }
     const dt = await may('điện thoại', { userAgent: IP, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     // Siri: nói lúc app đóng, mở app là làm, không cần AI với câu máy hiểu được
-    G.phimTat({}, 'đặt lịch họp phòng tín dụng 9 giờ sáng mai'); await dt.mo();
+    ok(/sẽ nhắc lúc 09:00/.test(G.phimTat({}, 'đặt lịch họp phòng tín dụng 9 giờ sáng mai')) && G.live().some(e => /^tkn/.test(e.id)), 'chưa mở app đã có nhắc tạm trên lịch'); await dt.mo();
     ok(await dt.until(() => events.some(e => /họp phòng tín dụng/i.test(e.title) && e.time === '09:00' && e.date === getOffsetDateISO(1))), 'câu Siri thành lịch họp 9 giờ mai'); ok(await dt.until(() => /nhắn qua Siri/.test(document.getElementById('toast-container').textContent)), 'báo đã làm câu Siri');
-    ok(await dt.G(() => chatHistory.some(m => /họp phòng tín dụng/i.test(m.text) && m.role === 'user')), 'câu nói hiện trong khung chat'); ok(!hoi.length, 'không tốn lượt AI'); await dt.shot('v74a');
+    ok(await dt.G(() => chatHistory.some(m => /họp phòng tín dụng/i.test(m.text) && m.role === 'user')), 'câu nói hiện trong khung chat'); ok(!hoi.length, 'không tốn lượt AI'); for (let i = 0; i < 40 && G.live().some(e => /^tkn/.test(e.id)); i++) await dt.p.waitForTimeout(150); ok(!G.live().some(e => /^tkn/.test(e.id)), 'app xếp xong thì gỡ nhắc tạm'); await dt.shot('v74a');
     await dt.mo(); await dt.p.waitForTimeout(3200); ok(await dt.G(() => events.filter(e => /họp phòng tín dụng/i.test(e.title)).length) === 1, 'mở lại app: không làm lần hai');
     // Để qua đêm: không tự làm, hỏi lại
     await dt.G(() => ThuKyOutbox.add('chiều nay gọi chị Lan', Date.now() - 13 * 3600e3, 'siri')); await dt.p.waitForTimeout(700); ok(/câu nhắn qua Siri[\s\S]*đã lâu, Sếp còn cần không/.test(await dt.p.innerText('#pl-today')), 'câu để quá 12 giờ thì hỏi lại'); await dt.G(() => ThuKyOutbox.list().forEach(x => ThuKyOutbox.remove(x.id)));

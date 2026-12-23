@@ -10,6 +10,7 @@ function google({ old = false } = {}) {
     const put = (k, v) => { assert.ok(Buffer.byteLength(v) <= 9216, 'ô quá 9 KB'); props[k] = String(v); assert.ok(size() <= 500 * 1024, 'kho quá 500 KB'); };
     const P = { getProperty: k => props[k] ?? null, getProperties: () => ({ ...props }), getKeys: () => Object.keys(props), setProperty: put, setProperties: o => { if (box.cut) { const k = Object.keys(o)[0]; put(k, o[k]); throw new Error('đứt giữa chừng'); } Object.entries(o).forEach(([k, v]) => put(k, v)); }, deleteProperty: k => { delete props[k]; } };
     const cal = (url, o) => {
+        if (box.calDown) return [500];
         const p = decodeURIComponent(url.split('/calendar/v3')[1]), m = p.match(/^\/calendars\/([^/]+)\/events(?:\/(.+))?$/), b = o.payload ? JSON.parse(o.payload) : null; box.calls.push(o.method + ' ' + p);
         if (p.startsWith('/users/me')) return [200, { items: Object.keys(cals).map(id => ({ id, summary: 'Thư Ký' })) }];
         const c = m && cals[m[1]]; if (!c) return [404];
@@ -19,6 +20,7 @@ function google({ old = false } = {}) {
     };
     const g = { JSON, String, Math, Date, Object, PropertiesService: { getScriptProperties: () => P }, LockService: { getScriptLock: () => ({ waitLock() { box.locked++; }, releaseLock() { box.locked--; } }) }, ScriptApp: { getOAuthToken: () => 'BI-MAT' }, UrlFetchApp: { fetch: (u, o) => { const r = cal(u, o); return { getResponseCode: () => r[0], getContentText: () => JSON.stringify(r[1] || {}) }; } }, ContentService: { MimeType: { JSON: 1, TEXT: 2 }, createTextOutput: t => ({ setMimeType: () => t }) } };
     vm.createContext(g); vm.runInContext(read('js/glink.js'), g); vm.runInContext(g.ThuKyGLink.code(K), g);
+    box.g = g;
     box.post = body => g.doPost({ postData: { contents: body } });
     box.ask = q => { const j = JSON.parse(box.post(JSON.stringify({ k: K, ...q }))); return j.e ? j : JSON.parse(j.d); };
     /** Phím tắt iPhone gửi JSON tới địa chỉ có sẵn khóa */
