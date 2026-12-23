@@ -4,6 +4,11 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.3
+- **Hiểu cách nói giờ tắt:** "bảy giờ bốn lăm" là 7:45, "ba mốt" là 31, "không năm" là 05. Còn con số chưa hiểu thì không tự đặt.
+- **Chữa giờ ngay sau khi đặt:** "không, 7 giờ 45 cơ", "sửa lại thành 8 giờ" sửa đúng lịch vừa đặt, không cần AI.
+- Giờ AI nói ra khác giờ trong lịch thì app sửa theo lời Sếp, hoặc nói lại đúng sự thật. Tên ghi một giờ mà lịch đặt giờ khác thì Orion báo.
+
 ## Có gì mới ở v6.2
 - **Không báo "đã đặt" khi chưa đặt:** lịch thiếu ngày hoặc giờ thì Orion hỏi lại đúng phần thiếu; AI nói đã làm mà app không có gì thay đổi thì Orion nói thật.
 - "Đặt lịch cho anh bảy giờ bốn mươi lăm ngày mai ăn sáng" được hiểu ngay trên máy, không cần AI. AI lỡ ghi suy luận vào tên lịch thì app tự lọc lại.

@@ -3792,9 +3792,10 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     appendChatMessage('ai', raw); return true;
                 }
                 if (opt.replay) showUser(); else ThuKyOutbox.forget(userText);
-                const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg, chat: true, fill: !opt.replay && !currentImg });
+                const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg, chat: true, fill: !opt.replay && !currentImg, reply: parsed.reply });
                 const badges = [...done.badges, ...applyMemoryOps(parsed)];
                 if (!done.say && !badges.length && !parsed.webSearch && !parsed.weatherPlace && ThuKyCommands.emptyClaim(parsed.reply, promptText)) done.say = `Dạ em chưa ghi hay đổi được gì từ câu này ạ. ${settings.userTitle} nói lại giúp em, có tên, ngày và giờ nhé.`;
+                if (!done.say && !parsed.webSearch && !parsed.weatherPlace) done.say = ThuKyCommands.truth(parsed.reply, { ...done, badges });
                 if (done.say) {   // có mục chưa làm được hoặc cần chọn → nói đúng sự thật, bỏ lời hứa của AI
                     appendChatMessage('ai', done.say, badges, true, null, { txId: done.txId, ask: done.ask });
                     if (settings.autoSpeak && !talking) speakText(done.say);
@@ -5383,13 +5384,13 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=d652829d"></script>
-    <script src="js/local.js?v=2182eb84"></script>
-    <script src="js/commands.js?v=1f0cb3a3"></script>
+    <script src="js/voice.js?v=a0956cc4"></script>
+    <script src="js/local.js?v=bf16da07"></script>
+    <script src="js/commands.js?v=6d8ce9fe"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
     <script src="js/planner.js?v=a4c2482c"></script>
     <script src="js/office.js?v=9682aa84"></script>
-    <script src="js/scout.js?v=8288617f"></script>
+    <script src="js/scout.js?v=eb864971"></script>
     <script src="js/meet.js?v=6a721630"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */

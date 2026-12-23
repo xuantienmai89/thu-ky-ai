@@ -175,7 +175,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         return COLL[target.k].get().filter(r => r.id !== target.id && (!live || open(r)) && score(r, text) >= s).slice(0, 4);
     }
     /** Trả về {badges, txId, say, ask}. say: câu phải nói thay cho lời AI (khi có việc chưa làm được). */
-    function apply(actions, text, { allowEdits = true, before: first = null, chat = false, fill = chat } = {}) {
+    function apply(actions, text, { allowEdits = true, before: first = null, chat = false, fill = chat, reply = '' } = {}) {
         const before = snapshot(), badges = first ? first() : [], problems = [], held = [];
         let choice = null;
         actions = (Array.isArray(actions) ? actions.filter(Boolean) : []).map(a => a.title ? { ...a, title: Local.cleanTitle(a.title), said: a.title } : a);
@@ -183,7 +183,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (chat) made.forEach((a, i) => {
             if (!a.title) { problems.push('Em chưa rõ tên mục cần ghi'); return; }
             if (a.type !== 'create_event') return;
-            if (fill && actions.length === 1) made[i] = a = Local.repairEvent({ ...a, title: a.said }, text, localCtx());
+            if (fill && actions.length === 1) made[i] = a = Local.repairEvent({ ...a, title: a.said }, text, localCtx()), made[i] = a = Local.repairTime(a, '', text, reply, localCtx());
             const date = normalizeISODate(a.date), time = normalizeTime(a.time); if (date && time) return;
             made[i] = null;   // chưa đủ ngày giờ: chưa đặt, và phải nói thật
             if (!slot && actions.length === 1) slot = { act: { duration: 60, location: '', ...a, date, time } }; else problems.push(`Em chưa đặt lịch "${a.title}" vì chưa rõ ${date ? 'giờ' : time ? 'ngày' : 'ngày giờ'}`);
@@ -192,6 +192,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             if (!allowEdits) { problems.push('Lệnh sửa hoặc xóa lấy từ ảnh thì em không tự làm, Sếp nói trực tiếp giúp em'); return; }
             const ref = refs.get(String(a.ref || '').toUpperCase().trim()), rec = ref && COLL[ref.k].get().find(r => r.id === ref.id);
             if (!rec) { problems.push('Em chưa rõ Sếp muốn nói mục nào'); return; }
+            if (fill && a.type === 'update' && ref.k === 'E' && actions.length === 1) a = Local.repairTime(a, rec.time, text, reply, localCtx());
             const op = { type: a.type, act: a, target: { k: ref.k, id: rec.id, rec } };
             const bad = validate(op);
             if (bad) { problems.push(bad.charAt(0).toUpperCase() + bad.slice(1)); return; }
@@ -324,6 +325,13 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const pl = ThuKyScout.handleLocal(f, text) || ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
         if (pl?.opened) return true;
         if (pl) { if (pl.ask) expect(pl.ask); say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask }); return true; }
+        const last = undoLog[0], ch = last && Date.now() - last.at < 600e3 ? last.changes.filter(c => c.k !== 'C') : [], fixing = ch.length === 1 && ch[0].k === 'E' && ch[0].after && events.find(e => e.id === ch[0].id);
+        const am = fixing && Local.amend(text, fixing.time, localCtx());
+        if (am) {   // chữa giờ của lịch vừa đặt: làm ngay, không cần AI
+            lastTouched = [fixing.id]; refs = new Map([['X1', { k: 'E', id: fixing.id }]]);
+            const r = apply([{ type: 'update', ref: 'X1', ...(am.date ? { date: am.date } : {}), ...(am.time ? { time: am.time } : {}), ...(am.dur ? { duration: am.dur } : {}) }], text, { chat: true, fill: false });
+            say(text); appendChatMessage('ai', r.say || `Dạ em sửa lại: "${title(fixing)}" lúc ${fixing.time} ${dayName(fixing.date)} ạ.`, r.badges, true, null, { local: true, txId: r.txId, ask: r.ask, redo: text }); return true;
+        }
         const u = Local.understand(text, localCtx()), r = u && runLocal(u, text);
         if (!r) return false;
         say(text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask, redo: text });
@@ -469,7 +477,16 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     function expect(ask) { if (ask?.options?.some(o => o.re || o.yes) || ask?.options?.length > 1) pending = { kind: 'quick', at: Date.now(), options: ask.options, no: ask.no }; }
 
     /** AI nói "đã đặt, đã ghi…" cho một câu lệnh mà app không có gì thay đổi → không được nói như vậy */
-    const CLAIM = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|thêm|tạo|lên lịch|ghi|lưu|giao|dời|đổi|chuyển|xóa|xoá|hủy|huỷ|đánh dấu|cập nhật)(?!\p{L})/iu, ORDER = /^(?:đặt|thêm|tạo|lên|xếp|ghi|lưu|giao|nhờ|nhắc|dời|đổi|chuyển|hoãn|lùi|đẩy|xóa|xoá|hủy|huỷ|bỏ|đánh dấu)(?!\p{L})/iu;
+    const CLAIM_T = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|chốt|lên lịch|dời|đổi|chuyển|sửa|thêm)(?!\p{L})/iu;
+    /** Giờ AI nói ra khác giờ thật sự nằm trong lịch → trả câu nói đúng sự thật, khớp thì trả '' */
+    function truth(reply, done) {
+        const R = Local.clocks(reply); if (!R.length) return '';
+        const tx = done.txId && undoLog[0]?.id === done.txId ? undoLog[0] : null, at = t => minOf(t) % 720;
+        if (tx) { const es = tx.changes.filter(c => c.k === 'E' && c.after); return !es.length || es.length !== tx.changes.filter(c => c.k !== 'C').length || es.some(c => R.includes(at(c.after.time))) ? '' : `Dạ, em nói lại cho đúng: ${done.badges.map(plain).join('. ')}. Chưa đúng ý thì Sếp nói lại giờ giúp em ạ.`; }
+        if (done.badges.length || !CLAIM_T.test(reply) || events.some(e => R.includes(at(e.time))) || tasks.some(t => normalizeTime(t.deadline || '') && R.includes(at(normalizeTime(t.deadline))))) return '';
+        const t = R[0]; return `Dạ, em nói lại cho đúng: em chưa ghi gì từ câu này, và trong lịch chưa có mục nào lúc ${Math.floor(t / 60) || 12}:${String(t % 60).padStart(2, '0')} ạ. Sếp nói lại giúp em tên, ngày và giờ nhé.`;
+    }
+    const CLAIM = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|thêm|tạo|lên lịch|ghi|lưu|giao|dời|đổi|chuyển|xóa|xoá|hủy|huỷ|đánh dấu|cập nhật|sửa|chốt)(?!\p{L})/iu, ORDER = /^(?:đặt|sửa|chốt|thêm|tạo|lên|xếp|ghi|lưu|giao|nhờ|nhắc|dời|đổi|chuyển|hoãn|lùi|đẩy|xóa|xoá|hủy|huỷ|bỏ|đánh dấu)(?!\p{L})/iu;
     const emptyClaim = (reply, text) => CLAIM.test(reply) && ORDER.test(Local.trim(text));
-    window.ThuKyCommands = { emptyClaim, buildContext, apply, transact, undo, handleLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
+    window.ThuKyCommands = { truth, emptyClaim, buildContext, apply, transact, undo, handleLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
 })();
