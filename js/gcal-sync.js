@@ -388,9 +388,10 @@
         if (!pendingCount()) { settle(0); if (tokenValid()) pushDigest().catch(() => {}); return; }
         if (!tokenValid()) {
             setState('needs_auth');
+            window.ThuKyVoice?.needLogin?.(pendingCount(), connect);   // đang trò chuyện thì thông báo thường bị che mất
             if (!authToastShown) {
                 authToastShown = true;
-                showToast(`Có ${pendingCount()} mục chưa đẩy lên Google Calendar — cần đăng nhập lại.`, 'info', { label: 'Đăng nhập', fn: connect });
+                showToast(`Có ${pendingCount()} mục chưa lên Google Calendar nên đóng app là chưa có nhắc.`, 'info', { label: 'Đăng nhập', fn: connect });
             }
             return;
         }
@@ -449,6 +450,7 @@
         }
         if (fatal.code === 401) {
             setState('needs_auth');
+            window.ThuKyVoice?.needLogin?.(pendingCount(), connect);   // đang trò chuyện thì thông báo thường bị che mất
             if (!authToastShown) { authToastShown = true; showToast('Phiên Google đã hết hạn — chạm để đăng nhập lại.', 'info', { label: 'Đăng nhập', fn: connect }); }
         } else {
             lastError = fatal.message;
@@ -498,7 +500,8 @@
         document.addEventListener('click', function handler(ev) {
             autoArmed = false;
             if (ev.target?.closest?.('#gcal-chip')) return; // chạm vào chip đã tự xử lý
-            if (ev.target?.closest?.('#btn-mic,#btn-conv,#btn-qc-mic,#conv-overlay')) { setTimeout(armAutoReauth, 0); return; } // đang định nói: không chen cửa sổ Google vào
+            if (ev.target?.closest?.('.gcal-login')) return; // nút đăng nhập tự xử lý
+            if (ev.target?.closest?.('#btn-mic,#btn-conv,#btn-qc-mic,#conv-overlay') && !ev.target.closest('#conv-end')) { setTimeout(armAutoReauth, 0); return; } // đang định nói: không chen cửa sổ Google vào
             if (tokenValid() || !enabled() || !pendingCount()) return;
             lastAutoAuth = Date.now();
             const client = getTokenClient();

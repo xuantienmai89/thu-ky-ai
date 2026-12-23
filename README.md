@@ -4,6 +4,12 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.0
+- **Ghi âm cuộc họp thành biên bản** (`js/meet.js`): ghi bằng app Ghi âm của iPhone, đưa file vào app. Gemini chép lời, tách người nói, viết điều đã chốt, việc giao kèm hạn, lời hứa, điểm còn treo. Mỗi ý có nút nghe lại đúng đoạn; ý có số hoặc câu dẫn không khớp chữ chép thì tự đánh dấu ⚠. Sếp duyệt rồi mới vào sổ. Mất mạng hay đóng app thì lần mở sau làm tiếp.
+- File ghi âm được gửi lên Gemini và xóa khỏi Google khi làm xong (không xóa được thì Google tự xóa sau 48 giờ). Trên máy: tiếng giữ 30 ngày sau khi lưu, chữ chép giữ lại; cả hai không nằm trong bản sao lưu, chỉ biên bản có trong đó.
+- **Vá nhắc lịch:** đóng màn hình trò chuyện là tự mở đăng nhập lại Google nếu còn lịch chưa đẩy lên; trong lúc trò chuyện cũng báo rõ là chưa có nhắc, kèm nút đăng nhập.
+- **Tắt được phần hỏi trước khi gửi AI** trong Cài đặt, hoặc chạm "Gửi luôn, từ nay khỏi hỏi". Mục đánh dấu Mật vẫn không gửi.
+
 ## Có gì mới ở v5.9
 - **AI dự phòng, tự động hoàn toàn:** model chính nghẽn, hết lượt hoặc quá chậm thì app tự chuyển sang `gemini-3.5-flash-lite`, rồi `gemma-4-31b-it`; model chính ổn lại thì tự quay về. Cùng key Gemini, đều có gói miễn phí, vẫn qua lớp che dữ liệu nhạy cảm. Dòng dưới tên Orion ghi rõ khi đang dùng dự phòng.
 - **Model mặc định mới `gemini-3.8-flash`:** máy đang để model mặc định cũ được đổi một lần; model tự chọn khác thì giữ nguyên.
