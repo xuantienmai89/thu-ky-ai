@@ -70,14 +70,15 @@
         return out.filter(x => !mute.includes(x.kind) && !skip[x.key]).sort((a, b) => b.level - a.level);
     }
     /** Tin cuối ngày */
-    function eveningText({ events = [], tasks = [], delegations = [], date, you = 'Sếp', found = [], jobs = [] }) {
+    function eveningText({ events = [], tasks = [], delegations = [], date, you = 'Sếp', found = [], jobs = [], whole = '' }) {
         const on = t => t.completedAt && new Date(Date.parse(t.completedAt) + 7 * 36e5).toISOString().slice(0, 10) === date && !open(t), tm = P().addDays(date, 1), list = l => l.slice(0, 3).map(name).join(', ') + (l.length > 3 ? ` và ${l.length - 3} việc nữa` : '');
         const did = [...tasks, ...delegations].filter(on), left = tasks.filter(t => open(t) && t.dueDate && t.dueDate <= date), ev = events.filter(e => e.date === tm).sort((a, b) => mins(a.time) - mins(b.time)), out = [];
-        if (!did.length && !left.length && !ev.length && !jobs.length) return '';
+        if (!did.length && !left.length && !ev.length && !jobs.length && !whole) return '';
         out.push(did.length ? `Hôm nay ${you} xong ${did.length} việc: ${list(did)}.` : `Cuối ngày rồi ${you} ạ.`);
         if (jobs.length) out.push(`Em làm xong ${jobs.length} việc ${you} giao, để trong Sổ tay.`);
         if (left.length) out.push(`Còn dở ${left.length} việc: ${list(left)}.`);
-        out.push(ev.length ? `Mai có ${ev.length} lịch, sớm nhất ${ev[0].time} ${evName(ev[0])}.` : 'Mai chưa có lịch nào.');
+        out.push(ev.length ? `Mai có ${ev.length} lịch, sớm nhất ${ev[0].time} ${evName(ev[0])}.` : whole ? 'Mai không có lịch họp.' : 'Mai chưa có lịch nào.');
+        if (whole) out.push(`Cả ngày mai: ${whole}.`);
         found.filter(x => x.level > 1).slice(0, 2).forEach(x => out.push(x.text));
         return out.join('\n');
     }
@@ -176,7 +177,7 @@
             if (!m.empty) return post(`Còn ${mins(next.time) - at} phút nữa là họp, em chuẩn bị sẵn:\n${O().meetingText(next, m, todayISO)}`, { ask: { voice: true, say: '', options: [{ label: 'Mở phiếu chuẩn bị', run: () => O().prep(next) }] } });
         }
         if (h >= 17 && h < 23 && s.evening !== todayISO && settings.lastShutdown !== todayISO && !muted('evening')) {
-            const text = eveningText({ events: meetings(), tasks, delegations, date: todayISO, you: settings.userTitle || 'Sếp', found: l, jobs: s.jobs.filter(j => j.ok && new Date(j.done).toDateString() === new Date().toDateString()) });
+            const text = eveningText({ whole: root.ThuKyDayCal?.line(P().addDays(todayISO, 1)), events: meetings(), tasks, delegations, date: todayISO, you: settings.userTitle || 'Sếp', found: l, jobs: s.jobs.filter(j => j.ok && new Date(j.done).toDateString() === new Date().toDateString()) });
             mark(l.filter(x => x.level > 1).slice(0, 2), z => { z.evening = todayISO; });
             if (text) return post(text, { ask: { voice: true, say: '', options: [{ label: 'Khép ngày', run: () => P().evening() }] } });
         }

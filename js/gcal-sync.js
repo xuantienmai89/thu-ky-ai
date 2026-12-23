@@ -512,48 +512,82 @@
 
     // ---------- Đọc lịch chính ----------
     const dayOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, dayPlus = n => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); };
-    /** Một sự kiện Google → lịch chỉ đọc. Bỏ qua: đã hủy, đã từ chối, cả ngày (không có giờ), sinh nhật, nơi làm việc */
-    function fromGoogle(g) {
+    /** Một sự kiện Google có giờ → lịch chỉ đọc. Bỏ qua: đã hủy, đã từ chối, nơi làm việc. Lịch cả ngày do js/daycal.js giữ */
+    function fromGoogle(g, cal) {
         if (!g || g.status === 'cancelled' || !g.start?.dateTime || ['birthday', 'workingLocation'].includes(g.eventType)) return null;
         if ((g.attendees || []).some(a => a.self && a.responseStatus === 'declined')) return null;
         const a = new Date(g.start.dateTime), b = new Date(g.end?.dateTime || g.start.dateTime); if (isNaN(a)) return null;
         const at = a.getHours() * 60 + a.getMinutes(), dur = Math.max(5, Math.min(1440 - at, Math.round((b - a) / 60000) || 60));
-        return { id: 'g' + g.id, title: String(g.summary || '').trim() || '(Lịch không tên)', date: dayOf(a), time: `${pad2(a.getHours())}:${pad2(a.getMinutes())}`, duration: dur, location: String(g.location || '').trim(),
-            ...(['private', 'confidential'].includes(g.visibility) ? { isConfidential: true } : {}), ...(g.recurringEventId ? { seriesId: 'g' + g.recurringEventId } : {}), gext: { link: /^https:\/\/(www|calendar)\.google\.com\//.test(g.htmlLink || '') ? g.htmlLink : '', ...(g.transparency === 'transparent' && !(g.attendees || []).length ? { free: true } : {}) } };
+        return { id: 'g' + g.id, title: String(g.summary || '').trim() || (g.visibility === 'private' ? 'Bận (riêng tư)' : '(Lịch không tên)'), date: dayOf(a), time: `${pad2(a.getHours())}:${pad2(a.getMinutes())}`, duration: dur, location: String(g.location || '').trim(),
+            ...(['private', 'confidential'].includes(g.visibility) ? { isConfidential: true } : {}), ...(g.recurringEventId ? { seriesId: 'g' + g.recurringEventId } : {}), gext: { link: /^https:\/\/(www|calendar)\.google\.com\//.test(g.htmlLink || '') ? g.htmlLink : '', ...(g.transparency === 'transparent' && !(g.attendees || []).length ? { free: true } : {}), ...(cal ? { cal: cal.id, name: cal.name, ...(cal.mode === 'look' ? { look: true } : {}) } : {}) } };
     }
-    /** Thay toàn bộ lịch đọc từ Google trong khoảng vừa tải; buổi cũ hơn giữ lại nửa năm để tra biên bản */
-    function mergeMain(list, from) {
-        const mine = events.filter(e => !e.gext), key = e => `${e.date} ${e.time} ${Core.fold(e.title)}`, have = new Set(mine.map(key)), old = dayOf(dayPlus(-180));
-        const kept = events.filter(e => e.gext && e.date < from && e.date >= old), ids = new Set(kept.map(e => e.id));
-        const next = list.filter(e => e && !have.has(key(e)) && !ids.has(e.id) && ids.add(e.id));
+    /** Thay toàn bộ lịch đọc từ Google trong khoảng vừa tải; buổi cũ hơn giữ lại nửa năm để tra biên bản.
+     *  live: các lịch thêm còn đang đọc. lost: lịch lần này chưa đọc được, giữ nguyên bản cũ */
+    function mergeMain(list, from, live = new Set(), lost = new Set()) {
+        const mine = events.filter(e => !e.gext), key = e => `${e.date} ${e.time} ${Core.fold(e.title)}`, have = new Set(mine.map(key)), old = dayOf(dayPlus(-180)), read = events.filter(e => e.gext && (!e.gext.cal || live.has(e.gext.cal)));
+        const kept = read.filter(e => e.date < from && e.date >= old), ids = new Set(kept.map(e => e.id)), seen = new Set();
+        const next = [...list, ...read.filter(e => e.date >= from && lost.has(e.gext.cal))].filter(e => {
+            if (!e || have.has(key(e)) || ids.has(e.id) || (e.gext.cal && seen.has(key(e)))) return false;   // cùng một buổi nằm ở nhiều lịch: giữ bản của lịch chính
+            seen.add(key(e)); return ids.add(e.id);
+        });
         const all = [...mine, ...kept, ...next].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), flat = l => JSON.stringify(l.filter(e => e.gext).sort((a, b) => a.id < b.id ? -1 : 1));
         if (flat(all) === flat(events)) return false;
         events = all; return true;
     }
-    function dropMain() { if (!events.some(e => e.gext)) return; events = events.filter(e => !e.gext); persistLocal(); window.renderSchedule?.(); }
+    function dropMain() { if (DC()?.save([])) window.renderSchedule?.(); if (!events.some(e => e.gext)) return; events = events.filter(e => !e.gext); persistLocal(); window.renderSchedule?.(); }
+    const DC = () => window.ThuKyDayCal, READ = 'nextPageToken,items(id,status,summary,location,eventType,visibility,htmlLink,recurringEventId,transparency,start,end,attendees(self,responseStatus))';
+    /** Mọi sự kiện của một lịch từ 14 ngày trước tới 61 ngày sau. Trả về null nếu Google từ chối và mã lỗi nằm trong allow */
+    async function readCal(id, from, allow) {
+        const out = []; let page = '';
+        for (let i = 0; i < 8; i++) {
+            const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeMin: from.toISOString(), timeMax: dayPlus(61).toISOString(), fields: READ, ...(page ? { pageToken: page } : {}) });
+            const r = await gapi('GET', `/calendars/${encodeURIComponent(id)}/events?` + q, null, allow); if (r.status >= 400) return null;
+            out.push(...(r.data?.items || [])); page = r.data?.nextPageToken || ''; if (!page) break;
+        }
+        return out;
+    }
+    /** Các lịch ngoài lịch chính, chỉ có qua kết nối vĩnh viễn. lost: lịch lần này không đọc được, giữ bản cũ */
+    async function readOthers(from) {
+        const none = { cals: [], on: [], parts: [], lost: new Set() }; if (!DC() || !link) return none;
+        const stay = () => { const on = DC().active(DC().cals, settings.calPick); return { cals: DC().cals, on, parts: [], lost: new Set(on.map(c => c.id)) }; };
+        if (!linked()) return stay();
+        const r = await gapi('GET', '/users/me/calendarList?maxResults=250&fields=items(id,summary,summaryOverride,accessRole,primary,selected,hidden)', null, [400, 403, 404]); if (r.status >= 400) return stay();
+        const cals = DC().tidy(r.data?.items, meta.calendarId), on = DC().active(cals, settings.calPick), parts = on.map(() => null), lost = new Set(), left = on.map((c, i) => [c, i]);
+        await Promise.all([1, 2, 3].map(async () => {
+            for (let x; (x = left.shift());) {
+                try { parts[x[1]] = await readCal(x[0].id, from, [400, 403, 404, 410]); } catch (e) { if (e.code === 401) throw e; }
+                if (!parts[x[1]]) lost.add(x[0].id);
+            }
+        }));
+        return { cals, on, parts, lost };
+    }
+    let pullAgain = false;
     async function pullMain(force) {
+        if (pulling && force) pullAgain = true;   // Sếp vừa đổi lựa chọn trong lúc đang tải: tải lại ngay sau đó
         if (!(mainOK || linked()) || !settings.readMainCal || !tokenValid() || pulling || (!force && Date.now() - (meta.mainAt || 0) < 270e3)) return;
         pulling = true;
         try {
-            const a = dayPlus(-14), out = []; let page = '';
-            for (let i = 0; i < 8; i++) {
-                const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeMin: a.toISOString(), timeMax: dayPlus(61).toISOString(), fields: 'nextPageToken,items(id,status,summary,location,eventType,visibility,htmlLink,recurringEventId,transparency,start,end,attendees(self,responseStatus))', ...(page ? { pageToken: page } : {}) });
-                const r = await gapi('GET', '/calendars/primary/events?' + q); out.push(...(r.data?.items || []));
-                page = r.data?.nextPageToken || ''; if (!page) break;
-            }
+            const a = dayPlus(-14), main = await readCal('primary', a), more = await readOthers(a);
             if (!settings.readMainCal) return;   // Sếp vừa tắt trong lúc tải
-            const first = !meta.mainAt; meta.mainAt = Date.now(); mainErr = ''; saveMeta();
-            if (mergeMain(out.map(fromGoogle), dayOf(a))) { saveAllData(); window.renderSchedule?.(); }
-            if (first) { const n = events.filter(e => e.gext && e.date >= dayOf(dayPlus(0))).length; showToast(`Em đọc được ${n} lịch sắp tới từ Google của Sếp.`, 'success'); }
+            const first = !meta.mainAt, from = dayOf(a), of = make => [...main.map(g => make(g)), ...more.on.flatMap((c, i) => (more.parts[i] || []).map(g => make(g, c)))]; meta.mainAt = Date.now(); mainErr = '';
+            const fresh = more.on.filter(c => !(meta.calsSeen || []).includes(c.id)); if (fresh.length) meta.calsSeen = [...(meta.calsSeen || []), ...fresh.map(c => c.id)].slice(-60);
+            saveMeta();
+            const timed = mergeMain(of(fromGoogle), from, new Set(more.on.map(c => c.id)), more.lost);
+            const days = DC()?.save(DC().join([...of(DC().fromGoogle), ...DC().days.filter(x => x.cal && more.lost.has(x.cal))]), more.cals);
+            if (timed) saveAllData();
+            if (timed || days) { window.renderSchedule?.(); window.ThuKyPlanner?.renderCard?.(); }
+            if (first) { const today = dayOf(dayPlus(0)), n = events.filter(e => e.gext && !Core.isLook(e) && e.date >= today).length; showToast(`Em đọc được ${n} lịch sắp tới từ Google của Sếp.`, 'success'); }
+            if (fresh.length) showToast(`Em đọc thêm ${fresh.length} lịch: ${fresh.slice(0, 3).map(c => c.name).join(', ')}${fresh.length > 3 ? '…' : ''}.`, 'info', { label: 'Chọn lịch', fn: () => DC().open() });
         } catch (e) {
             if (e.code === 401) armAutoReauth();
-            else if (e.code) { if (!mainErr) showToast('Em chưa đọc được lịch chính: ' + e.message, 'error'); mainErr = e.message; }
+            else if (e.code) { if (!mainErr) showToast('Em chưa đọc được lịch Google: ' + e.message, 'error'); mainErr = e.message; }
         } finally { pulling = false; renderSettingsStatus(); }
+        if (pullAgain) { pullAgain = false; return pullMain(true); }
     }
     /** Bật hoặc tắt đọc lịch chính. PHẢI gọi trực tiếp từ một lần chạm (mở cửa sổ Google) */
     function toggleMain(on = !settings.readMainCal) {
         settings.readMainCal = on; settings.mainAsk = 0; meta.mainAt = 0; saveMeta(); persistLocal();
-        if (on) connect(); else { dropMain(); showToast('Em thôi đọc lịch chính và đã bỏ các lịch đó khỏi app.', 'info'); }
+        if (on) connect(); else { dropMain(); showToast('Em thôi đọc lịch Google và đã bỏ các lịch đó khỏi app.', 'info'); }
         renderSettingsStatus();
     }
     /** Mỗi phiên Google chỉ khoảng 1 giờ: quá 4 giờ chưa đọc lại thì xin đăng nhập ở lần chạm kế tiếp, tối đa 1 lần mỗi giờ */
@@ -643,8 +677,8 @@
         if (!clientId()) { el.textContent = 'Chưa nhập Client ID'; return; }
         if (!settings.gcalPush) { el.textContent = 'Chưa kết nối'; return; }
         const last = meta?.lastSyncAt ? new Date(meta.lastSyncAt).toLocaleString('vi-VN') : 'chưa có';
-        const mb = document.getElementById('set-gcal-main'); if (mb) mb.textContent = settings.readMainCal ? 'Thôi đọc lịch chính' : 'Cho em đọc lịch chính';
-        const main = !settings.readMainCal ? '' : mainErr ? ` • Lịch chính: ${mainErr}` : ` • Đọc lịch chính lúc ${meta?.mainAt ? new Date(meta.mainAt).toLocaleString('vi-VN') : 'chưa đọc'}`;
+        const mb = document.getElementById('set-gcal-main'); if (mb) mb.textContent = settings.readMainCal ? 'Thôi đọc lịch Google' : 'Cho em đọc lịch Google'; document.getElementById('set-gcal-pick')?.classList.toggle('hidden', !settings.readMainCal);
+        const main = !settings.readMainCal ? '' : mainErr ? ` • Lịch Google: ${mainErr}` : ` • Đọc lịch Google lúc ${meta?.mainAt ? new Date(meta.mainAt).toLocaleString('vi-VN') : 'chưa đọc'}`;
         const how = linked() ? 'Đã kết nối vĩnh viễn' : (link ? `Kết nối vĩnh viễn đang hỏng: ${linkBad} ` : '') + (popupValid() ? 'Đang kết nối' : pendingCount() ? 'Cần đăng nhập lại' : 'Đã kết nối, có lịch mới app sẽ tự xin đăng nhập');
         el.textContent = `${how} • ${pendingCount()} mục chờ • Lần cuối: ${last}${main}`;
     }

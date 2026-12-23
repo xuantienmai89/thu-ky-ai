@@ -134,12 +134,13 @@
         const chat = document.getElementById('chat-messages'); if (!chat) return;
         let el = document.getElementById('pl-today');
         if (!el) { sheetStyle(); el = document.createElement('details'); el.id = 'pl-today'; el.open = settings.todayOpen !== false; el.addEventListener('toggle', () => { if (el.dataset.auto) { delete el.dataset.auto; return; } if (settings.todayOpen !== el.open) { settings.todayOpen = el.open; persistLocal(); } }); chat.before(el); }
-        const news = events.filter(e => e.date === todayISO && isNews(e) && mins(e.time) + 60 > mins(nowHM())).sort((a, b) => a.time.localeCompare(b.time));
+        const news = events.filter(e => e.date === todayISO && isNews(e) && !Core.isLook(e) && mins(e.time) + 60 > mins(nowHM())).sort((a, b) => a.time.localeCompare(b.time));
         const ev = meetings().filter(e => e.date === todayISO).sort((a, b) => a.time.localeCompare(b.time)), late = tasks.filter(t => open(t) && t.dueDate && t.dueDate < todayISO).sort(byUrgency), due = tasks.filter(t => open(t) && t.dueDate === todayISO), chase = delegations.filter(d => open(d) && d.dueDate <= todayISO), load = dayLoad(meetings(), tasks, todayISO), now = nowHM();
         el.innerHTML = `<summary><span style="white-space:nowrap">Hôm nay</span><span style="font-weight:600;color:#64748b">${ev.length} họp · ${due.length} đến hạn${late.length ? ` · <b style="color:#be123c">${late.length} quá hạn</b>` : ''}${chase.length ? ` · ${chase.length} đôn đốc` : ''}</span></summary>`;
         const bd = document.createElement('div'); bd.className = 'bd'; el.appendChild(bd);
         if (load.over) bd.insertAdjacentHTML('beforeend', `<div class="pl-warn">Hôm nay ${hours(load.meet)} họp và khoảng ${hours(load.work)} việc. Nên dời bớt.</div>`);
         const top = topTasks(); if (top.length) row(bd, '⭐ ' + top.map(t => (open(t) ? '' : '✓ ') + t.title).join('  ·  '), 'Việc chính hôm nay');
+        const whole = ThuKyDayCal.line(todayISO); if (whole) row(bd, '📅 ' + whole, 'Cả ngày hôm nay', btn('Xem', () => switchWorkspaceTab('schedule')));
         const next = ev.find(e => mins(e.time) + (e.duration || 60) > mins(now));
         if (next) row(bd, `${next.time} ${next.title}`, next.location || 'Lịch họp kế tiếp', btn('Chuẩn bị', () => ThuKyOffice.prep(next)));
         if (news.length) row(bd, `📰 ${news[0].time} ${news[0].isConfidential ? 'một mục Mật' : news[0].title}`, `Tin cần theo dõi${news.length > 1 ? `, còn ${news.length - 1} tin nữa hôm nay` : ''}`, btn('Xem', () => switchWorkspaceTab('schedule')));
@@ -149,7 +150,7 @@
         [...new Set(chase.map(d => d.assignee))].slice(0, 3).forEach(n => row(bd, `${n}: ${chase.filter(d => d.assignee === n).length} việc cần đôn đốc`, '', btn('Nhắn nhắc', () => chaseSheet(n))));
         const held = root.ThuKyOutbox?.list() || [];
         if (held.length) row(bd, `⏳ ${held.length} câu chưa gửi được cho AI`, held[0].old ? `"${held[0].text}" đã lâu, Sếp còn cần không?` : 'Có mạng là em làm tiếp', btn('Làm ngay', () => ThuKyOutbox.retry()), ...(held[0].old ? [btn('Bỏ', () => ThuKyOutbox.remove(held[0].id))] : []));
-        if (root.ThuKySync?.askMain) row(bd, 'Cho em đọc lịch chính trên Google?', 'Để em báo trùng giờ và nhắc chuẩn bị họp. Em chỉ xem, không sửa', btn('Cho phép', () => { ThuKySync.toggleMain(true); renderCard(); }), btn('Để sau', () => { settings.mainAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
+        if (root.ThuKySync?.askMain) row(bd, 'Cho em đọc lịch Google của Sếp?', 'Để em báo trùng giờ và nhắc chuẩn bị họp. Em chỉ xem, không sửa', btn('Cho phép', () => { ThuKySync.toggleMain(true); renderCard(); }), btn('Để sau', () => { settings.mainAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         if (root.ThuKyTwin?.ask) row(bd, 'Đồng bộ điện thoại với máy tính?', 'Ghi ở máy này thì máy kia cũng có. Cần cập nhật mã một lần, khoảng 2 phút trên máy tính', btn('Làm luôn', () => ThuKyTwin.open()), btn('Để sau', () => { settings.twinAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         const bk = root.ThuKyVault?.needBackup(), later = btn('Tuần sau', () => { settings.backupSnooze = Date.now() + 7 * 864e5; saveAllData(); renderCard(); });
         if (bk === 'off') row(bd, 'Chưa bật sao lưu', 'Mất máy là mất hết dữ liệu, không lấy lại được', btn('Bật', openBackup), later);
@@ -169,7 +170,8 @@
     function morning() {
         const box = sheet('Kế hoạch hôm nay'), load = dayLoad(meetings(), tasks, todayISO), ev = meetings().filter(e => e.date === todayISO).sort((a, b) => a.time.localeCompare(b.time));
         if (load.over) box.insertAdjacentHTML('beforeend', `<div class="pl-warn">${hours(load.meet)} họp, khoảng ${hours(load.work)} việc: hơi quá sức. Dời bớt việc ít gấp nhé.</div>`);
-        head(box, 'Lịch họp trong Thư Ký'); ev.length ? ev.forEach(e => row(box, `${e.time} ${e.title}`, `${e.duration || 60} phút`)) : row(box, 'Chưa có lịch họp nào');
+        const whole = ThuKyDayCal.line(todayISO, { show: true });
+        head(box, 'Lịch họp trong Thư Ký'); if (whole) row(box, '📅 ' + whole, 'Cả ngày'); ev.length ? ev.forEach(e => row(box, `${e.time} ${e.title}`, `${e.duration || 60} phút`)) : row(box, 'Chưa có lịch họp nào');
         head(box, 'Chọn tối đa 3 việc chính');
         const list = tasks.filter(open).sort(byUrgency).slice(0, 12), pick = new Set(plan()?.top || []);
         list.forEach(t => { const c = document.createElement('input'); c.type = 'checkbox'; c.checked = pick.has(t.id); c.setAttribute('aria-label', t.title); c.onchange = () => { if (c.checked && pick.size >= 3) { c.checked = false; return showToast('Ba việc chính là đủ cho một ngày ạ.', 'info'); } c.checked ? pick.add(t.id) : pick.delete(t.id); }; const r = row(box, t.title, t.dueDate ? (t.dueDate < todayISO ? 'Quá hạn ' + fmtDateVN(t.dueDate) : 'Hạn ' + fmtDateVN(t.dueDate)) : 'Chưa có hạn'); r.prepend(c); });
@@ -195,6 +197,7 @@
         row(box, 'Hôm nay Sếp có hứa thêm gì với ai không?', '', btn('🎙 Nói cho em ghi', ramble));
         const ev = meetings().filter(e => e.date === tm).sort((a, b) => a.time.localeCompare(b.time)), l = dayLoad(meetings(), tasks, tm);
         head(box, 'Ngày mai'); if (l.over) box.insertAdjacentHTML('beforeend', `<div class="pl-warn">Mai đã ${hours(l.meet)} họp và khoảng ${hours(l.work)} việc.</div>`);
+        const whole = ThuKyDayCal.line(tm, { show: true }); if (whole) row(box, '📅 ' + whole, 'Cả ngày');
         ev.length ? ev.forEach(e => row(box, `${e.time} ${e.title}`)) : row(box, 'Chưa có lịch họp trong Thư Ký');
         acts(box, btn('Xong ngày hôm nay', () => { settings.lastShutdown = todayISO; saveAllData(); closeSheet(); showToast('Sếp nghỉ ngơi nhé. Mọi việc em đã giữ.', 'success'); }));
     }

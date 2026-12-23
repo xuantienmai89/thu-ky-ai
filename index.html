@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=42d49ca1"></script>
+    <script src="js/core.js?v=e397eea9"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -1102,7 +1102,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v7.2</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v7.3</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1185,7 +1185,8 @@
                     <div class="flex flex-wrap gap-1.5">
                         <button type="button" onclick="saveGcalClientIdQuick();ThuKySync.connect()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5"><i data-lucide="link" class="w-3.5 h-3.5"></i> Kết nối Google</button>
                         <button type="button" onclick="ThuKySync.flush()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ ngay</button>
-                        <button type="button" id="set-gcal-main" onclick="ThuKySync.toggleMain()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5">Cho em đọc lịch chính</button>
+                        <button type="button" id="set-gcal-main" onclick="ThuKySync.toggleMain()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5">Cho em đọc lịch Google</button>
+                        <button type="button" id="set-gcal-pick" onclick="ThuKyDayCal.open()" class="hidden px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5">Chọn lịch</button>
                         <button type="button" id="set-gcal-link" onclick="ThuKyGLink.open()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5">Kết nối vĩnh viễn</button>
                         <button type="button" onclick="ThuKySync.disconnect()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold text-rose-700 dark:text-rose-300">Ngắt kết nối</button>
                     </div>
@@ -2802,7 +2803,8 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             }
 
             const visible = showPastEvents ? events : events.filter(ev => ev.date >= todayISO);
-            if (!visible.length) {
+            const whole = ThuKyDayCal.days.filter(x => showPastEvents || x.to >= todayISO);
+            if (!visible.length && !whole.length) {
                 container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">${events.length ? 'Không có lịch sắp tới. Tick "Hiện cả lịch đã qua" để xem lịch cũ.' : 'Chưa có lịch họp nào.'}</div>`;
                 updateDashboardStats();
                 updateNextMeetingCountdown();
@@ -2811,7 +2813,24 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
 
             const now = new Date();
             const tomorrowISO = getOffsetDateISO(1);
-            container.innerHTML = visible.map(ev => {
+            const dayCard = x => {
+                const at = !showPastEvents && x.date < todayISO ? todayISO : x.date, now = x.date <= todayISO && x.to >= todayISO;
+                return { at, html: `
+                    <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl border ${now ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70' : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'} ${x.to < todayISO ? 'opacity-60' : ''}" data-day="${escapeHTML(x.id)}">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="px-2.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 text-center flex-shrink-0 min-w-[64px]">
+                                <div class="text-xs font-extrabold">Cả ngày</div>
+                                <div class="text-[10px]">${at === todayISO ? 'Hôm nay' : at === tomorrowISO ? 'Ngày mai' : fmtDateVN(at)}</div>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-slate-800 dark:text-slate-100 sm:truncate">${escapeHTML(x.title)}</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${x.to > at ? `Đến hết ${fmtDateVN(x.to)} • ` : ''}${x.fest ? 'Ngày lễ' : x.look ? `Lịch của ${escapeHTML(x.name || 'người khác')}` : x.name ? escapeHTML(x.name) : 'Lịch Google, chỉ xem'}</p>
+                            </div>
+                        </div>
+                        ${x.link ? `<a href="${escapeHTML(x.link)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-sky-50 dark:bg-sky-950/80 hover:bg-sky-100 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800 flex items-center gap-1 transition flex-shrink-0" aria-label="Mở trong Google Calendar"><i data-lucide="external-link" class="w-3 h-3"></i><span class="hidden sm:inline">Mở Google</span></a>` : ''}
+                    </div>` };
+            };
+            const timeCard = ev => {
                 const isToday = ev.date === todayISO;
                 const isPast = eventEndDate(ev) < now;
                 const displayDate = isToday ? 'Hôm nay' : (ev.date === tomorrowISO ? 'Ngày mai' : fmtDateVN(ev.date));
@@ -2828,12 +2847,12 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                                 <p class="text-sm font-bold text-slate-800 dark:text-slate-100 sm:truncate">${highlightMentionsHTML(ev.title)}</p>
                                 <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
                                     ${ev.gext && !ev.location ? '' : `<i data-lucide="map-pin" class="w-3 h-3"></i> ${escapeHTML(ev.location || 'Phòng họp / Trực tuyến')}
-                                    <span class="mx-1">•</span>`}<i data-lucide="timer" class="w-3 h-3"></i> ${durationLabel(ev.duration)}${ev.gext ? '<span class="mx-1">•</span>' + (isNews(ev) ? '📰 Tin theo dõi' : 'Lịch Google, chỉ xem') : ''}
+                                    <span class="mx-1">•</span>`}<i data-lucide="timer" class="w-3 h-3"></i> ${durationLabel(ev.duration)}${ev.gext ? '<span class="mx-1">•</span>' + (ThuKyCore.isLook(ev) ? `Lịch của ${escapeHTML(ev.gext.name || 'người khác')}, chỉ xem` : isNews(ev) ? '📰 Tin theo dõi' : `${ev.gext.name ? escapeHTML(ev.gext.name) : 'Lịch Google'}, chỉ xem`) : ''}
                                 </p>
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
-                            ${ev.gext ? `<button onclick="toggleNews('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">${isNews(ev) ? 'Tính là họp' : 'Chỉ là tin'}</button>` : `<button onclick="ThuKyScout.editEvent('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
+                            ${ThuKyCore.isLook(ev) ? '' : ev.gext ? `<button onclick="toggleNews('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">${isNews(ev) ? 'Tính là họp' : 'Chỉ là tin'}</button>` : `<button onclick="ThuKyScout.editEvent('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
                                 <i data-lucide="pencil" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i> Sửa
                             </button>`}
                             <button onclick="exportSingleEventICS('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
@@ -2846,7 +2865,8 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                         </div>
                     </div>
                 `;
-            }).join('');
+            };
+            container.innerHTML = [...whole.map(dayCard), ...visible.map(ev => ({ at: ev.date + ev.time, html: timeCard(ev) }))].sort((a, b) => a.at.localeCompare(b.at)).map(x => x.html).join('');
             lucide.createIcons();
             updateDashboardStats();
             updateNextMeetingCountdown();
@@ -2904,7 +2924,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         }
 
         function exportAllEventsICS() {
-            const upcoming = events.filter(e => e.date >= todayISO);
+            const upcoming = events.filter(e => e.date >= todayISO && !ThuKyCore.isLook(e));
             if (!upcoming.length) return showToast('Chưa có lịch họp sắp tới nào.', 'error');
             downloadICSFile(upcoming.map(buildVEventBlock), `ToanBoLich_ThuKy_${todayISO}.ics`);
             showToast(`Đã xuất ${upcoming.length} sự kiện sắp tới ra file .ics!`, 'success');
@@ -3924,7 +3944,8 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
             lucide.createIcons();
 
             const pending = tasks.filter(t => t.status !== 'done').map(t => `- ${aiSafeTitle(t)} (${t.priority}, hạn: ${t.dueDate || t.deadline || 'chưa rõ'}${t.dueDate && getDaysDiff(t.dueDate) < 0 ? ', QUÁ HẠN' : ''})`).join('\n');
-            const todayEvs = meetings().filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}${ThuKyCore.isSensitive(`${e.title} ${e.location || ''}`) ? '' : ` (${e.location})`}`).join('\n');
+            const todayWhole = ThuKyDayCal.forAI(todayISO, 0);
+            const todayEvs = (todayWhole ? `- Cả ngày: ${todayWhole}\n` : '') + meetings().filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}${ThuKyCore.isSensitive(`${e.title} ${e.location || ''}`) ? '' : ` (${e.location})`}`).join('\n');
             const activeDels = delegations.filter(d => d.status !== 'done').map(d => {
                 const diff = getDaysDiff(d.dueDate);
                 return `- @${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (${diff < 0 ? `QUÁ HẠN ${Math.abs(diff)} NGÀY` : (diff === 0 ? 'HẠN HÔM NAY' : `còn ${diff} ngày`)})`;
@@ -3960,7 +3981,8 @@ ${pending || 'Trống'}
             lucide.createIcons();
             try {
                 const pendingTasks = tasks.filter(t => t.status !== 'done').map(t => `- ${aiSafeTitle(t)} (${t.priority}${t.dueDate ? ', hạn ' + t.dueDate : ''})`).join('\n');
-                const todayMeetings = meetings().filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}`).join('\n');
+                const todayWhole = ThuKyDayCal.forAI(todayISO, 0);
+                const todayMeetings = (todayWhole ? `- Cả ngày: ${todayWhole}\n` : '') + meetings().filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}`).join('\n');
                 const res = await callGeminiAPI({
                     contents: [{ parts: [{ text: `Đề xuất lịch Time-blocking khoa học hôm nay cho ${settings.userTitle}.\nHọp cố định:\n${todayMeetings || 'Trống'}\nViệc cần làm:\n${pendingTasks || 'Trống'}` }] }]
                 });
@@ -4648,6 +4670,7 @@ ${pending || 'Trống'}
             tasks.forEach(t => { if (!q || t.title.toLowerCase().includes(q)) hits.push({ icon: 'check-square', badge: 'Công việc', title: t.title, sub: t.deadline || t.category, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('tasks'); openTaskEditor(t.id); } }); });
             delegations.forEach(d => { if (!q || d.title.toLowerCase().includes(q) || d.assignee.toLowerCase().includes(q)) hits.push({ icon: 'users', badge: 'Giao việc', title: d.title, sub: '@' + d.assignee + ' • ' + d.dueDate, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('delegation'); } }); });
             events.forEach(ev => { if (!q || ev.title.toLowerCase().includes(q)) hits.push({ icon: 'calendar-days', badge: 'Lịch họp', title: ev.title, sub: ev.date + ' ' + ev.time, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('schedule'); } }); });
+            if (q) ThuKyDayCal.on(todayISO, '9999').filter(x => x.title.toLowerCase().includes(q)).forEach(x => hits.push({ icon: 'calendar-days', badge: 'Cả ngày', title: x.title, sub: x.date, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('schedule'); } }));
             notes.forEach(n => { if (!q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)) hits.push({ icon: 'notebook-pen', badge: 'Sổ tay', title: n.title, sub: n.updatedAt || '', action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('notes'); openNoteEditorById(n.id); } }); });
 
             window._qcSearchHits = hits.slice(0, 20);
@@ -5350,7 +5373,7 @@ ${pending || 'Trống'}
             const backup = JSON.parse(JSON.stringify(window.getWorkspaceSnapshot()));
             const vaultSaved = ThuKyVault.wipe().catch(() => null);
             window.applyWorkspaceSnapshot({ tasks: [], events: [], notes: [], delegations: [], contacts: [], weeklyReviews: [], chatHistory: [] });
-            saveAllData();
+            ThuKyDayCal.clear(); saveAllData();
             const paired = window.ThuKyTwin?.leave();   // chỉ xóa máy này, máy kia giữ nguyên
             closeModal('settings-modal');
             showToast(paired ? 'Đã xóa dữ liệu trên máy này. Máy kia giữ nguyên, đồng bộ đã tắt.' : 'Đã xóa toàn bộ dữ liệu công việc.', 'info', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); if (paired) ThuKyTwin.join(); vaultSaved.then(v => v && ThuKyVault.putBack(v)); showToast('Đã khôi phục lại dữ liệu.', 'success'); } });
@@ -5415,22 +5438,23 @@ ${pending || 'Trống'}
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
     <script src="js/glink.js?v=1122ad7e"></script>
-    <script src="js/gcal-sync.js?v=ab775dc6"></script>
+    <script src="js/daycal.js?v=bc901923"></script>
+    <script src="js/gcal-sync.js?v=51ef369c"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=fea441bb"></script>
+    <script src="js/voice.js?v=83712927"></script>
     <script src="js/local.js?v=1a870b00"></script>
-    <script src="js/commands.js?v=42e6acd7"></script>
+    <script src="js/commands.js?v=79b356e4"></script>
     <script src="js/vault.js?v=f5e31b64"></script>
-    <script src="js/planner.js?v=3d2c43c7"></script>
-    <script src="js/office.js?v=5a88ffd8"></script>
-    <script src="js/scout.js?v=a2b4683e"></script>
+    <script src="js/planner.js?v=c6af09bd"></script>
+    <script src="js/office.js?v=b1544973"></script>
+    <script src="js/scout.js?v=f581be44"></script>
     <script src="js/meet.js?v=a01391b9"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
     <script src="js/robot.js?v=9b1248a6"></script>
-    <script src="js/twin.js?v=8c41cf10"></script>
+    <script src="js/twin.js?v=0a5b3abe"></script>
     <script src="js/update.js?v=d5d77974"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

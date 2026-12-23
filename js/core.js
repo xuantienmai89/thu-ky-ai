@@ -143,9 +143,11 @@
     const NEWS_TAG = /^(?:vi mo|tin|tin tuc|macro|news|kinh te|thi truong|chung khoan|lich su kien|su kien kinh te|lich kinh te|kqkd|co tuc|economic|earnings)(?: |$)/;
     /** Nhóm của một lịch Google: chữ trong ngoặc vuông đầu tên, không có thì theo chuỗi hoặc từng mục */
     function newsKey(e) { const m = nfc(e.title).match(/^\s*\[([^\]]{1,30})\]/); return m ? '[' + fold(m[1]).trim() + ']' : e.seriesId || e.id; }
+    /** Lịch có giờ của người khác chia sẻ, Sếp để mức "Chỉ hiện" (js/daycal.js): không tính là họp của Sếp, cũng không phải tin */
+    const isLook = e => !!e?.gext?.look;
     /** Chỉ lịch đọc từ Google mới có thể là tin. choice = điều Sếp đã chọn cho từng nhóm, luôn thắng */
     function isNews(e, choice = {}) {
-        if (!e?.gext) return false; const k = newsKey(e);
+        if (!e?.gext) return false; if (isLook(e)) return true; const k = newsKey(e);
         if (choice && k in choice) return !!choice[k];
         return !!e.gext.free || k[0] === '[' && NEWS_TAG.test(k.slice(1, -1));
     }
@@ -181,7 +183,7 @@
         return say(`Lỗi ${code}`, `${label} từ chối${d ? ': ' + d.slice(0, 160) : '.'}`);
     }
 
-    const api = { keyLooksWrong, explainAIError, VERSION: '4.3.0', newsKey, isNews, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
+    const api = { keyLooksWrong, explainAIError, VERSION: '4.3.0', newsKey, isNews, isLook, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ThuKyCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

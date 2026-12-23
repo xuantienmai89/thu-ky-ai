@@ -39,7 +39,7 @@
             refs.set(ref, { k, id: r.id });
             const title = aiSafeTitle(r), hit = s > 0 && title !== r.title ? ' (khớp lời nói)' : '', last = lastTouched.includes(r.id) ? ' (vừa thao tác)' : '';
             if (k === 'T') lines.T.push(`${ref} [${r.status}|${r.priority}${r.dueDate ? '|hạn ' + r.dueDate : ''}${r.deadline ? ' ' + aiSafeText(r.deadline) : ''}${r.promisedTo ? '|đã hứa với ' + aiSafeText(r.promisedTo) : ''}] ${title}${hit}${last}`);
-            if (k === 'E') lines.E.push(`${ref} ${r.date} ${r.time} (dài ${r.duration || 60} phút) ${title}${r.repeat || r.repeatShown ? ' (lặp lại)' : ''}${r.gext ? ' (lịch Google chính, chỉ đọc)' : ''}${hit}${last}`);
+            if (k === 'E') lines.E.push(`${ref} ${r.date} ${r.time} (dài ${r.duration || 60} phút) ${title}${r.repeat || r.repeatShown ? ' (lặp lại)' : ''}${ThuKyCore.isLook(r) ? ` (lịch của ${aiSafeText(r.gext.name || 'người khác')}, KHÔNG phải của Sếp)` : r.gext ? ' (lịch Google, chỉ đọc)' : ''}${hit}${last}`);
             if (k === 'D') { const d = getDaysDiff(r.dueDate); lines.D.push(`${ref} @${aiSafeText(r.assignee)}: ${title} [${r.status === 'done' ? 'đã xong' : 'đang chờ'}|hạn ${r.dueDate}${d < 0 && r.status !== 'done' ? '|QUÁ HẠN ' + -d + ' ngày' : ''}]${hit}${last}`); }
             if (k === 'N') lines.N.push(`${ref} (${r.updatedAt || ''}) ${aiSafeText(r.title, r.isConfidential)}: ${snippet(r, ws)}${last}`);
         };
@@ -52,11 +52,12 @@
             return COLL[k].get().filter(open).length;
         };
         const nT = pick('T', t => t.status !== 'done', 22), nD = pick('D', d => d.status !== 'done', 20), nE = pick('E', e => e.date >= todayISO && !isNews(e), 16);
-        const news = events.filter(e => e.date >= todayISO && isNews(e)).slice(0, 10).map(e => `${e.date} ${e.time} ${aiSafeTitle(e)}`);
+        const all = ThuKyDayCal.forAI(todayISO), look = events.filter(e => e.date >= todayISO && ThuKyCore.isLook(e)).slice(0, 10).map(e => `${e.date} ${e.time} ${aiSafeTitle(e)} (${aiSafeText(e.gext.name || 'người khác')})`);
+        const news = events.filter(e => e.date >= todayISO && isNews(e) && !ThuKyCore.isLook(e)).slice(0, 10).map(e => `${e.date} ${e.time} ${aiSafeTitle(e)}`);
         pick('N', () => false, 5);
         return `Việc cá nhân (${nT} việc đang mở, liệt kê việc gấp và việc khớp câu nói): ${lines.T.join('; ') || 'Không có'}
 Việc đã giao (${nD} đang chờ): ${lines.D.join('; ') || 'Không có'}
-Lịch họp (${nE} sắp tới, ${settings.readMainCal ? 'gồm cả lịch Google chính' : 'chỉ tính lịch trong Thư Ký'}): ${lines.E.join('; ') || 'Trống'}${news.length ? `\nTin cần theo dõi (KHÔNG phải họp, Sếp không phải dự): ${news.join('; ')}` : ''}
+Lịch họp (${nE} sắp tới, ${settings.readMainCal ? 'gồm cả lịch Google của Sếp' : 'chỉ tính lịch trong Thư Ký'}): ${lines.E.join('; ') || 'Trống'}${news.length ? `\nTin cần theo dõi (KHÔNG phải họp, Sếp không phải dự): ${news.join('; ')}` : ''}${all ? `\nLịch cả ngày trong 14 ngày tới (chỉ đọc): ${all}` : ''}${look.length ? `\nLịch người khác chia sẻ (KHÔNG phải lịch của Sếp, chỉ dùng khi Sếp hỏi về họ): ${look.join('; ')}` : ''}
 Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     }
     const sortKey = (k, r) => k === 'E' ? r.date + r.time : (r.dueDate || '9999');   // gấp trước, quá hạn lên đầu
@@ -117,7 +118,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     let pending = null;   // {kind:'choice'|'confirm', at, ops|op, options}
     function validate(op) {
         const t = op.target, r = t.rec, a = op.act;
-        if (r.gext) return `${describe(t.k, r)} nằm trên lịch Google chính, em chỉ đọc được. Sếp sửa trong app Google Calendar giúp em`;
+        if (r.gext) return `${describe(t.k, r)} nằm trên lịch Google, em chỉ đọc được. Sếp sửa trong app Google Calendar giúp em`;
         if (op.type === 'delete') return null;
         if (op.type === 'complete') return t.k === 'T' || t.k === 'D' ? null : `${describe(t.k, r)} là ${COLL[t.k].label}, không có trạng thái hoàn thành`;
         if (op.type === 'reopen') return t.k === 'T' || t.k === 'D' ? null : `không mở lại được ${COLL[t.k].label}`;
@@ -277,18 +278,21 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     const YES = /^(?:da |vang |uh |u |o )*(?:dong y|ok|oke|okay|co|dung|dung roi|duoc|duoc roi|lam di|xoa di|xoa|chac chan|u|uh|um|vang|da|nhat tri)(?: (?:em|di|nhe|nha|roi|luon))*$/;
     const NO = /^(?:khong|thoi|dung lai|huy|giu nguyen|bo qua|khoan)(?: (?:em|di|nhe|nha|can|xoa|dong y|phai|lam|nua))*$/;
     const ORD = [['nhat', 'dau', 'dau tien', '1', 'mot'], ['hai', '2', 'nhi'], ['ba', '3'], ['tu', 'bon', '4'], ['nam', '5']];
-    const newsOn = d => events.filter(e => e.date === d && isNews(e)).sort((a, b) => a.time.localeCompare(b.time));
+    const lookOn = d => events.filter(e => e.date === d && ThuKyCore.isLook(e)).sort((a, b) => a.time.localeCompare(b.time)), lookLine = e => `- ${e.time} ${title(e)}${e.gext.name ? ` (${e.gext.name})` : ''}`;
+    const newsOn = d => events.filter(e => e.date === d && isNews(e) && !ThuKyCore.isLook(e)).sort((a, b) => a.time.localeCompare(b.time));
     function agenda(offset) {
         const day = addDaysISO(todayISO, offset), name = offset ? 'Ngày mai' : 'Hôm nay';
         const news = newsOn(day), ev = meetings().filter(e => e.date === day).sort((a, b) => a.time.localeCompare(b.time));
         const due = tasks.filter(t => t.status !== 'done' && t.dueDate === day), late = offset ? [] : tasks.filter(t => t.status !== 'done' && t.dueDate && t.dueDate < todayISO);
         const del = delegations.filter(d => d.status !== 'done' && (d.dueDate === day || (!offset && d.dueDate < todayISO)));
-        const out = [];
+        const out = [], all = ThuKyDayCal.line(day), look = lookOn(day);
+        if (all) out.push(`**Cả ngày:** ${all}`);
         if (ev.length) out.push(`**${ev.length} lịch họp**`, ...ev.map(e => `- ${e.time} ${title(e)}`));
         if (news.length) out.push('**Tin cần theo dõi**', ...news.map(e => `- ${e.time} ${title(e)}`));
         if (late.length) out.push(`**${late.length} việc quá hạn**`, ...late.slice(0, 5).map(t => `- ${title(t)}`));
         if (due.length) out.push(`**${due.length} việc đến hạn**`, ...due.map(t => `- ${title(t)}`));
         if (del.length) out.push(`**${del.length} việc cần đôn đốc**`, ...del.slice(0, 5).map(d => `- ${d.assignee}: ${title(d)}`));
+        if (look.length) out.push('**Lịch người khác**', ...look.slice(0, 5).map(lookLine));
         return out.length ? `${name}, tính theo dữ liệu trong Thư Ký:\n${out.join('\n')}` : `${name} trong Thư Ký chưa có lịch hay việc nào đến hạn ạ.`;
     }
     /** Câu đang nằm trong hàng chờ: hôm nay nói mà máy tự hiểu được thì làm luôn, khỏi chờ AI */
@@ -438,15 +442,16 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     const NOTE_CAL = { toString: () => settings.readMainCal ? ' (tính cả lịch Google của Sếp)' : ' (chỉ tính lịch trong Thư Ký)' };
     function dayText(date, part) {
         const news = newsOn(date).filter(e => Local.inPart(e.time, part)), ev = meetings().filter(e => e.date === date && Local.inPart(e.time, part)).sort((a, b) => a.time.localeCompare(b.time)), due = part ? [] : tasks.filter(t => live(t) && t.dueDate === date), del = part ? [] : delegations.filter(d => live(d) && d.dueDate === date);
-        const name = up(partDay(date, part));
-        if (!ev.length && !due.length && !del.length && !news.length) return `${name} chưa có lịch hay việc nào ạ${NOTE_CAL}.`;
-        return `${name}${ev.length ? `, ${ev.length} lịch` : ', không có lịch họp'}${due.length ? `, ${due.length} việc đến hạn` : ''}${NOTE_CAL}:\n${[...ev.map(e => `- ${e.time} ${title(e)}`), ...news.map(e => `- Tin: ${e.time} ${title(e)}`), ...due.map(t => `- Việc: ${title(t)}`), ...del.map(d => `- ${d.assignee}: ${title(d)}`)].join('\n')}`;
+        const name = up(partDay(date, part)), all = ThuKyDayCal.line(date), look = lookOn(date).filter(e => Local.inPart(e.time, part)).slice(0, 5);
+        if (!ev.length && !due.length && !del.length && !news.length && !all && !look.length) return `${name} chưa có lịch hay việc nào ạ${NOTE_CAL}.`;
+        return `${name}${ev.length ? `, ${ev.length} lịch` : ', không có lịch họp'}${due.length ? `, ${due.length} việc đến hạn` : ''}${NOTE_CAL}:\n${[...(all ? [`- Cả ngày: ${all}`] : []), ...ev.map(e => `- ${e.time} ${title(e)}`), ...news.map(e => `- Tin: ${e.time} ${title(e)}`), ...due.map(t => `- Việc: ${title(t)}`), ...del.map(d => `- ${d.assignee}: ${title(d)}`), ...(look.length ? ['- Lịch người khác:', ...look.map(lookLine)] : [])].join('\n')}`;
     }
     function freeText(date, part) {
         const opt = part === 'tối' || part === 'đêm' ? { from: '18:00', to: '22:00' } : part === 'sáng' ? { from: '08:00', to: '12:00' } : part === 'chiều' ? { from: '13:00', to: '18:00' } : part === 'trưa' ? { from: '11:30', to: '13:30', lunch: ['00:00', '00:00'] } : {};
         const add = (t, m) => { const x = minOf(t) + m; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
         const s = ThuKyPlanner.freeSlots(meetings(), date, { ...opt, now: date === todayISO ? nowHM() : '' });
-        return `${up(partDay(date, part))} ${s.length ? `Sếp rảnh ${s.map(x => `${x.time} đến ${add(x.time, x.minutes)}`).join(', ')}` : 'không còn khoảng trống nào từ 30 phút'}`;
+        const all = ThuKyDayCal.on(date).filter(x => !x.look), away = all.length ? `, nhưng cả ngày có ${ThuKyDayCal.lineOf(all, date, { max: 2 })}` : '';
+        return `${up(partDay(date, part))} ${s.length ? `Sếp rảnh ${s.map(x => `${x.time} đến ${add(x.time, x.minutes)}`).join(', ')}${away}` : 'không còn khoảng trống nào từ 30 phút'}`;
     }
     function answer(u) {
         const today = todayISO, now = nowHM();
@@ -455,8 +460,8 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (u.q === 'day') return { reply: !u.part && u.date <= addDaysISO(today, 1) && u.date >= today ? agenda(u.date === today ? 0 : 1) : dayText(u.date, u.part) };
         if (u.q === 'week') {
             const wd = new Date(today + 'T12:00:00').getDay() || 7, from = u.next ? addDaysISO(today, 8 - wd) : today, to = addDaysISO(today, u.next ? 14 - wd : 7 - wd), l = meetings().filter(e => e.date >= from && e.date <= to).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-            const name = u.next ? 'Tuần sau' : 'Từ giờ đến Chủ nhật'; if (!l.length) return { reply: `${name} chưa có lịch nào ạ${NOTE_CAL}.` };
-            return { reply: `${name} có ${l.length} lịch${NOTE_CAL}:\n${l.slice(0, 12).map(e => `- ${up(dayName(e.date))} ${e.time}: ${title(e)}`).join('\n')}${l.length > 12 ? `\n- và ${l.length - 12} lịch nữa` : ''}` };
+            const name = u.next ? 'Tuần sau' : 'Từ giờ đến Chủ nhật', all = ThuKyDayCal.on(from, to).slice(0, 8).map(x => `- Cả ngày ${dayName(x.date > from ? x.date : from)}: ${ThuKyDayCal.label(x, x.date > from ? x.date : from)}`).join('\n'); if (!l.length && all) return { reply: `${name} không có lịch họp${NOTE_CAL}:\n${all}` }; if (!l.length) return { reply: `${name} chưa có lịch nào ạ${NOTE_CAL}.` };
+            return { reply: `${name} có ${l.length} lịch${NOTE_CAL}:\n${all ? all + '\n' : ''}${l.slice(0, 12).map(e => `- ${up(dayName(e.date))} ${e.time}: ${title(e)}`).join('\n')}${l.length > 12 ? `\n- và ${l.length - 12} lịch nữa` : ''}` };
         }
         if (u.q === 'free') {
             if (u.time) { const hit = overlap({ id: '', date: u.date || today, time: u.time, duration: 60 }), d = u.date || today; return { reply: hit.length ? `Dạ không, ${u.time} ${dayName(d)} Sếp có "${title(hit[0])}" lúc ${hit[0].time}. ${freeText(d, '')}${NOTE_CAL}.` : `Dạ ${u.time} ${dayName(d)} Sếp rảnh ạ${NOTE_CAL}.` }; }
