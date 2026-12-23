@@ -45,6 +45,11 @@ self.addEventListener('fetch', e => {
     if (e.request.mode === 'navigate') { if (u.pathname === new URL(ROOT).pathname || u.pathname.endsWith('/index.html')) e.respondWith(page(e)); return; }
     e.respondWith(asset(e.request));
 });
+// js/update.js: người dùng chạm "cập nhật" thì cất đủ bản mới rồi mới báo cho trang tải lại
+self.addEventListener('message', e => {
+    if (e.data !== 'tai-ban-moi') return;
+    e.waitUntil(fetch(ROOT, { cache: 'no-cache' }).then(r => r.ok ? keep(r) : null).catch(() => {}).then(() => e.ports[0]?.postMessage('xong')));
+});
 // Chạm vào thông báo nhắc giờ thì mở lại app
 self.addEventListener('notificationclick', e => {
     e.notification.close();

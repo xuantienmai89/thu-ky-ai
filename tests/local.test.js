@@ -162,3 +162,9 @@ test('v6.8: số phiên bản trong Cài đặt khớp mục mới nhất của 
     const shown = read('index.html').match(/id="app-version"[^>]*>(v[\d.]+)</)?.[1], latest = read('README.md').match(/^## Có gì mới ở (v[\d.]+)/m)?.[1];
     assert.ok(shown); assert.equal(shown, latest); assert.doesNotMatch(read('js/voice.js'), /Orion v\d/, 'nhật ký lỗi lấy số từ index.html');
 });
+
+test('báo bản mới: đọc đúng số trong index.html, so số phiên bản theo từng phần', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), vm = require('node:vm'), g = {}; vm.createContext(g); vm.runInContext(read('js/update.js'), g); const { versionOf, newer } = g.ThuKyUpdate;
+    assert.match(versionOf(read('index.html')), /^\d+\.\d+$/); assert.equal(versionOf('<html>Đăng nhập Wi-Fi</html>'), '');
+    for (const [a, b, r] of [['7.0', '6.9', true], ['6.10', '6.9', true], ['7.1', '7.0', true], ['7.0', '7.0', false], ['6.9', '7.0', false], ['', '7.0', false], ['7.0', '', false], ['7.0.1', '7.0', true]]) assert.equal(newer(a, b), r, a + ' ' + b);
+});
