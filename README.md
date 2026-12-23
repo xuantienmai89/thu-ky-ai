@@ -4,6 +4,13 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.3
+- **Đọc đủ lịch Google** (`js/daycal.js`):
+  - **Lịch cả ngày**: công tác, nghỉ phép, sinh nhật, ngày lễ. Hiện ở thẻ Hôm nay, tab Lịch, giao ban sáng, tin cuối ngày; hỏi "mai có lịch gì", "mai có rảnh không" Orion đều tính tới. Lịch cả ngày không báo trùng giờ và không nhắc trước.
+  - **Lịch khác trong cùng tài khoản và lịch người khác chia sẻ**: cần **Kết nối vĩnh viễn** trên máy đó. App theo ô tick bên Google Calendar: lịch của mình thì tính là lịch họp, lịch người khác thì chỉ hiện. Đổi ở Cài đặt → **Chọn lịch** (Lịch của Sếp, Chỉ hiện, Không đọc), hai máy dùng chung lựa chọn.
+  - App chỉ đọc, không ghi vào các lịch này. Không cần cập nhật lại mã Google Script.
+- Chưa đọc: lịch chỉ cho xem bận hay rảnh, và quá 20 lịch.
+
 ## Có gì mới ở v7.2
 - **Đồng bộ điện thoại với máy tính** (`js/twin.js`): việc, lịch, ghi chú, việc giao, danh bạ, trí nhớ và báo cáo tuần ghi ở máy này thì có ở máy kia. Các máy dùng chung **Kết nối vĩnh viễn** là tự đồng bộ: vài giây sau khi ghi, khi mở app và mỗi phút khi app đang mở.
   - Ai đã nối trước v7.2 cần **cập nhật mã một lần** trên máy tính (thẻ Hôm nay hoặc Cài đặt → **Đồng bộ hai máy**), liên kết giữ nguyên.
@@ -56,7 +63,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
 ## Có gì mới ở v6.1
 - **Đọc lịch Google chính:** Sếp chạm "Cho phép" một lần (thẻ Hôm nay hoặc Cài đặt) thì Orion thấy lịch 14 ngày trước và 60 ngày tới, để báo trùng giờ, nhắc chuẩn bị, tìm giờ trống, khớp file ghi âm. Quyền xin là `calendar.events.owned.readonly`: chỉ xem. Lịch đó không sửa, xóa được từ app và không bị đẩy ngược lên Google.
-- Chưa đọc: lịch cả ngày, lịch đã từ chối, lịch người khác chia sẻ. Phiên Google khoảng 1 giờ; quá 4 giờ chưa đọc lại thì app xin đăng nhập ở lần chạm kế tiếp.
+- Chưa đọc lịch đã từ chối (lịch cả ngày và lịch chia sẻ có từ v7.3). Phiên Google khoảng 1 giờ; quá 4 giờ chưa đọc lại thì app xin đăng nhập ở lần chạm kế tiếp.
 
 ## Có gì mới ở v6.0
 - **Ghi âm cuộc họp thành biên bản** (`js/meet.js`): ghi bằng app Ghi âm của iPhone, đưa file vào app. Gemini chép lời, tách người nói, viết điều đã chốt, việc giao kèm hạn, lời hứa, điểm còn treo. Mỗi ý có nút nghe lại đúng đoạn; ý có số hoặc câu dẫn không khớp chữ chép thì tự đánh dấu ⚠. Sếp duyệt rồi mới vào sổ. Mất mạng hay đóng app thì lần mở sau làm tiếp.
@@ -213,6 +220,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 | `index.html` | Giao diện và toàn bộ tính năng chính |
 | `js/gcal-sync.js` | Schema v3 (tem thay đổi, tombstone, outbox) và đồng bộ Google Calendar |
 | `js/glink.js` | Kết nối Google Calendar vĩnh viễn qua Apps Script |
+| `js/daycal.js` | Lịch cả ngày, chọn lịch Google nào được đọc |
 | `js/twin.js` | Đồng bộ điện thoại với máy tính qua kho của đoạn mã Apps Script |
 | `js/update.js` | Tự báo khi có bản mới, tải lại khi người dùng chạm |
 | `privacy.html` | Trang quyền riêng tư, Google đòi có thì mới cho công khai app |

@@ -75,6 +75,7 @@
     const COUNT = ['', 'một', 'hai', 'ba'];
     function briefText(b, { you = 'Sếp', now = '08:00' } = {}) {
         const h = mins(now) / 60, out = [`Chào buổi ${h < 11 ? 'sáng' : h < 14 ? 'trưa' : h < 18 ? 'chiều' : 'tối'} ${you}.`];
+        if (b.whole) out.push(`Cả ngày hôm nay: ${b.whole}.`);
         if (b.next) out.push(`Hôm nay có ${b.meetings.length} cuộc họp, gần nhất là ${b.next.time}, ${name(b.next)}.`);
         else out.push(b.meetings.length ? 'Các cuộc họp hôm nay đã xong.' : 'Hôm nay không có cuộc họp nào trong Thư Ký.');
         if (b.top.length === 1) out.push(`Việc chính là ${name(b.top[0])}.`);
@@ -198,7 +199,7 @@
         ];
         return { voice: true, say: q.text, options };
     }
-    function briefNow() { const b = brief(data()); return { text: briefText(b, { you: settings.userTitle || 'Sếp', now: nowHM() }), ask: askFor(b.question) }; }
+    function briefNow() { const b = { ...brief(data()), whole: root.ThuKyDayCal?.line(todayISO, { max: 3 }) }; return { text: briefText(b, { you: settings.userTitle || 'Sếp', now: nowHM() }), ask: askFor(b.question) }; }
 
     function promisesText(who) {
         const l = promises(tasks, who);

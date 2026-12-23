@@ -206,7 +206,7 @@
         if (opts.local || !say || !cloud.isCloud(id)) return speakLocal(say, run, rate, id, opts.onEnd);
         if (trying) cloud.forget();
         if (!cloud.ready(id)) { if (trying) showToast('Chưa có mạng hoặc chưa có key Gemini, em đọc bằng giọng trên máy.', 'info'); return speakLocal(say, run, rate, id, opts.onEnd); }
-        if (!cloud.mayShare(String(text), [...tasks, ...events, ...notes, ...delegations])) { note('câu nhạy cảm, đọc bằng giọng trên máy'); return speakLocal(say, run, rate, id, opts.onEnd); }
+        if (!cloud.mayShare(String(text), [...tasks, ...events, ...notes, ...delegations, ...(window.ThuKyDayCal?.days || [])])) { note('câu nhạy cảm, đọc bằng giọng trên máy'); return speakLocal(say, run, rate, id, opts.onEnd); }
         const inTalk = conv.on && conv.state === 'speaking'; if (inTalk) setState('speaking', 'Em sắp nói…');
         const shown = () => { if (inTalk && run === speakRun && conv.on && conv.state === 'speaking') setState('speaking'); };
         cloud.play(say, id, rate, { forced: trying, log: note, onStart: shown }).then(r => {

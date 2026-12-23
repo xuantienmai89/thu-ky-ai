@@ -80,6 +80,7 @@
         const out = {};
         memories.forEach(m => { out['mem:' + m.id] = [m, iso(m.updatedAt || m.createdAt || 0)]; });
         weeklyReviews.forEach(w => { if (w?.id) out['wk:' + w.id] = [w, iso(+String(w.id).slice(3) || 0)]; });
+        if (settings.calPick) out['set:calPick'] = [{ x: settings.calPick }, iso(settings.calPick.at)];
         for (const k of ['dayPlan', 'lastShutdown']) if (settings[k]) out['set:' + k] = [{ x: settings[k] }, iso(settings[k].date || settings[k])];
         if (S().meta.calendarId) out['set:cal'] = [{ x: S().meta.calendarId }, FIRST];
         return out;
@@ -102,7 +103,7 @@
         let mem = false;
         for (const [k, v, m] of put.filter(x => isEx(x[0]))) {
             const id = k.slice(k.indexOf(':') + 1), o = clone(v), c = collOf(k);
-            if (c === 'set') { if (id === 'cal') S().adoptCalendar(o.x); else if (['dayPlan', 'lastShutdown'].includes(id)) settings[id] = o.x; }
+            if (c === 'set') { if (id === 'cal') S().adoptCalendar(o.x); else if (['dayPlan', 'lastShutdown', 'calPick'].includes(id)) { settings[id] = o.x; if (id === 'calPick') S().pullMain(true); } }
             else { const l = c === 'mem' ? memories : weeklyReviews, i = l.findIndex(x => x.id === id); if (i < 0) l.push(o); else l[i] = o; mem = mem || c === 'mem'; }
             st.ex[k] = { h: hash(JSON.stringify(v)), m }; delete st.dead[k];
         }
