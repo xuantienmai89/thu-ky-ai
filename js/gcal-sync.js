@@ -5,7 +5,9 @@
  *  - Schema v3: mỗi bản ghi tự có modifiedAt (đồng hồ lai) + deviceId, xóa → tombstone.
  *  - Outbox: bản ghi đổi → gcalPending=true; đẩy khi có token (không bao giờ thất bại âm thầm).
  *  - OAuth: Google Identity Services token client, scope calendar.app.created
- *    (chỉ đụng tới lịch do app tạo — không đọc/sửa lịch chính). Token CHỈ nằm trong RAM.
+ *    (chỉ đụng tới lịch do app tạo). Token CHỈ nằm trong RAM.
+ *  - v6.1: Sếp cho phép thì ĐỌC thêm lịch chính (calendar.events.owned.readonly). Các lịch đó mang dấu `gext`,
+ *    nằm chung trong events nhưng chỉ đọc: không đẩy ngược lên Google, không sửa hay xóa từ app.
  *  - Id sự kiện tất định (idempotent): tạo lại không bao giờ sinh bản trùng.
  *  - Việc nhạy cảm (T3) → tiêu đề che: bí danh do người dùng đặt, hoặc "Việc #xxxx".
  *
@@ -19,7 +21,9 @@
     const DATA_KEY = 'thuky_workspace_v2';
     const SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
     const DRIVE = 'https://www.googleapis.com/auth/drive.file';   // chỉ xin khi bật sao lưu Drive; chỉ thấy file do app tạo
+    const MAIN = 'https://www.googleapis.com/auth/calendar.events.owned.readonly';   // chỉ xem lịch của chính Sếp; chỉ xin khi Sếp chạm Cho phép
     const API = 'https://www.googleapis.com/calendar/v3';
+    let mainOK = false, pulling = false, mainErr = '';
     let driveOK = false;
     const TZ = 'Asia/Ho_Chi_Minh';
     const CAL_NAME = 'Thư Ký';
@@ -69,6 +73,7 @@
     function tokenValid() { return !!token && Date.now() < tokenExp; }
 
     function isPushTarget(coll, rec) {
+        if (rec.gext) return false;
         if (coll === 'events') return !!(rec.date && rec.time);
         if (coll === 'tasks') return !!rec.dueDate && rec.status !== 'done';
         if (coll === 'delegations') return settings.gcalDelegations !== false && !!rec.dueDate && rec.status !== 'done';
@@ -99,7 +104,7 @@
     function rebuildBaseline() {
         baseline.clear(); pushed.clear();
         Object.entries(collections()).forEach(([coll, arr]) => arr.forEach(rec => {
-            if (!rec || !rec.id) return;
+            if (!rec || !rec.id || rec.gext) return;
             const key = coll + ':' + rec.id;
             baseline.set(key, stableHash(rec));
             if (rec.gcal) pushed.add(key);
@@ -112,7 +117,7 @@
         const seen = new Set();
         let changed = false;
         Object.entries(collections()).forEach(([coll, arr]) => arr.forEach(rec => {
-            if (!rec || !rec.id) return;
+            if (!rec || !rec.id || rec.gext) return;
             const key = coll + ':' + rec.id;
             seen.add(key);
             const h = stableHash(rec);
@@ -146,7 +151,7 @@
 
     function pendingCount() {
         let n = 0;
-        events.forEach(e => { if (e.gcalPending) n++; });
+        events.forEach(e => { if (e.gcalPending && !e.gext) n++; });
         tasks.forEach(t => { if (t.gcalPending && (t.gcal || isPushTarget('tasks', t))) n++; });
         delegations.forEach(d => { if (d.gcalPending && (d.gcal || isPushTarget('delegations', d))) n++; });
         n += (meta?.tombstones || []).filter(t => t.pending).length;
@@ -171,7 +176,7 @@
     function getTokenClient() {
         const cid = clientId();
         if (!window.google?.accounts?.oauth2 || !cid) return null;
-        const want = settings.driveBackup ? SCOPE + ' ' + DRIVE : SCOPE;
+        const want = SCOPE + (settings.driveBackup ? ' ' + DRIVE : '') + (settings.readMainCal ? ' ' + MAIN : '');
         if (tokenClient && tokenClientFor === cid + want) return tokenClient;
         tokenClient = google.accounts.oauth2.initTokenClient({
             client_id: cid,
@@ -216,13 +221,15 @@
         token = resp.access_token;
         driveOK = String(resp.scope || '').includes(DRIVE);
         if (settings.driveBackup && !driveOK) showToast('Chưa được phép lưu file vào Drive. Kết nối lại và tick quyền Google Drive.', 'error');
+        mainOK = String(resp.scope || '').split(' ').includes(MAIN);
+        if (settings.readMainCal && !mainOK) { settings.readMainCal = false; persistLocal(); showToast('Google chưa cho em đọc lịch chính. Khi cần, Sếp bật lại trong Cài đặt và tick quyền xem lịch.', 'info'); }
         tokenExp = Date.now() + Math.max(60, (Number(resp.expires_in) || 3600) - 60) * 1000;
         authToastShown = false;
         meta.consented = true;
         if (!settings.gcalPush) {
             settings.gcalPush = true;
             // Lần đầu bật: xếp hàng toàn bộ lịch họp & hạn chót hiện có
-            events.forEach(e => { e.gcalPending = true; });
+            events.forEach(e => { if (!e.gext) e.gcalPending = true; });
             tasks.forEach(t => { if (isPushTarget('tasks', t)) t.gcalPending = true; });
             delegations.forEach(d => { if (isPushTarget('delegations', d)) d.gcalPending = true; });
             persistLocal();
@@ -235,8 +242,8 @@
 
     function disconnect() {
         try { if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token, () => {}); } catch (e) { /* bỏ qua */ }
-        token = null; tokenExp = 0;
-        settings.gcalPush = false;
+        token = null; tokenExp = 0; mainOK = false;
+        settings.gcalPush = false; settings.readMainCal = false; dropMain();
         persistLocal();
         setState('off');
         showToast('Đã ngắt kết nối Google Calendar. Lịch "Thư Ký" trên Google vẫn giữ nguyên.', 'info');
@@ -385,7 +392,7 @@
 
     async function flush() {
         if (!meta || !enabled() || flushing) { renderChip(); return; }
-        if (!pendingCount()) { settle(0); if (tokenValid()) pushDigest().catch(() => {}); return; }
+        if (!pendingCount()) { settle(0); if (tokenValid()) { pullMain(); pushDigest().catch(() => {}); } return; }
         if (!tokenValid()) {
             setState('needs_auth');
             window.ThuKyVoice?.needLogin?.(pendingCount(), connect);   // đang trò chuyện thì thông báo thường bị che mất
@@ -441,7 +448,7 @@
             persistLocal();
         }
         if (!fatal) {
-            retryDelay = 0;
+            retryDelay = 0; pullMain();
             pushDigest().catch(() => {});   // nhắc 7h45: lỗi thì lần sau làm lại, không ảnh hưởng lịch họp
             const left = pendingCount();
             settle(left);
@@ -459,6 +466,55 @@
             scheduleFlush(retryDelay);
         }
     }
+
+    // ---------- Đọc lịch chính ----------
+    const dayOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, dayPlus = n => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); };
+    /** Một sự kiện Google → lịch chỉ đọc. Bỏ qua: đã hủy, đã từ chối, cả ngày (không có giờ), sinh nhật, nơi làm việc */
+    function fromGoogle(g) {
+        if (!g || g.status === 'cancelled' || !g.start?.dateTime || ['birthday', 'workingLocation'].includes(g.eventType)) return null;
+        if ((g.attendees || []).some(a => a.self && a.responseStatus === 'declined')) return null;
+        const a = new Date(g.start.dateTime), b = new Date(g.end?.dateTime || g.start.dateTime); if (isNaN(a)) return null;
+        const at = a.getHours() * 60 + a.getMinutes(), dur = Math.max(5, Math.min(1440 - at, Math.round((b - a) / 60000) || 60));
+        return { id: 'g' + g.id, title: String(g.summary || '').trim() || '(Lịch không tên)', date: dayOf(a), time: `${pad2(a.getHours())}:${pad2(a.getMinutes())}`, duration: dur, location: String(g.location || '').trim(),
+            ...(['private', 'confidential'].includes(g.visibility) ? { isConfidential: true } : {}), ...(g.recurringEventId ? { seriesId: 'g' + g.recurringEventId } : {}), gext: { link: /^https:\/\/(www|calendar)\.google\.com\//.test(g.htmlLink || '') ? g.htmlLink : '' } };
+    }
+    /** Thay toàn bộ lịch đọc từ Google trong khoảng vừa tải; buổi cũ hơn giữ lại nửa năm để tra biên bản */
+    function mergeMain(list, from) {
+        const mine = events.filter(e => !e.gext), key = e => `${e.date} ${e.time} ${Core.fold(e.title)}`, have = new Set(mine.map(key)), old = dayOf(dayPlus(-180));
+        const kept = events.filter(e => e.gext && e.date < from && e.date >= old), ids = new Set(kept.map(e => e.id));
+        const next = list.filter(e => e && !have.has(key(e)) && !ids.has(e.id) && ids.add(e.id));
+        const all = [...mine, ...kept, ...next].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), flat = l => JSON.stringify(l.filter(e => e.gext).sort((a, b) => a.id < b.id ? -1 : 1));
+        if (flat(all) === flat(events)) return false;
+        events = all; return true;
+    }
+    function dropMain() { if (!events.some(e => e.gext)) return; events = events.filter(e => !e.gext); persistLocal(); window.renderSchedule?.(); }
+    async function pullMain(force) {
+        if (!mainOK || !settings.readMainCal || !tokenValid() || pulling || (!force && Date.now() - (meta.mainAt || 0) < 270e3)) return;
+        pulling = true;
+        try {
+            const a = dayPlus(-14), out = []; let page = '';
+            for (let i = 0; i < 8; i++) {
+                const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeMin: a.toISOString(), timeMax: dayPlus(61).toISOString(), fields: 'nextPageToken,items(id,status,summary,location,eventType,visibility,htmlLink,recurringEventId,start,end,attendees(self,responseStatus))', ...(page ? { pageToken: page } : {}) });
+                const r = await gapi('GET', '/calendars/primary/events?' + q); out.push(...(r.data?.items || []));
+                page = r.data?.nextPageToken || ''; if (!page) break;
+            }
+            if (!settings.readMainCal) return;   // Sếp vừa tắt trong lúc tải
+            const first = !meta.mainAt; meta.mainAt = Date.now(); mainErr = ''; saveMeta();
+            if (mergeMain(out.map(fromGoogle), dayOf(a))) { saveAllData(); window.renderSchedule?.(); }
+            if (first) { const n = events.filter(e => e.gext && e.date >= dayOf(dayPlus(0))).length; showToast(`Em đọc được ${n} lịch sắp tới từ Google của Sếp.`, 'success'); }
+        } catch (e) {
+            if (e.code === 401) armAutoReauth();
+            else if (e.code) { if (!mainErr) showToast('Em chưa đọc được lịch chính: ' + e.message, 'error'); mainErr = e.message; }
+        } finally { pulling = false; renderSettingsStatus(); }
+    }
+    /** Bật hoặc tắt đọc lịch chính. PHẢI gọi trực tiếp từ một lần chạm (mở cửa sổ Google) */
+    function toggleMain(on = !settings.readMainCal) {
+        settings.readMainCal = on; settings.mainAsk = 0; meta.mainAt = 0; saveMeta(); persistLocal();
+        if (on) connect(); else { dropMain(); showToast('Em thôi đọc lịch chính và đã bỏ các lịch đó khỏi app.', 'info'); }
+        renderSettingsStatus();
+    }
+    /** Mỗi phiên Google chỉ khoảng 1 giờ: quá 4 giờ chưa đọc lại thì xin đăng nhập ở lần chạm kế tiếp, tối đa 1 lần mỗi giờ */
+    const mainStale = () => !!settings.readMainCal && enabled() && !tokenValid() && Date.now() - (meta.mainAt || 0) > 4 * 3600e3 && Date.now() - (meta.mainTry || 0) > 3600e3;
 
     // Nhắc giao ban 7h45 cho 14 ngày tới (thứ 2–6). Chỉ ghi SỐ LƯỢNG, không có tên việc.
     let digesting = false;
@@ -502,10 +558,11 @@
             if (ev.target?.closest?.('#gcal-chip')) return; // chạm vào chip đã tự xử lý
             if (ev.target?.closest?.('.gcal-login')) return; // nút đăng nhập tự xử lý
             if (ev.target?.closest?.('#btn-mic,#btn-conv,#btn-qc-mic,#conv-overlay') && !ev.target.closest('#conv-end')) { setTimeout(armAutoReauth, 0); return; } // đang định nói: không chen cửa sổ Google vào
-            if (tokenValid() || !enabled() || !pendingCount()) return;
-            lastAutoAuth = Date.now();
+            if (tokenValid() || !enabled() || !(pendingCount() || mainStale())) return;
             const client = getTokenClient();
-            if (client) client.requestAccessToken({ prompt: '' });
+            if (!client) { setTimeout(armAutoReauth, 3000); return; }   // Google chưa tải xong: chờ lần chạm sau
+            lastAutoAuth = Date.now(); if (settings.readMainCal) { meta.mainTry = Date.now(); saveMeta(); }
+            client.requestAccessToken({ prompt: '' });
         }, { capture: true, once: true });
     }
     function setState(s) { state = s; if (s === 'needs_auth') armAutoReauth(); renderChip(); renderSettingsStatus(); }
@@ -536,7 +593,9 @@
         if (!clientId()) { el.textContent = 'Chưa nhập Client ID'; return; }
         if (!settings.gcalPush) { el.textContent = 'Chưa kết nối'; return; }
         const last = meta?.lastSyncAt ? new Date(meta.lastSyncAt).toLocaleString('vi-VN') : 'chưa có';
-        el.textContent = `${tokenValid() ? 'Đang kết nối' : 'Cần đăng nhập lại'} • ${pendingCount()} mục chờ • Lần cuối: ${last}`;
+        const mb = document.getElementById('set-gcal-main'); if (mb) mb.textContent = settings.readMainCal ? 'Thôi đọc lịch chính' : 'Cho em đọc lịch chính';
+        const main = !settings.readMainCal ? '' : mainErr ? ` • Lịch chính: ${mainErr}` : ` • Đọc lịch chính lúc ${meta?.mainAt ? new Date(meta.mainAt).toLocaleString('vi-VN') : 'chưa đọc'}`;
+        el.textContent = `${tokenValid() ? 'Đang kết nối' : 'Cần đăng nhập lại'} • ${pendingCount()} mục chờ • Lần cuối: ${last}${main}`;
     }
 
     function onChipClick() {
@@ -570,14 +629,18 @@
         }
         if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
         if (clientId()) loadGIS().catch(() => {});
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) return; flush(); if (mainStale()) armAutoReauth(); });
+        if (mainStale()) armAutoReauth();
+        setInterval(() => { if (!document.hidden) pullMain(); }, 300e3);
         window.addEventListener('online', () => flush());
         setState(enabled() ? (pendingCount() ? 'needs_auth' : 'ok') : 'off');
     }
 
     window.ThuKySync = {
         init, onSave, connect, disconnect, flush, markAllPending, onChipClick, loadGIS,
-        renderSettingsStatus, pendingCount, isT3,
+        renderSettingsStatus, pendingCount, isT3, toggleMain, pullMain,
+        /** Hỏi một lần trong thẻ Hôm nay: đã nối Google mà chưa trả lời chuyện đọc lịch chính */
+        get askMain() { return enabled() && settings.readMainCal === undefined && !(settings.mainAsk > Date.now()); },
         get state() { return state; },
         get connected() { return tokenValid(); },
         get driveToken() { return tokenValid() && driveOK ? token : null; },

@@ -6,7 +6,7 @@ function world({ hook, denyList = false } = {}) {
     const store = {}, cals = { cal1: new Map() }, log = []; let n = 1;
     const reply = (status, body) => ({ ok: status < 400, status, json: async () => body || {} });
     const g = {
-        console, setTimeout, clearTimeout, TextEncoder, crypto: globalThis.crypto, URL, Date,
+        console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, TextEncoder, crypto: globalThis.crypto, URL, Date,
         location: { origin: 'https://x', pathname: '/' }, navigator: {}, document: { getElementById: () => null, addEventListener() {}, head: { appendChild() {} }, createElement: () => ({}), hidden: false },
         localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
         tasks: [], events: [], notes: [], delegations: [], contacts: [], settings: { gcalPush: true }, persistLocal() {}, showToast() {}, openSettingsModal() {}, addEventListener() {}
@@ -91,4 +91,32 @@ test('nhắc 7h45: chỉ ngày làm việc, chỉ số lượng, đổi thì c�
     assert.ok(n >= 9 && n <= 10, 'số ngày ' + n); assert.ok(dg().every(e => /T07:45/.test(e.start.dateTime)));
     const calls = w.log.length; await w.S.flush(); await wait(100); assert.equal(w.log.length, calls);
     text = '☀️ Giao ban: 2 họp'; await w.S.flush(); await wait(400); assert.equal(dg().length, n); assert.ok(dg().every(e => /2 họp/.test(e.summary)));
+});
+const MAIN = 'https://www.googleapis.com/auth/calendar.events.owned.readonly';
+/** Thế giới có lịch chính: items là sự kiện Google trả về, grant là quyền Sếp đồng ý */
+function mainWorld(items, { grant = MAIN } = {}) {
+    const box = { items, scopes: [], toasts: [], saves: 0 };
+    const w = world({ hook: (m, p) => p.startsWith('/calendars/primary/events') ? [200, { items: box.items }] : null });
+    w.g.saveAllData = () => { box.saves++; w.S.onSave(); }; w.g.URLSearchParams = URLSearchParams; w.g.showToast = t => box.toasts.push(t);
+    w.g.google.accounts.oauth2.initTokenClient = o => { box.scopes.push(o.scope); return { requestAccessToken: () => o.callback({ access_token: 't', expires_in: 3600, scope: grant }) }; };
+    return { ...w, box };
+}
+const day = (n, h = 9, m = 0) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, h, m); };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const gev = (id, n, h, extra = {}) => ({ id, status: 'confirmed', summary: 'Lịch ' + id, start: { dateTime: day(n, h).toISOString() }, end: { dateTime: day(n, h + 1).toISOString() }, ...extra });
+test('đọc lịch chính: chỉ xin quyền khi Sếp cho phép, không đẩy ngược lên Google', async () => {
+    const w = mainWorld([gev('a', 1, 9, { summary: 'Họp hội đồng', recurringEventId: 'r', htmlLink: 'https://www.google.com/calendar/event?eid=1' }), gev('b', 1, 10, { status: 'cancelled' }), gev('c', 1, 11, { attendees: [{ self: true, responseStatus: 'declined' }] }), { id: 'd', status: 'confirmed', summary: 'Nghỉ lễ', start: { date: iso(day(2)) }, end: { date: iso(day(3)) } }, gev('e', 1, 13, { visibility: 'private', htmlLink: 'javascript:alert(1)' }), gev('f', 1, 14, { summary: 'HỌP trùng' })]);
+    w.g.events.push({ ...ev('x', '14:00', 'Họp trùng'), date: iso(day(1)) }); assert.equal(w.S.askMain, true);
+    w.S.onSave(); w.S.connect(); await w.idle(); assert.ok(!w.box.scopes[0].includes(MAIN)); assert.ok(!w.log.some(l => l.includes('primary')));
+    w.S.toggleMain(true); await wait(80); assert.ok(w.box.scopes.at(-1).includes(MAIN)); assert.equal(w.S.askMain, false);
+    const ext = w.g.events.filter(e => e.gext); assert.deepEqual([...ext.map(e => e.id)], ['ga', 'ge']);
+    assert.deepEqual([ext[0].title, ext[0].date, ext[0].time, ext[0].duration, ext[0].seriesId, ext[0].gext.link], ['Họp hội đồng', iso(day(1)), '09:00', 60, 'gr', 'https://www.google.com/calendar/event?eid=1']); assert.equal(ext[1].isConfidential, true); assert.equal(ext[1].gext.link, '');
+    w.S.onSave(); await w.S.flush(); assert.equal(w.S.pendingCount(), 0); assert.equal(w.live().filter(e => /Lịch|hội đồng/.test(e.summary)).length, 0, 'không đẩy ngược'); assert.ok(w.log.filter(l => l.includes('primary')).every(l => l.startsWith('GET')));
+    // Google đổi giờ và xóa: app theo đúng, không sinh lệnh xóa
+    w.box.items = [gev('a', 1, 15)]; const saves = w.box.saves; await w.S.pullMain(true); assert.deepEqual([...w.g.events.filter(e => e.gext).map(e => e.id + e.time)], ['ga15:00']); assert.equal(w.S.meta.tombstones.length, 0); assert.equal(w.box.saves, saves + 1); await w.S.pullMain(true); assert.equal(w.box.saves, saves + 1, 'không đổi thì không ghi lại');
+    w.S.toggleMain(false); assert.equal(w.g.events.filter(e => e.gext).length, 0); assert.equal(w.g.events.length, 1);
+});
+test('đọc lịch chính: Sếp không tick quyền thì thôi, phần nhắc vẫn chạy; ngắt kết nối thì bỏ hết', async () => {
+    const w = mainWorld([gev('a', 1, 9)], { grant: 'khac' }); w.S.toggleMain(true); await wait(50); assert.equal(w.g.settings.readMainCal, false); assert.equal(w.g.events.length, 0); assert.ok(w.S.connected);
+    const v = mainWorld([gev('a', 1, 9)]); v.S.toggleMain(true); await wait(60); assert.equal(v.g.events.length, 1); v.S.disconnect(); assert.equal(v.g.events.length, 0); assert.equal(v.S.meta.tombstones.length, 0);
 });
