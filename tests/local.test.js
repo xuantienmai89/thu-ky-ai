@@ -103,3 +103,23 @@ test('v6.2: lọc suy luận AI ghi lẫn vào tên, lấy lại ngày giờ', (
     const r = (t, x = {}) => { const a = L.repairEvent({ type: 'create_event', title: bad, ...x }, t, c); return `${a.title}|${a.date}|${a.time}`; };
     assert.equal(r('ừ đặt đi em'), 'Ăn sáng|2026-12-24|07:45'); assert.equal(r('mai 8 giờ sáng nhé'), 'Ăn sáng|2026-12-24|08:00', 'lời Sếp thắng'); assert.equal(r('x', { date: '2026-12-25', time: '09:00' }), 'Ăn sáng|2026-12-25|09:00');
 });
+test('v6.3: giờ nói tắt không bao giờ thành giờ khác hay lọt vào tên', () => {
+    const L = require('../js/local.js'), c = { today: '2026-12-23', now: '20:05', people: [] }, u = t => { const r = L.understand(t, c); return r && `${r.act.title}|${r.act.date}|${r.act.time}`; };
+    assert.equal(u('Đặt lịch bảy giờ bốn lăm ngày mai ăn sáng'), 'Ăn sáng|2026-12-24|07:45');
+    assert.equal(u('đặt lịch bảy giờ không năm ngày mai ăn sáng'), 'Ăn sáng|2026-12-24|07:05');
+    assert.equal(u('đặt lịch họp chi nhánh thứ hai ba giờ chiều'), 'Họp chi nhánh|2026-12-28|15:00');
+    assert.equal(u('đặt lịch họp chi nhánh thứ hai mười giờ'), 'Họp chi nhánh|2026-12-28|10:00');
+    for (const t of ['đặt lịch bảy giờ bốn hai ngày mai ăn sáng', 'đặt lịch họp 7 giờ 24/12', 'đặt lịch ngày mai 7 giờ 5 người ăn sáng']) assert.equal(u(t), null, t);
+    const D = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+    for (let h = 1; h <= 12; h++) for (let m = 1; m < 60; m++) { const t = Math.floor(m / 10), x = m % 10, say = !t ? `không ${D[x]}` : t === 1 ? `mười ${x === 5 ? 'lăm' : x ? D[x] : ''}`.trim() : `${D[t]} mươi ${x === 5 ? 'lăm' : x === 1 ? 'mốt' : x ? D[x] : ''}`.trim(), r = L.understand(`đặt lịch ${h} giờ ${say} ngày mai họp chi nhánh`, c); const [a, b] = r.act.time.split(':').map(Number); assert.equal((a * 60 + b) % 720, (h * 60 + m) % 720, `${h} giờ ${say}`); assert.equal(r.act.title, 'Họp chi nhánh'); }
+});
+test('v6.3: chữa giờ ngay sau khi đặt; AI đổi tên mà quên đổi giờ thì sửa theo lời Sếp', () => {
+    const L = require('../js/local.js'), c = { today: '2026-12-23', now: '20:05', people: [] }, t = x => L.amend(x, '07:00', c)?.time;
+    for (const x of ['không, 7 giờ 45 cơ', 'bảy giờ bốn lăm chứ', 'sửa lại thành bảy giờ bốn lăm', 'không phải 7 giờ mà là 7 giờ 45']) assert.equal(t(x), '07:45', x);
+    for (const x of ['8 giờ', 'sai rồi', 'mai 8 giờ họp', 'không, 8 giờ được không']) assert.equal(t(x), undefined, x);
+    const fix = (a, said, reply) => { const r = L.repairTime(a, '07:00', said, reply, c); return `${r.title || ''}|${r.time || ''}`; };
+    assert.equal(fix({ title: 'Ăn sáng lúc 7:45' }, 'bảy giờ bốn lăm cơ mà', 'em sửa thành 7 giờ 45 rồi ạ'), 'Ăn sáng|07:45');
+    assert.equal(fix({ time: '07:00' }, 'anh nói bảy giờ bốn lăm', 'em sửa từ 7 giờ sang 7 giờ 45'), '|07:45');
+    assert.equal(fix({ title: 'Ăn sáng với Lan' }, 'đổi tên thành ăn sáng với Lan', 'em đổi tên rồi ạ'), 'Ăn sáng với Lan|');
+    const s = require('../js/scout.js'); assert.match(s.scan({ events: [{ id: 'a', title: 'Ăn sáng lúc 7:45', date: '2026-12-24', time: '07:00', duration: 60 }], date: '2026-12-23', now: '20:00' })[0].text, /tên ghi 7:45 nhưng lại đặt lúc 07:00/);
+});

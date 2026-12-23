@@ -34,6 +34,8 @@
         }
         const x = nfc(e.title).match(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/\d{4})?(?![\d/])/);
         if (x && +x[1] >= 1 && +x[1] <= 31 && +x[2] >= 1 && +x[2] <= 12 && /ngày|hôm|\/\d{4}/iu.test(nfc(e.title)) && `${+x[1]}/${+x[2]}` !== dm(e.date)) return `tên ghi ngày ${+x[1]}/${+x[2]} nhưng lại đặt vào ${dm(e.date)}`;
+        const tt = [...nfc(e.title).matchAll(/(?<![\d:.,/])(\d{1,2})(?: ?[h:]| giờ )(\d{2})(?!\d)/giu)].filter(t => +t[1] < 24 && +t[2] < 60);
+        if (tt.length && !tt.some(t => (t[1] * 60 + +t[2]) % 720 === h % 720)) return `tên ghi ${tt[0][1]}:${tt[0][2]} nhưng lại đặt lúc ${e.time}`;
         if (/ (?:an sang|diem tam) /.test(f) && h >= 660) return `ăn sáng mà đặt lúc ${e.time}`;
         if (/ (?:an trua|com trua) /.test(f) && (h < 600 || h > 900)) return `ăn trưa mà đặt lúc ${e.time}`;
         if (/ (?:an toi|com toi|tiec toi) /.test(f) && h < 960) return `ăn tối mà đặt lúc ${e.time}`;

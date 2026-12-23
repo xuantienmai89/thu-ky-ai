@@ -24,13 +24,14 @@
     const NW = '(?:một|mốt|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|bẩy|tám|chín|mười|mươi|linh|lẻ)', NS = `${NW}(?: ${NW})*`;
     function num(t) {
         const w = t.toLowerCase().split(' ').filter(x => x !== 'linh' && x !== 'lẻ'); let v = 0;
-        for (const x of w) { if (x === 'mười') v += 10; else if (x === 'mươi') v = (v || 1) * 10; else if (x in ONE) v = v && v % 10 ? NaN : v + ONE[x]; else return NaN; }
+        for (const x of w) { if (x === 'mười') v = v ? NaN : 10; else if (x === 'mươi') v = (v || 1) * 10; else if (x in ONE) v = v && v % 10 ? (v < 10 && /^(?:lăm|nhăm|mốt|tư)$/.test(x) ? v * 10 + ONE[x] : NaN) : v + ONE[x]; else return NaN; }   // "bốn lăm" = 45, "ba mốt" = 31
         return v;
     }
-    const N1 = rx(`${B}(${NS})(?=\\s*(?:giờ|phút|tiếng)${E})`, 'giu'), N2 = rx(`(giờ(?: kém)?) (${NS})${E}`, 'giu'), N3 = rx(`${B}(ngày|tháng) (${NS})${E}`, 'giu');
+    const N1 = rx(`${B}(${NS})(?=\\s*(?:giờ|phút|tiếng)${E})`, 'giu'), N2 = rx(`(giờ(?: kém)?) (?:không )?(${NS})${E}`, 'giu'), N3 = rx(`${B}(ngày|tháng) (${NS})${E}`, 'giu');
     const N4 = rx(`${B}(${NS})(?= (?:ngày|hôm|tuần) nữa${E})`, 'giu'), N5 = rx(`(?<!(?:giờ|tiếng|triệu|tỷ|nghìn|ngàn|gấp) )${B}(\\d{1,2}|${NS}) rưỡi(?! (?:triệu|tỷ|nghìn|ngàn|ký|cân))${E}`, 'giu'), N6 = rx(`${B}(${NS})(?= (?:sáng|trưa|chiều|tối) (?:nay|mai)${E})`, 'giu');
     function digits(s) {
         const v = (m, x) => { const n = num(x); return Number.isNaN(n) ? m : String(n); };
+        s = s.replace(rx(`${B}(thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy)) (${NS})(?=\\s*(?:giờ|rưỡi)${E})`, 'giu'), (m, d, x) => { const n = num(x); return n > 0 && n < 25 ? `${d} ${n}` : m; });   // "thứ hai mười giờ"
         return s.replace(rx(`${B}(${NS})(?= (?:đến|tới) (?:\\d{1,2}|${NS}) giờ${E})`, 'giu'), v).replace(N5, (m, x) => { const n = /^\d/.test(x) ? +x : num(x); return n > 0 && n < 24 ? `${n} giờ rưỡi` : m; })
             .replace(N1, v).replace(N2, (m, a, x) => { const n = num(x); return n < 60 ? `${a} ${n}` : m; }).replace(N3, (m, a, x) => { const n = num(x); return n > 0 && n < 32 ? `${a} ${n}` : m; }).replace(N4, v).replace(/(?<=từ )(\d{1,2})(?= (?:đến|tới) \d{1,2} (?:giờ|h)(?!\p{L}))/giu, '$1 giờ');
     }
@@ -64,8 +65,11 @@
         };
         cut(DUR, m => { r.dur = (m[2] === 'phút' ? +m[1] : +m[1] * 60) + (m[3] ? 30 : 0); if (r.dur < 5 || r.dur > 720) return false; });
         cut(SOON, m => { const t = mins(ctx.now) + (m[2] === 'phút' ? +m[1] : +m[1] * 60) + (m[3] ? 30 : 0); r.date = addDays(ctx.today, Math.floor(t / 1440)); r.time = hhmm(t % 1440); });
+        // Sau giờ còn con số chưa hiểu ("7 giờ ba bảy", "7 giờ 24/12", "7 giờ 5 người"): không đoán, để hỏi hoặc để AI lo
+        const odd = (m, t) => { const x = t.slice(m.index + m[0].length); return /^\s*(?:[/:.,-]\s*\d|tháng \d)/iu.test(x) || !m[4] && !m[6] && rx(`^\\s+(?:không )?(?:\\d|${NW}${E})`).test(x) && !/^\s+\d{1,2}\s*(?:[/-]\s*\d|tháng)/iu.test(x) || !!m[5] && !/phút|p$/iu.test(m[0]) && rx(`^\\s+(?:người|bạn|khách|anh em|chị em|suất|mâm|bàn)${E}`).test(x); };
         let a = null, b = null;
-        if (!r.time && !cut(RANGE, m => { a = clock(...m.slice(1, 7)); b = clock(...m.slice(7, 13)); return !!(a && b); })) cut(TIME, m => { a = clock(...m.slice(1, 7)); return !!a; });
+        if (!r.time && !cut(RANGE, m => { a = clock(...m.slice(1, 7)); b = clock(...m.slice(7, 13)); return !!(a && b); })) cut(TIME, m => { a = clock(...m.slice(1, 7)); return !!a && !odd(m, s); });
+        if (!r.time && !a && rx(`(?:\\d|${B}${NW}) (?:giờ|rưỡi)${E}`).test(s)) r.bad = true;   // còn giờ chưa hiểu, đừng để lọt vào tên
         if (a && TIME.test(s)) r.bad = true;   // còn giờ thứ hai chưa hiểu
         for (const [re, fn] of [
             [D_FULL, m => { setPart(m[1]); const y = +(m[4] || ctx.today.slice(0, 4)); let d = `${y}-${pad2(m[3])}-${pad2(m[2])}`; if (!Core.validISODate(d)) return false; if (!m[4] && d < ctx.today) d = `${y + 1}${d.slice(4)}`; return setDate(d); }],
@@ -180,6 +184,33 @@
         if (!has.date) a.date = said && w.date || (d && Core.validISODate(d[1]) && d[1] >= ctx.today ? d[1] : '');
         if (!has.time) a.time = said && w.time || (t && Core.parseTime(t[1])) || '';
         return a;
+    }
+    /** Các giờ được nói tới trong câu, tính theo vòng 12 tiếng (7:45 sáng và tối coi như một). Bỏ qua thời lượng như "1 giờ". */
+    function clocks(t) {
+        return [...digits(nfc(t)).matchAll(rx(`(${B}(?:lúc|vào|thành|sang|tới|đến|là) )?(?<![\\p{L}\\p{N}:/.])${T}${E}`, 'giu'))].filter(m => m[1] || m[4] !== undefined || m[5] || m[6] || m[7]).map(m => { let v = m[2] * 60 + (m[5] ? 30 : +(m[6] || 0)); if (m[3]) v = m[2] * 60 - m[4]; return ((v % 720) + 720) % 720; });
+    }
+    const near12 = (m, base) => { const b = Core.parseTime(base) ? mins(Core.parseTime(base)) : 540; return hhmm(Math.abs(m - b) <= Math.abs(m + 720 - b) ? m : m + 720); };
+    /** AI nhét giờ vào tên, hoặc nói một giờ mà điền giờ khác: lấy giờ mà cả Sếp và AI cùng nói. base = giờ đang có của lịch */
+    function repairTime(act, base, text, reply, ctx) {
+        const a = { ...act }, now = Core.parseTime(a.time) || '', cur = now || Core.parseTime(base) || '', said = clocks(text);
+        if (a.title) {
+            const w = when(a.title, ctx), ti = w.time && mins(w.time) % 720;
+            if (w.time && !w.bad && !w.date && !w.dur && tidyTitle(w.rest)) {
+                if (!now || mins(now) % 720 !== ti && said.includes(ti)) a.time = near12(ti, cur);
+                if (mins(Core.parseTime(a.time)) % 720 === ti) a.title = tidyTitle(w.rest);
+            }
+        }
+        const have = Core.parseTime(a.time) || cur, both = [...new Set(clocks(reply).filter(x => said.includes(x)))];
+        if (have && both.length && !both.includes(mins(have) % 720) || !have && both.length) { const left = both.filter(x => !cur || x !== mins(cur) % 720); if (left.length === 1) a.time = near12(left[0], cur); }
+        return a;
+    }
+    /** Sếp chữa giờ của lịch vừa đặt: "không, 7 giờ 45 cơ", "sửa lại thành 8 giờ", "không phải 7 giờ mà là 7 giờ 45" */
+    function amend(text, time, ctx) {
+        let s = trim(text).replace(/,/g, ' ').replace(/\s+/g, ' '); const f = rx(`${B}(?:không|nhầm|sai|sửa|đổi|dời|phải là|ý (?:anh|tôi)|(?:anh|tôi) (?:nói|bảo)|thành|cơ|chứ|mà|đúng)${E}`); if (!f.test(s) || ASKING.test(s)) return null;
+        const m = s.match(rx('^(?:không phải|không) .+? mà (?:là )?(.+)$')); if (m) s = m[1];
+        const lead = rx('^(?:không phải(?: là)?|không|nhầm(?: giờ)?(?: rồi)?|sai(?: giờ)?(?: rồi)?|ý (?:anh|tôi) là|(?:anh|tôi) (?:nói|bảo|đặt)(?: là)?|sửa(?: lại)?|đổi(?: lại)?|dời(?: lại)?|phải là|là|thành|sang|lịch(?: đó| này)?|cho (?:anh|tôi)|giúp (?:anh|tôi)|em(?: ơi)?|à|ừ) '), tail = / (?:cơ mà|cơ|chứ|mà|mới đúng|nhé|nha|em|ạ)$/iu;
+        for (let i = 0; i < 8; i++) s = s.replace(lead, '').replace(tail, '');
+        return slotFill(s, time < '11:00' ? 'sáng' : time < '14:00' ? 'trưa' : time < '18:00' ? 'chiều' : 'tối', ctx);
     }
     function command(raw, ctx) {
         const people = ctx.people || []; let m, give = null;
@@ -324,7 +355,7 @@
         return { text: cap(a.p), ask: a.s < .8 || a.low < .5 || !!(a.n && a.s < 1) || RISKY.has(a.p), was: s };
     }
 
-    const calc = { cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
+    const calc = { clocks, repairTime, amend, cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
     if (typeof module !== 'undefined' && module.exports) { module.exports = calc; return; }
     root.ThuKyLocal = calc;
 })(typeof window !== 'undefined' ? window : globalThis);
