@@ -60,7 +60,7 @@
     /** Gọi ngay trong cú chạm */
     function unlock(note) {
         log = note || log;
-        if (!ctx || ctx.state === 'closed') { ctx = new (window.AudioContext || window.webkitAudioContext)(); loaded = ctx.audioWorklet.addModule('js/ear-worklet.js?v=4.3.0'); loaded.catch(() => {}); }
+        if (!ctx || ctx.state === 'closed') { ctx = new (window.AudioContext || window.webkitAudioContext)(); loaded = ctx.audioWorklet.addModule('js/ear-worklet.js?v=f5fa0d0c'); loaded.catch(() => {}); }
         ctx.resume().catch(() => {});
     }
     function dropMic() { try { src?.disconnect(); } catch (e) { /* đã ngắt */ } stream?.getTracks().forEach(t => t.stop()); src = stream = null; }
@@ -83,7 +83,7 @@
     function ask(msg, transfer = [], limit = 0) {
         clearTimeout(idle);
         if (!worker) {
-            worker = new Worker('js/asr-worker.js?v=4.3.0');
+            worker = new Worker('js/asr-worker.js?v=20b33cdf');
             worker.onmessage = ({ data: d }) => { if (d.progress !== undefined) return onProgress?.(d.progress); const j = jobs.get(d.id); if (!j) return; jobs.delete(d.id); d.error ? j.no(new Error(d.error)) : j.yes(d); if (!jobs.size) idle = setTimeout(kill, 600e3); };
             worker.onerror = e => { e.preventDefault?.(); log('bộ chép lời sập'); kill(); };
         }

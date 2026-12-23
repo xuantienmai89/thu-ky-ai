@@ -1,0 +1,12 @@
+#!/bin/sh
+# Tự gắn ?v= trước mỗi commit. Bật một lần cho mỗi bản clone: git config core.hooksPath tools/hooks
+set -e
+cd "$(git rev-parse --show-toplevel)"
+if node tools/bump-versions.js --check >/dev/null 2>&1; then exit 0; fi
+# Có phần sửa dở chưa git add thì không tự add giùm, tránh commit nhầm.
+if ! git diff --quiet -- index.html js css; then
+    echo "?v= chưa khớp và còn file chưa git add. Chạy: node tools/bump-versions.js, rồi git add và commit lại." >&2
+    exit 1
+fi
+node tools/bump-versions.js
+git add -u -- index.html js

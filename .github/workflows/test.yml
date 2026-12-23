@@ -1,0 +1,39 @@
+name: Kiểm thử
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    name: Bài kiểm thử và ?v=
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/bump-versions.js --check
+      - if: ${{ !cancelled() }}
+        run: node --test tests/*.test.js
+  ui:
+    name: Giao diện (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # ear.manual.js cần file giọng mẫu không nằm trong repo nên không chạy ở đây
+        suite: [ui, iphone, v4, v41, v50, v51]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Dùng Chrome có sẵn trên máy của GitHub (/usr/bin/google-chrome)
+      - run: npm install --no-save --no-package-lock playwright-core@1.63.0
+      - run: node tests/${{ matrix.suite }}.manual.js
