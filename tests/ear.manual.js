@@ -19,7 +19,7 @@ const FAKE = () => {
 };
 (async () => {
     await new Promise(r => srv.listen(8127, r));
-    const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), sent = [], outside = [], errs = []; let failModel = false;
+    const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] }), sent = [], outside = [], errs = []; let failModel = false;
     const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1' });
     await ctx.route(u => !u.href.startsWith('http://localhost:8127') && !u.href.startsWith('blob:'), rt => { const u = rt.request().url(); outside.push([u, rt.request().postData()?.length || 0]); if (!u.includes('generativelanguage')) return rt.abort(); sent.push(rt.request().postDataJSON()); return rt.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Dạ em nghe rồi ạ.' }) }] }, finishReason: 'STOP' }] } }); });
     let models = 0; ctx.on('request', q => { if (/\/asr\//.test(q.url())) models++; });

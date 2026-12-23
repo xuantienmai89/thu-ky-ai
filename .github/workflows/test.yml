@@ -1,0 +1,22 @@
+# Tự chạy mọi bài thử trên mỗi lần sửa (PR) và mỗi lần đưa lên app (main)
+name: Kiểm thử
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Kiểm tra phát hành và phần tính toán
+        run: npm test
+      - name: Thử trên khung iPhone giả
+        run: npm run test:app
