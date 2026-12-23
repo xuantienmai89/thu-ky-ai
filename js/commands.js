@@ -39,7 +39,7 @@
             refs.set(ref, { k, id: r.id });
             const title = aiSafeTitle(r), hit = s > 0 && title !== r.title ? ' (khớp lời nói)' : '', last = lastTouched.includes(r.id) ? ' (vừa thao tác)' : '';
             if (k === 'T') lines.T.push(`${ref} [${r.status}|${r.priority}${r.dueDate ? '|hạn ' + r.dueDate : ''}${r.deadline ? ' ' + aiSafeText(r.deadline) : ''}${r.promisedTo ? '|đã hứa với ' + aiSafeText(r.promisedTo) : ''}] ${title}${hit}${last}`);
-            if (k === 'E') lines.E.push(`${ref} ${r.date} ${r.time} (dài ${r.duration || 60} phút) ${title}${r.repeat || r.repeatShown ? ' (lặp lại)' : ''}${hit}${last}`);
+            if (k === 'E') lines.E.push(`${ref} ${r.date} ${r.time} (dài ${r.duration || 60} phút) ${title}${r.repeat || r.repeatShown ? ' (lặp lại)' : ''}${r.gext ? ' (lịch Google chính, chỉ đọc)' : ''}${hit}${last}`);
             if (k === 'D') { const d = getDaysDiff(r.dueDate); lines.D.push(`${ref} @${aiSafeText(r.assignee)}: ${title} [${r.status === 'done' ? 'đã xong' : 'đang chờ'}|hạn ${r.dueDate}${d < 0 && r.status !== 'done' ? '|QUÁ HẠN ' + -d + ' ngày' : ''}]${hit}${last}`); }
             if (k === 'N') lines.N.push(`${ref} (${r.updatedAt || ''}) ${aiSafeText(r.title, r.isConfidential)}: ${snippet(r, ws)}${last}`);
         };
@@ -55,7 +55,7 @@
         pick('N', () => false, 5);
         return `Việc cá nhân (${nT} việc đang mở, liệt kê việc gấp và việc khớp câu nói): ${lines.T.join('; ') || 'Không có'}
 Việc đã giao (${nD} đang chờ): ${lines.D.join('; ') || 'Không có'}
-Lịch họp (${nE} sắp tới, chỉ tính lịch trong Thư Ký): ${lines.E.join('; ') || 'Trống'}
+Lịch họp (${nE} sắp tới, ${settings.readMainCal ? 'gồm cả lịch Google chính' : 'chỉ tính lịch trong Thư Ký'}): ${lines.E.join('; ') || 'Trống'}
 Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     }
     const sortKey = (k, r) => k === 'E' ? r.date + r.time : (r.dueDate || '9999');   // gấp trước, quá hạn lên đầu
@@ -116,6 +116,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     let pending = null;   // {kind:'choice'|'confirm', at, ops|op, options}
     function validate(op) {
         const t = op.target, r = t.rec, a = op.act;
+        if (r.gext) return `${describe(t.k, r)} nằm trên lịch Google chính, em chỉ đọc được. Sếp sửa trong app Google Calendar giúp em`;
         if (op.type === 'delete') return null;
         if (op.type === 'complete') return t.k === 'T' || t.k === 'D' ? null : `${describe(t.k, r)} là ${COLL[t.k].label}, không có trạng thái hoàn thành`;
         if (op.type === 'reopen') return t.k === 'T' || t.k === 'D' ? null : `không mở lại được ${COLL[t.k].label}`;

@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.1
+- **Đọc lịch Google chính:** Sếp chạm "Cho phép" một lần (thẻ Hôm nay hoặc Cài đặt) thì Orion thấy lịch 14 ngày trước và 60 ngày tới, để báo trùng giờ, nhắc chuẩn bị, tìm giờ trống, khớp file ghi âm. Quyền xin là `calendar.events.owned.readonly`: chỉ xem. Lịch đó không sửa, xóa được từ app và không bị đẩy ngược lên Google.
+- Chưa đọc: lịch cả ngày, lịch đã từ chối, lịch người khác chia sẻ. Phiên Google khoảng 1 giờ; quá 4 giờ chưa đọc lại thì app xin đăng nhập ở lần chạm kế tiếp.
+
 ## Có gì mới ở v6.0
 - **Ghi âm cuộc họp thành biên bản** (`js/meet.js`): ghi bằng app Ghi âm của iPhone, đưa file vào app. Gemini chép lời, tách người nói, viết điều đã chốt, việc giao kèm hạn, lời hứa, điểm còn treo. Mỗi ý có nút nghe lại đúng đoạn; ý có số hoặc câu dẫn không khớp chữ chép thì tự đánh dấu ⚠. Sếp duyệt rồi mới vào sổ. Mất mạng hay đóng app thì lần mở sau làm tiếp.
 - File ghi âm được gửi lên Gemini và xóa khỏi Google khi làm xong (không xóa được thì Google tự xóa sau 48 giờ). Trên máy: tiếng giữ 30 ngày sau khi lưu, chữ chép giữ lại; cả hai không nằm trong bản sao lưu, chỉ biên bản có trong đó.
@@ -109,7 +113,7 @@ Dữ liệu, API key và phiên đăng nhập Google chỉ nằm trong trình du
 
 ## Kết nối Google Calendar
 
-App đã có sẵn Client ID nên bạn chỉ cần làm **Bước 4**. Bước 1–3 dành cho ai muốn tự tạo Client ID riêng (ví dụ khi tự host app ở tên miền khác). App chỉ xin quyền `calendar.app.created`: nó tự tạo một lịch riêng tên **"Thư Ký"** và chỉ đọc, ghi trên lịch đó, **không đụng tới lịch chính** của bạn.
+App đã có sẵn Client ID nên bạn chỉ cần làm **Bước 4**. Bước 1–3 dành cho ai muốn tự tạo Client ID riêng (ví dụ khi tự host app ở tên miền khác). App chỉ xin quyền `calendar.app.created`: nó tự tạo một lịch riêng tên **"Thư Ký"** và chỉ ghi trên lịch đó, **không bao giờ sửa lịch chính** của bạn. Nếu bạn cho phép đọc lịch chính (v6.1), app xin thêm `calendar.events.owned.readonly`, quyền chỉ xem.
 
 ### Bước 1. Tạo dự án và bật Calendar API
 1. Vào https://console.cloud.google.com, đăng nhập bằng tài khoản Google bạn dùng lịch.
@@ -121,7 +125,7 @@ App đã có sẵn Client ID nên bạn chỉ cần làm **Bước 4**. Bước 
 2. **App name**: `Thư Ký`; **User support email**: email của bạn. Bấm **Next**.
 3. **Audience**: chọn **External**, bấm **Next**. Điền email liên hệ, đồng ý điều khoản, bấm **Create**.
 4. Mở mục **Audience → Test users → Add users**, thêm chính địa chỉ Gmail của bạn, rồi **Save**.
-5. Mở mục **Data Access → Add or remove scopes**, tìm và tick `https://www.googleapis.com/auth/calendar.app.created`, rồi **Update → Save**.
+5. Mở mục **Data Access → Add or remove scopes**, tìm và tick `https://www.googleapis.com/auth/calendar.app.created` (thêm `https://www.googleapis.com/auth/calendar.events.owned.readonly` nếu muốn app đọc lịch chính), rồi **Update → Save**.
 
 App để ở chế độ **Testing** là đủ dùng cá nhân, không cần gửi Google xét duyệt.
 
@@ -147,7 +151,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 | Việc **Mật** hoặc có dữ liệu khách hàng (MST, số tiền, tờ trình, hạn mức…) | Tên bị che thành `Việc #XXXX`, hoặc dùng **"Tên hiện trên Google Calendar"** bạn đặt trong ô sửa việc |
 
 - **Phiên đăng nhập Google hết hạn sau khoảng 1 giờ** và chỉ được giữ trong bộ nhớ, không lưu xuống máy. Khi app có mục chưa đẩy lên, chip ở đầu trang sẽ báo **"⚠ Đăng nhập lại Google (n)"**. Chạm vào chip là đẩy tiếp, không mất mục nào.
-- Phiên bản này mới **đẩy một chiều** (app → Google). Kéo thay đổi từ Google về app có ở đợt 1b.
+- Lịch "Thư Ký" chỉ **đẩy một chiều** (app → Google): sửa trong lịch đó trên Google thì app không biết. Lịch chính thì ngược lại, app chỉ đọc.
 
 ## Khuyến nghị bảo mật
 - Giới hạn Gemini API key: vào https://console.cloud.google.com/apis/credentials, chọn key, đặt **Application restrictions → Websites** = `https://xuantienmai89.github.io/*` và **API restrictions** = *Generative Language API*. Nên đặt thêm cảnh báo ngân sách (budget alert).

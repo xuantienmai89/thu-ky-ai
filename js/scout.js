@@ -117,6 +117,7 @@
     /** Sửa một lịch: tên, ngày, giờ, thời lượng, nơi. Lịch lặp thì chỉ đổi buổi này. */
     function editEvent(id) {
         const e = events.find(x => x.id === id); if (!e) return showToast('Lịch này không còn nữa ạ.', 'info');
+        if (e.gext) return showToast('Lịch này nằm trên Google Calendar chính, em chỉ đọc được. Sếp sửa bên đó, em tự cập nhật.', 'info', e.gext.link ? { label: 'Mở Google', fn: () => window.open(e.gext.link, '_blank') } : null);
         const u = U(), box = u.sheet('Sửa lịch'), field = (label, html) => `<label style="display:block;font-size:13px;margin-top:10px">${label}${html}</label>`, len = e.duration || 60;
         box.insertAdjacentHTML('beforeend', field('Tên', '<input id="sc-n">') + field('Ngày', '<input id="sc-d" type="date">') + field('Giờ', '<input id="sc-t" type="time">')
             + field('Thời lượng', `<select id="sc-m">${[...new Set([15, 30, 45, 60, 90, 120, 180, 240, len])].sort((a, b) => a - b).map(m => `<option value="${m}">${durationLabel(m)}</option>`).join('')}</select>`) + field('Địa điểm', '<input id="sc-l">')
@@ -144,7 +145,9 @@
     const ACT = {
         quiet: x => ['Soạn tin hỏi', () => P().chase(x.who)], load: () => ['Xem lịch', () => tab('schedule')], promise: () => ['Xem việc', () => tab('tasks')], stale: () => ['Xem việc', () => tab('tasks')], moon: () => null
     };
-    const action = x => (ACT[x.kind] || (() => ['Sửa', () => editEvent(x.ids[0])]))(x);
+    /** Lịch nào sửa được thì sửa lịch đó; cả hai đều từ Google chính thì mở Google */
+    const target = x => { const l = x.ids.map(i => events.find(e => e.id === i)).filter(Boolean); return l.find(e => !e.gext) || l[0]; };
+    const action = x => (ACT[x.kind] || (() => { const e = target(x), link = e?.gext?.link; return link ? ['Mở Google', () => window.open(link, '_blank')] : ['Sửa', () => editEvent(e?.id || x.ids[0])]; }))(x);
     const dismiss = x => { put(s => { s.skip[x.key] = Date.now(); }); P().renderCard(); };
     /** Các dòng trong thẻ Hôm nay */
     function rows(bd, list, again) {
@@ -153,7 +156,7 @@
     function card(bd) { if (!isOn()) return; const l = found(), n = 2; rows(bd, l.slice(0, n)); if (l.length > n) U().acts(bd, U().btn(`Xem thêm ${l.length - n} điều em thấy`, sheet)); }
     function sheet() { const box = U().sheet('Em thấy nên để mắt'), l = found(); l.length ? rows(box, l, sheet) : U().row(box, 'Mọi thứ ổn ạ, em chưa thấy gì lạ.'); }
     const listText = () => { const l = found(); return l.length ? `Em thấy ${l.length} điều nên để mắt:\n${l.slice(0, 6).map(x => '- ' + x.text).join('\n')}` : 'Dạ em soi rồi, lịch và việc hai tuần tới chưa thấy gì lạ ạ.'; };
-    const ask = l => { const o = l.map(x => ({ x, a: action(x) })).filter(y => y.a).slice(0, 3).map(({ x, a }) => ({ label: `${a[0]}: ${cut(x.who || events.find(e => e.id === x.ids[0] && !e.isConfidential)?.title || KINDS[x.kind][0])}`, run: a[1] })); return o.length ? { voice: true, say: '', options: o } : null; };
+    const ask = l => { const o = l.map(x => ({ x, a: action(x) })).filter(y => y.a).slice(0, 3).map(({ x, a }) => ({ label: `${a[0]}: ${cut(x.who || (e => e && !e.isConfidential && e.title)(target(x)) || KINDS[x.kind][0])}`, run: a[1] })); return o.length ? { voice: true, say: '', options: o } : null; };
 
     // ---------- Nhắn trước ----------
     const idle = () => !document.hidden && !root.ThuKyVoice.active && !document.getElementById('chat-send-btn')?.disabled && !document.getElementById('chat-input')?.value.trim() && !document.getElementById('pl-sheet');

@@ -1199,6 +1199,7 @@
                     <div class="flex flex-wrap gap-1.5">
                         <button type="button" onclick="saveGcalClientIdQuick();ThuKySync.connect()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5"><i data-lucide="link" class="w-3.5 h-3.5"></i> Kết nối Google</button>
                         <button type="button" onclick="ThuKySync.flush()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ ngay</button>
+                        <button type="button" id="set-gcal-main" onclick="ThuKySync.toggleMain()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5">Cho em đọc lịch chính</button>
                         <button type="button" onclick="ThuKySync.disconnect()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold text-rose-700 dark:text-rose-300">Ngắt kết nối</button>
                     </div>
                 </div>
@@ -2726,7 +2727,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             renderSchedule();
         }
 
-        function deleteEvent(id) { removeWithUndo(() => events, id, 'Đã xóa sự kiện.', renderSchedule); }
+        function deleteEvent(id) { if (events.find(e => e.id === id)?.gext) return ThuKyScout.editEvent(id); removeWithUndo(() => events, id, 'Đã xóa sự kiện.', renderSchedule); }
 
         function eventStartDate(ev) {
             const [y, m, d] = ev.date.split('-').map(Number);
@@ -2821,21 +2822,21 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                                 <p class="text-sm font-bold text-slate-800 dark:text-slate-100 sm:truncate">${highlightMentionsHTML(ev.title)}</p>
                                 <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
                                     <i data-lucide="map-pin" class="w-3 h-3"></i> ${escapeHTML(ev.location || 'Phòng họp / Trực tuyến')}
-                                    <span class="mx-1">•</span><i data-lucide="timer" class="w-3 h-3"></i> ${durationLabel(ev.duration)}
+                                    <span class="mx-1">•</span><i data-lucide="timer" class="w-3 h-3"></i> ${durationLabel(ev.duration)}${ev.gext ? '<span class="mx-1">•</span>Lịch Google, chỉ xem' : ''}
                                 </p>
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
-                            <button onclick="ThuKyScout.editEvent('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
+                            ${ev.gext ? '' : `<button onclick="ThuKyScout.editEvent('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
                                 <i data-lucide="pencil" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i> Sửa
-                            </button>
+                            </button>`}
                             <button onclick="exportSingleEventICS('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
                                 <i data-lucide="download" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i> .ics
                             </button>
-                            <button onclick="openGoogleCalendar('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-sky-50 dark:bg-sky-950/80 hover:bg-sky-100 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800 flex items-center gap-1 transition">
+                            ${ev.gext ? (ev.gext.link ? `<a href="${escapeHTML(ev.gext.link)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-sky-50 dark:bg-sky-950/80 hover:bg-sky-100 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800 flex items-center gap-1 transition"><i data-lucide="external-link" class="w-3 h-3"></i> Mở Google</a>` : '') : `<button onclick="openGoogleCalendar('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-sky-50 dark:bg-sky-950/80 hover:bg-sky-100 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800 flex items-center gap-1 transition">
                                 <i data-lucide="external-link" class="w-3 h-3"></i> G-Cal
                             </button>
-                            <button onclick="deleteEvent('${ev.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                            <button onclick="deleteEvent('${ev.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`}
                         </div>
                     </div>
                 `;
@@ -5375,18 +5376,18 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=2d4dfda3"></script>
+    <script src="js/gcal-sync.js?v=c88e75b4"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=d3418654"></script>
+    <script src="js/voice.js?v=efbcc546"></script>
     <script src="js/local.js?v=cb583b41"></script>
-    <script src="js/commands.js?v=f14f282b"></script>
+    <script src="js/commands.js?v=c92f7c04"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
-    <script src="js/planner.js?v=2e6fc62b"></script>
+    <script src="js/planner.js?v=a4c2482c"></script>
     <script src="js/office.js?v=9682aa84"></script>
-    <script src="js/scout.js?v=c059071f"></script>
+    <script src="js/scout.js?v=8288617f"></script>
     <script src="js/meet.js?v=6a721630"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */

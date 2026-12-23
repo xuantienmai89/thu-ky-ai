@@ -145,6 +145,7 @@
         [...new Set(chase.map(d => d.assignee))].slice(0, 3).forEach(n => row(bd, `${n}: ${chase.filter(d => d.assignee === n).length} việc cần đôn đốc`, '', btn('Nhắn nhắc', () => chaseSheet(n))));
         const held = root.ThuKyOutbox?.list() || [];
         if (held.length) row(bd, `⏳ ${held.length} câu chưa gửi được cho AI`, held[0].old ? `"${held[0].text}" đã lâu, Sếp còn cần không?` : 'Có mạng là em làm tiếp', btn('Làm ngay', () => ThuKyOutbox.retry()), ...(held[0].old ? [btn('Bỏ', () => ThuKyOutbox.remove(held[0].id))] : []));
+        if (root.ThuKySync?.askMain) row(bd, 'Cho em đọc lịch chính trên Google?', 'Để em báo trùng giờ và nhắc chuẩn bị họp. Em chỉ xem, không sửa', btn('Cho phép', () => { ThuKySync.toggleMain(true); renderCard(); }), btn('Để sau', () => { settings.mainAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         const bk = root.ThuKyVault?.needBackup(), later = btn('Tuần sau', () => { settings.backupSnooze = Date.now() + 7 * 864e5; saveAllData(); renderCard(); });
         if (bk === 'off') row(bd, 'Chưa bật sao lưu', 'Mất máy là mất hết dữ liệu, không lấy lại được', btn('Bật', openBackup), later);
         if (bk === 'old') row(bd, 'Bản sao lưu đã cũ', ThuKyVault.lastAt ? `Lần gần nhất cách đây ${Math.floor((Date.now() - ThuKyVault.lastAt) / 864e5)} ngày` : 'Chưa có bản nào trên Drive', btn('Sao lưu', () => ThuKyVault.backupNow()), later);
