@@ -1,0 +1,15 @@
+{
+  "name": "thu-ky-ai",
+  "private": true,
+  "scripts": {
+    "test": "node tools/check_release.mjs && node --test tests/*.test.js",
+    "test:app": "node tools/test_app.mjs",
+    "css": "tailwindcss -c tools/tailwind.config.js -i tools/tailwind.input.css -o css/app.css --minify",
+    "bump": "node tools/bump.mjs",
+    "start": "npx --yes http-server -p 8080 -c-1 ."
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "tailwindcss": "3.4.19"
+  }
+}

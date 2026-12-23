@@ -17,7 +17,7 @@ const FAKE = () => {
 };
 (async () => {
     await new Promise(r => srv.listen(8126, r));
-    const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), sent = [], errs = [];
+    const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] }), sent = [], errs = [];
     async function open() {
         const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1' });
         await ctx.route(u => !u.href.startsWith('http://localhost:8126'), rt => { if (!rt.request().url().includes('generativelanguage')) return rt.abort(); sent.push(rt.request().postDataJSON()); return rt.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Dạ em nghe rồi ạ.' }) }] }, finishReason: 'STOP' }] } }); });
