@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.7
+- **Biểu tượng app là robot Orion**, dựng từ chính `js/robot.js` bằng `node tools/make-icons.js`.
+- **Sao lưu ra file trên iPhone** mở bảng Chia sẻ để Lưu vào Tệp; đóng bảng thì báo là chưa sao lưu.
+
 ## Có gì mới ở v6.6
 - **Robot 3D cạnh tên Orion** thay cho hình ngọn núi (`js/robot.js`): nhìn quanh, chớp mắt, thở. Khi Orion đang nghĩ thì nghiêng đầu, lõi trước ngực chuyển vàng; chạm vào thì gật đầu cười. Vẽ bằng WebGL, không thư viện; app ẩn thì dừng, máy bật Giảm chuyển động thì đứng yên.
 
