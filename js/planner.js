@@ -60,13 +60,15 @@
     function change(fn, message) { const r = ThuKyCommands.transact(fn); appendChatMessage('ai', message, r.badges, true, null, { txId: r.txId, local: true }); renderCard(); return r; }
 
     // ---------- Lặp lại ----------
+    /** Mã của kỳ sau tính từ mã gốc và ngày: hai máy cùng sinh thì ra một mục, không bị đôi */
+    const nextId = (base, day, list, kind) => { const id = `${base.replace(/_r\d{8}$/, '')}_r${day.replace(/-/g, '')}`; return list.some(x => x.id === id) ? uid(kind) : id; };
     function onTaskDone(t) {
         if (!t.repeat || !t.dueDate || (t.nextId && tasks.some(x => x.id === t.nextId))) return null;
         const anchor = t.repeatDay || +t.dueDate.slice(8);
         let due = nextDate(t.dueDate, t.repeat, anchor), guard = 0;
         while (due && due <= todayISO && guard++ < 800) due = nextDate(due, t.repeat, anchor);   // bỏ qua các kỳ đã lỡ
         if (!due) return null;
-        const n = { ...JSON.parse(JSON.stringify(t)), id: uid('t'), status: 'todo', dueDate: due, repeatDay: anchor, rescheduleCount: 0, completedAt: '', createdAt: new Date().toISOString(), subtasks: (t.subtasks || []).map(s => ({ ...s, done: false })) };
+        const n = { ...JSON.parse(JSON.stringify(t)), id: nextId(t.id, due, tasks, 't'), status: 'todo', dueDate: due, repeatDay: anchor, rescheduleCount: 0, completedAt: '', createdAt: new Date().toISOString(), subtasks: (t.subtasks || []).map(s => ({ ...s, done: false })) };
         ['gcal', 'gcalPending', 'gcalError', 'nextId', 'modifiedAt', 'sourceId'].forEach(k => delete n[k]);
         t.nextId = n.id; tasks.unshift(n);
         return n;
@@ -84,7 +86,7 @@
             while (cur.repeat && g++ < 60) {
                 const d = nextDate(cur.date, cur.repeat, cur.repeatDay || +cur.date.slice(8));
                 if (!d || d > horizon) break;
-                const n = { ...cur, id: uid('e'), date: d, seriesId: cur.seriesId || cur.id, repeatDay: cur.repeatDay || +cur.date.slice(8) };
+                const n = { ...cur, id: nextId(cur.seriesId || cur.id, d, events, 'e'), date: d, seriesId: cur.seriesId || cur.id, repeatDay: cur.repeatDay || +cur.date.slice(8) };
                 ['gcal', 'gcalPending', 'gcalError', 'modifiedAt', 'createdAt'].forEach(k => delete n[k]);
                 cur.seriesId = n.seriesId; cur.repeatShown = cur.repeat; n.repeatShown = cur.repeat; delete cur.repeat;
                 if (!events.some(x => x.seriesId === n.seriesId && x.date === d)) { events.push(n); added++; }
@@ -148,6 +150,7 @@
         const held = root.ThuKyOutbox?.list() || [];
         if (held.length) row(bd, `⏳ ${held.length} câu chưa gửi được cho AI`, held[0].old ? `"${held[0].text}" đã lâu, Sếp còn cần không?` : 'Có mạng là em làm tiếp', btn('Làm ngay', () => ThuKyOutbox.retry()), ...(held[0].old ? [btn('Bỏ', () => ThuKyOutbox.remove(held[0].id))] : []));
         if (root.ThuKySync?.askMain) row(bd, 'Cho em đọc lịch chính trên Google?', 'Để em báo trùng giờ và nhắc chuẩn bị họp. Em chỉ xem, không sửa', btn('Cho phép', () => { ThuKySync.toggleMain(true); renderCard(); }), btn('Để sau', () => { settings.mainAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
+        if (root.ThuKyTwin?.ask) row(bd, 'Đồng bộ điện thoại với máy tính?', 'Ghi ở máy này thì máy kia cũng có. Cần cập nhật mã một lần, khoảng 2 phút trên máy tính', btn('Làm luôn', () => ThuKyTwin.open()), btn('Để sau', () => { settings.twinAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         const bk = root.ThuKyVault?.needBackup(), later = btn('Tuần sau', () => { settings.backupSnooze = Date.now() + 7 * 864e5; saveAllData(); renderCard(); });
         if (bk === 'off') row(bd, 'Chưa bật sao lưu', 'Mất máy là mất hết dữ liệu, không lấy lại được', btn('Bật', openBackup), later);
         if (bk === 'old') row(bd, 'Bản sao lưu đã cũ', ThuKyVault.lastAt ? `Lần gần nhất cách đây ${Math.floor((Date.now() - ThuKyVault.lastAt) / 864e5)} ngày` : 'Chưa có bản nào trên Drive', btn('Sao lưu', () => ThuKyVault.backupNow()), later);

@@ -1102,7 +1102,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v7.1</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v7.2</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1189,6 +1189,14 @@
                         <button type="button" id="set-gcal-link" onclick="ThuKyGLink.open()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5">Kết nối vĩnh viễn</button>
                         <button type="button" onclick="ThuKySync.disconnect()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold text-rose-700 dark:text-rose-300">Ngắt kết nối</button>
                     </div>
+                </div>
+
+                <!-- Đồng bộ điện thoại với máy tính (js/twin.js) -->
+                <div class="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2.5">
+                    <div class="flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4 text-sky-700 dark:text-sky-400"></i><span class="font-bold text-slate-800 dark:text-white">Đồng bộ điện thoại với máy tính</span></div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">Việc, lịch, ghi chú, việc giao, danh bạ và trí nhớ ghi ở máy này sẽ có ở máy kia. Dữ liệu nằm trong tài khoản Google của chính bạn, kể cả mục Mật. Trò chuyện và file ghi âm vẫn ở riêng từng máy.</p>
+                    <p id="set-twin-status" role="status" class="text-[11px] font-semibold text-sky-800 dark:text-sky-300"></p>
+                    <button type="button" id="set-twin" onclick="ThuKyTwin.open()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ hai máy</button>
                 </div>
 
                 <!-- Sao lưu Google Drive (js/vault.js) -->
@@ -1633,6 +1641,7 @@
         function saveAllData(skipCloud = false) {
             updateDashboardStats();
             if (window.ThuKySync) window.ThuKySync.onSave();   // gắn tem v3 + xếp hàng đẩy Google Calendar
+            window.ThuKyTwin?.touch();   // đồng bộ hai máy
             flushLocal();   // ghi ngay, không chờ: iPhone có thể đóng app bất cứ lúc nào
             window.ThuKyVault?.dailySnap().catch(() => {});
             clearTimeout(window._cardTimer); window._cardTimer = setTimeout(() => ThuKyPlanner.renderCard(), 150);
@@ -3470,7 +3479,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
         const MEM_KINDS = { pref: '⚙️ Cách làm việc', person: '👤 Con người', invest: '📈 Đầu tư', fact: '📌 Thông tin', lesson: '🎯 Bài học' };
         let memories = [];
         function loadMemories() { try { memories = JSON.parse(localStorage.getItem(MEM_KEY) || '[]').filter(m => m && m.text); } catch (e) { memories = []; } }
-        function saveMemories() { try { localStorage.setItem(MEM_KEY, JSON.stringify(memories)); } catch (e) {} }
+        function saveMemories() { try { localStorage.setItem(MEM_KEY, JSON.stringify(memories)); } catch (e) {} window.ThuKyTwin?.touch(); }
         function memIsSensitive(t) { return ThuKyCore.isSensitive(t); }
         function memNorm(t) { return stripVN(t).replace(/\b(anh|sep|toi|minh)\b/g, '').replace(/\s+/g, ' ').trim(); }
         function addMemory(text, kind = 'fact', source = 'ai') {
@@ -5081,6 +5090,7 @@ ${pending || 'Trống'}
         }
 
         function openSettingsModal() {
+            window.ThuKyTwin?.refresh();
             document.getElementById('set-user-title').value = settings.userTitle || 'Sếp';
             document.getElementById('set-persona').value = settings.persona || 'executive';
             document.getElementById('set-api-key').value = getApiKey();
@@ -5341,8 +5351,9 @@ ${pending || 'Trống'}
             const vaultSaved = ThuKyVault.wipe().catch(() => null);
             window.applyWorkspaceSnapshot({ tasks: [], events: [], notes: [], delegations: [], contacts: [], weeklyReviews: [], chatHistory: [] });
             saveAllData();
+            const paired = window.ThuKyTwin?.leave();   // chỉ xóa máy này, máy kia giữ nguyên
             closeModal('settings-modal');
-            showToast('Đã xóa toàn bộ dữ liệu công việc.', 'info', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); vaultSaved.then(v => v && ThuKyVault.putBack(v)); showToast('Đã khôi phục lại dữ liệu.', 'success'); } });
+            showToast(paired ? 'Đã xóa dữ liệu trên máy này. Máy kia giữ nguyên, đồng bộ đã tắt.' : 'Đã xóa toàn bộ dữ liệu công việc.', 'info', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); if (paired) ThuKyTwin.join(); vaultSaved.then(v => v && ThuKyVault.putBack(v)); showToast('Đã khôi phục lại dữ liệu.', 'success'); } });
         }
 
         // Cầu nối an toàn cho Firebase Cloud Sync Module
@@ -5403,26 +5414,27 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/glink.js?v=62a9bbd1"></script>
-    <script src="js/gcal-sync.js?v=01683c0a"></script>
+    <script src="js/glink.js?v=1122ad7e"></script>
+    <script src="js/gcal-sync.js?v=ab775dc6"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
     <script src="js/voice.js?v=fea441bb"></script>
     <script src="js/local.js?v=1a870b00"></script>
-    <script src="js/commands.js?v=b4d20ed2"></script>
-    <script src="js/vault.js?v=6df4c482"></script>
-    <script src="js/planner.js?v=ca83b805"></script>
+    <script src="js/commands.js?v=42e6acd7"></script>
+    <script src="js/vault.js?v=f5e31b64"></script>
+    <script src="js/planner.js?v=3d2c43c7"></script>
     <script src="js/office.js?v=5a88ffd8"></script>
     <script src="js/scout.js?v=a2b4683e"></script>
-    <script src="js/meet.js?v=11739803"></script>
+    <script src="js/meet.js?v=a01391b9"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
     <script src="js/robot.js?v=9b1248a6"></script>
+    <script src="js/twin.js?v=8c41cf10"></script>
     <script src="js/update.js?v=d5d77974"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyScout.init(); ThuKyMeet.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
+        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
     </script>
 
     <!-- ===================================================================== -->
@@ -5519,7 +5531,7 @@ ${pending || 'Trống'}
         };
 
         window.handleAuthAction = async function () {
-            if (!auth) return showToast('Dữ liệu đang lưu trên trình duyệt máy này. Đồng bộ Google chỉ có khi chạy trong Gemini Canvas — dùng Sao lưu/Khôi phục trong Cài đặt để chuyển máy.', 'info');
+            if (!auth) return ThuKyTwin.open();
             if (currentUser && !currentUser.isAnonymous) {
                 try { await signOut(auth); showToast('Đã đăng xuất Google.', 'info'); }
                 catch (e) { showToast('Không thể đăng xuất lúc này.', 'error'); }

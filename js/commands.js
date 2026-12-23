@@ -528,5 +528,5 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     }
     const CLAIM = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|thêm|tạo|lên lịch|ghi|lưu|giao|dời|đổi|chuyển|xóa|xoá|hủy|huỷ|đánh dấu|cập nhật|sửa|chốt)(?!\p{L})/iu, ORDER = /^(?:đặt|sửa|chốt|thêm|tạo|lên|xếp|ghi|lưu|giao|nhờ|nhắc|dời|đổi|chuyển|hoãn|lùi|đẩy|xóa|xoá|hủy|huỷ|bỏ|đánh dấu)(?!\p{L})/iu;
     const emptyClaim = (reply, text) => CLAIM.test(reply) && ORDER.test(Local.trim(text));
-    window.ThuKyCommands = { truth, emptyClaim, buildContext, apply, transact, undo, handleLocal, replayLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
+    window.ThuKyCommands = { truth, emptyClaim, buildContext, apply, transact, undo, renderAll, handleLocal, replayLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
 })();

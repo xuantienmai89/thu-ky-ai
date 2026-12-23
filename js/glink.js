@@ -4,6 +4,7 @@
  * nằm trong CHÍNH tài khoản của người dùng ghi lịch giúp app: miễn phí, không máy chủ, không phải đăng nhập lại.
  *  - Phiên Google không rời khỏi Google: app gửi yêu cầu kèm khóa riêng, đoạn mã gọi Calendar rồi trả kết quả.
  *  - Đoạn mã chỉ ghi vào lịch phụ (…@group.calendar.google.com); lịch chính chỉ đọc.
+ *  - Từ v7.2 đoạn mã giữ thêm bản dữ liệu chung cho hai máy (js/twin.js) trong kho riêng của nó, và một hộp nhận câu gửi từ ngoài app.
  *  - Liên kết + khóa nằm trong localStorage của máy, không nằm trong file sao lưu.
  */
 (function (root) {
@@ -32,11 +33,49 @@ function duocPhep(m, p) {
   return ['POST', 'PUT', 'DELETE'].includes(m) && /^\\/calendars\\/[\\w.-]+(%40|@)group\\.calendar\\.google\\.com\\/events(\\/tk[0-9a-f]+)?$/.test(p);
 }
 
+// Kho chung cho điện thoại và máy tính. Ghi luân phiên hai ngăn A, B nên đứt mạng giữa chừng vẫn còn bản cũ
+function kho(q) {
+  const p = PropertiesService.getScriptProperties(), khoa = LockService.getScriptLock();
+  khoa.waitLock(20000);
+  try {
+    const dau = JSON.parse(p.getProperty('dau') || '{"v":0,"n":0}'), ngan = v => v % 2 ? 'A' : 'B';
+    if (q.x === 'lay') {
+      if (q.v === dau.v) return { v: dau.v };
+      const m = p.getProperties();
+      let d = '';
+      for (let i = 0; i < dau.n; i++) d += m[ngan(dau.v) + i];
+      return { v: dau.v, d: d };
+    }
+    if (q.x === 'ghi') {
+      if (q.v !== dau.v) return { v: dau.v, cu: true };
+      const d = String(q.d), v = dau.v + 1, moi = {};
+      if (d.length > 215000) return { v: dau.v, day: true };
+      let n = 0;
+      for (; n * 8000 < d.length; n++) moi[ngan(v) + n] = d.slice(n * 8000, n * 8000 + 8000);
+      p.setProperties(moi);
+      p.setProperty('dau', JSON.stringify({ v: v, n: n }));
+      return { v: v };
+    }
+    const hop = p.getKeys().filter(k => /^h\\d/.test(k)).sort();
+    if (q.x === 'gui') {   // câu gửi từ Phím tắt iPhone
+      const t = String(q.t || '').trim().slice(0, 1000);
+      if (!t) return { loi: 'rong' };
+      if (hop.length >= 20) return { loi: 'day' };
+      p.setProperty('h' + Date.now(), t);
+      return { ok: true };
+    }
+    if (q.x === 'hop') return { l: hop.map(k => ({ i: k, t: p.getProperty(k) })) };
+    if (q.x === 'bo') { hop.filter(k => (q.l || []).includes(k)).forEach(k => p.deleteProperty(k)); return { ok: true }; }
+    return { loi: 'la' };
+  } finally { khoa.releaseLock(); }
+}
+
 function doPost(e) {
   let kq;
   try {
     const q = JSON.parse(e.postData.contents);
     if (q.k !== KHOA) kq = { e: 'khoa' };
+    else if (q.x) kq = { s: 200, d: JSON.stringify(kho(q)) };
     else if (!duocPhep(q.m, q.p)) kq = { e: 'cam' };
     else {
       const o = { method: q.m.toLowerCase(), headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
@@ -62,9 +101,14 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
     const load = () => parse(ls.get(LS)), save = l => ls.set(LS, l ? share(l) : '');
 
     /** Gửi một lệnh Calendar qua đoạn mã. Trả về { status, text }; lỗi có .link = true khi chính cầu nối hỏng */
-    async function call(l, method, path, body) {
+    const call = (l, method, path, body) => send(l, { m: method, p: path, b: body || undefined });
+    /** Hỏi kho chung (js/twin.js). Đoạn mã dán trước v7.2 chưa có kho: lỗi mang .old = true */
+    async function store(l, q) {
+        try { return JSON.parse((await send(l, q)).text); } catch (e) { if (e.why === 'cam') e.old = true; throw e; }
+    }
+    async function send(l, q) {
         let r;
-        try { r = await fetch(l.u, { method: 'POST', credentials: 'omit', body: JSON.stringify({ k: l.k, m: method, p: path, b: body || undefined }) }); }
+        try { r = await fetch(l.u, { method: 'POST', credentials: 'omit', body: JSON.stringify({ k: l.k, ...q }) }); }
         catch (e) { throw Object.assign(new Error('Chưa gọi được kết nối vĩnh viễn'), { code: 0, reach: true }); }
         if (r.status === 429 || r.status >= 500) throw Object.assign(new Error('Google Apps Script đang bận'), { code: 503 });
         let j = null; try { j = JSON.parse(await r.text()); } catch (e) { /* trang báo lỗi của Google */ }
@@ -91,7 +135,7 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
     // ---------- Hướng dẫn từng bước ----------
     const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); showToast(done, 'success'); return true; } catch (e) { showToast('Máy không cho chép tự động.', 'error'); return false; } };
     // ---------- Trang hướng dẫn: điện thoại chỉ dán liên kết; máy tính đi từng bước, mỗi lần một bước ----------
-    const SECRET = 'Đã chép. Chỉ gửi cho chính Sếp: ai có liên kết này sửa được lịch của Sếp.';
+    const SECRET = 'Đã chép. Chỉ gửi cho chính Sếp: ai có liên kết này xem được dữ liệu và sửa được lịch của Sếp.';
     const CSS = `.gl-n{color:#64748b;font-weight:700;font-size:13px}.gl-t{font-weight:800;font-size:18px;margin:2px 0 8px}.gl-bar{height:6px;border-radius:3px;background:rgba(100,116,139,.25);margin:4px 0 14px}.gl-bar i{display:block;height:6px;border-radius:3px;background:#1F86DB}
 .gl ol{list-style:decimal;padding-left:22px}.gl li{margin:6px 0}.gl-pic{border:1px solid rgba(100,116,139,.35);border-radius:12px;padding:12px;margin:12px 0 0;font-size:13px;background:#f8fafc;color:#334155}.gl-pic p{margin:0 0 8px;color:#64748b;font-size:12.5px}.gl-pic .r{display:flex;align-items:center;gap:12px;padding:7px 4px;flex-wrap:wrap}
 .gl-pic b.k{outline:3px solid #f59e0b;outline-offset:2px;border-radius:6px;padding:3px 9px;background:#fff;color:#0f172a}.gl-pic b.btn{background:#1a73e8;color:#fff}.gl-adr{font-weight:800;overflow-wrap:anywhere;margin:4px 0 8px}`;
@@ -107,6 +151,38 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
     const INPUT = '<input id="gl-url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dán liên kết vào đây" aria-label="Liên kết Google Script" style="margin-top:12px"><p id="gl-msg" role="status" style="margin-top:8px"></p>';
     const isPhone = () => /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 600);
     let step = 0;
+
+    /** Dán mã mới vào đúng dự án đang chạy, liên kết giữ nguyên nên máy khác không phải nối lại */
+    const UPDATE = [
+        ['Chép mã mới, mở dự án cũ', '<ol><li>Bấm nút xanh bên dưới. App chép mã mới rồi mở trang Google Script.</li><li>Trong danh sách, bấm vào dự án đã làm lần trước. Tên thường là <b>Untitled project</b> (Dự án không có tiêu đề). Chưa thấy khung mã thì bấm tiếp nút mở dự án ở góc trên.</li></ol>' + pic('<div class="r">My Projects</div><div class="r"><b class="k">Untitled project</b></div>')],
+        ['Dán đè mã', '<ol><li>Bấm vào khung chữ ở giữa trang.</li><li>Nhấn <b>Ctrl + A</b> để chọn hết mã cũ.</li><li>Nhấn <b>Ctrl + V</b> để dán mã mới đè lên.</li><li>Nhấn <b>Ctrl + S</b> để lưu.</li></ol>'],
+        ['Đưa mã mới vào chạy', '<ol><li>Góc trên bên phải, bấm <b>Deploy</b> (Triển khai), chọn <b>Manage deployments</b>. Đừng chọn New deployment.</li><li>Bấm hình <b>bút chì ✎</b>.</li><li>Ô <b>Version</b>, chọn <b>New version</b>.</li><li>Bấm <b>Deploy</b>. Google hỏi quyền thì cho phép như lần trước.</li></ol>' + pic('<div class="r">Manage deployments <b class="k">✎</b></div><div class="r">Version <b class="k">New version</b></div><div class="r"><b class="k btn">Deploy</b></div>')]
+    ];
+    function update() {
+        const { sheet, btn } = root.ThuKyPlanner.ui, box = sheet('Cập nhật mã để đồng bộ hai máy', `<style>${CSS}</style><div class="gl"></div>`).querySelector('.gl'), l = load();
+        if (!l) return open();
+        let n = 0;
+        const draw = (html, ...b) => { box.innerHTML = html; const d = document.createElement('div'); d.className = 'pl-acts'; d.append(...b); box.append(d); box.parentElement.scrollTop = 0; };
+        const test = btn('Kiểm tra', async () => {
+            const m = box.querySelector('#gl-msg'); test.disabled = true; m.className = ''; m.textContent = 'Đang kiểm tra, có thể mất vài giây…';
+            try { await store(l, { x: 'lay', v: -1 }); root.ThuKyPlanner.closeSheet(); root.ThuKyTwin.join(); }
+            catch (e) { m.className = 'pl-warn'; m.textContent = e.old ? 'Google vẫn đang chạy mã cũ. Xem lại bước 3: phải chọn New version rồi bấm Deploy.' : explain(e, navigator.onLine !== false); }
+            finally { test.disabled = false; }
+        }, 'p');
+        const show = () => {
+            const last = n === UPDATE.length - 1, back = btn('Quay lại', () => { n--; show(); }), next = btn('Đã xong, sang bước ' + (n + 2), () => { n++; show(); }, n ? 'p' : '');
+            const html = `<p class="gl-n">Bước ${n + 1} trên ${UPDATE.length}</p><p class="gl-t">${UPDATE[n][0]}</p><div class="gl-bar"><i style="width:${Math.round((n + 1) / UPDATE.length * 100)}%"></i></div>${UPDATE[n][1]}`;
+            if (last) return draw(html + '<p id="gl-msg" role="status" style="margin-top:8px"></p>', test, back);
+            if (n) return draw(html, next, btn('Chép lại mã', () => copy(code(l.k), 'Đã chép mã.')), back);
+            draw(html, btn('Chép mã mới và mở Google Script', async () => {
+                await copy(code(l.k), 'Đã chép mã mới. Sang thẻ mới để dán.'); const w = window.open('https://script.google.com/home', '_blank'); if (w) w.opener = null;
+                if (!w) box.insertAdjacentHTML('afterbegin', '<p class="pl-warn">Trình duyệt chặn mở thẻ mới. <a href="https://script.google.com/home" target="_blank" rel="noopener" class="underline">Bấm vào đây để mở Google Script</a>.</p>');
+            }, 'p'), next);
+        };
+        if (!isPhone()) return show();
+        draw('<p>Mã trong Google cần thay một lần, khoảng 2 phút, và phải làm <b>trên máy tính</b> đang kết nối vĩnh viễn.</p><p style="margin-top:8px">Trên máy tính, mở app, vào <b>Cài đặt</b>, bấm <b>Đồng bộ hai máy</b>. Xong bên đó thì điện thoại này tự chạy, không phải dán gì thêm.</p>',
+            btn('Đã làm trên máy tính', () => { root.ThuKyPlanner.closeSheet(); root.ThuKyTwin.join(); }, 'p'), btn('Đang dùng máy tính', show));
+    }
 
     function open() {
         const { sheet, btn } = root.ThuKyPlanner.ui, close = () => root.ThuKyPlanner.closeSheet(), box = sheet('Kết nối Google vĩnh viễn', `<style>${CSS}</style><div class="gl"></div>`).querySelector('.gl');
@@ -151,7 +227,7 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
         }
         const now = load(), start = () => isPhone() ? phoneView() : wizard();
         if (!now) return start();
-        draw('<p class="gl-t">Máy này đang kết nối vĩnh viễn</p><p>App tự ghi lịch lên Google, không cần đăng nhập lại.</p>', btn('Chép liên kết cho máy khác', () => copy(share(now), SECRET), 'p'), btn('Làm lại từ đầu', () => { step = 0; start(); }), btn('Thôi kết nối vĩnh viễn', () => { root.ThuKySync.useLink(null); close(); }));
+        draw('<p class="gl-t">Máy này đang kết nối vĩnh viễn</p><p>App tự ghi lịch lên Google, không cần đăng nhập lại.</p>', btn('Đồng bộ hai máy', () => root.ThuKyTwin.open(), 'p'), btn('Chép liên kết cho máy khác', () => copy(share(now), SECRET)), btn('Làm lại từ đầu', () => { step = 0; start(); }), btn('Thôi kết nối vĩnh viễn', () => { root.ThuKySync.useLink(null); close(); }));
     }
-    root.ThuKyGLink = { code, parse, share, load, save, call, check, explain, open, _key: myKey };
+    root.ThuKyGLink = { code, parse, share, load, save, call, store, update, check, explain, open, _key: myKey };
 })(typeof window !== 'undefined' ? window : globalThis);
