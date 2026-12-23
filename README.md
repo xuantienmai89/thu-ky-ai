@@ -4,6 +4,11 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.0
+- **App tự báo khi có bản mới:** iPhone giữ app chạy ngầm nhiều ngày nên hay dùng mãi bản cũ. Giờ mỗi lần quay lại app, app xem số phiên bản trên mạng; có bản mới thì hiện dòng **"Có bản mới. Chạm để cập nhật"** ở đầu app. Chạm mới tải lại, chữ đang gõ dở trong ô chat được giữ. Bấm × thì 6 giờ sau báo lại.
+  - Dòng báo dựa vào `#app-version`, nên mỗi lần đưa bản mới lên phải tăng số này.
+- **Trang quyền riêng tư** (`privacy.html`), mở từ cuối Cài đặt.
+
 ## Có gì mới ở v6.9
 - **Kết nối Google Calendar vĩnh viễn** (Cài đặt → Google Calendar → **Kết nối vĩnh viễn**): làm một lần trên máy tính khoảng 5 phút, sau đó app không hỏi đăng nhập lại. App đưa sẵn một đoạn mã để dán vào Google Apps Script trong tài khoản của chính bạn; đoạn mã ghi lịch giúp app. Miễn phí, không cần máy chủ, không cần nằm trong danh sách Test users.
   - Đoạn mã chỉ ghi vào lịch phụ, lịch chính chỉ đọc. Phiên Google không rời khỏi Google. Liên kết và khóa chỉ nằm trong máy, không vào file sao lưu; giữ kín như mật khẩu.
@@ -198,6 +203,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 | `index.html` | Giao diện và toàn bộ tính năng chính |
 | `js/gcal-sync.js` | Schema v3 (tem thay đổi, tombstone, outbox) và đồng bộ Google Calendar |
 | `js/glink.js` | Kết nối Google Calendar vĩnh viễn qua Apps Script |
+| `js/update.js` | Tự báo khi có bản mới, tải lại khi người dùng chạm |
 | `privacy.html` | Trang quyền riêng tư, Google đòi có thì mới cho công khai app |
 | `css/app.css` | Tailwind build sẵn (không phụ thuộc CDN) |
 | `js/vendor/lucide-0.460.0.min.js` | Bộ icon, ghim phiên bản |
