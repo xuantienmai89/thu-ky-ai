@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#0B4A7A">
 
     <!-- Chính sách bảo mật nội dung (CSP): chỉ cho phép gửi dữ liệu tới các máy chủ Google cần thiết -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; manifest-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; manifest-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 
     <!-- Web App Manifest tĩnh + icon PNG (Android cài như app thật, iPhone nhận icon) -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -1102,7 +1102,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v6.8</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v6.9</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1186,6 +1186,7 @@
                         <button type="button" onclick="saveGcalClientIdQuick();ThuKySync.connect()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5"><i data-lucide="link" class="w-3.5 h-3.5"></i> Kết nối Google</button>
                         <button type="button" onclick="ThuKySync.flush()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ ngay</button>
                         <button type="button" id="set-gcal-main" onclick="ThuKySync.toggleMain()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5">Cho em đọc lịch chính</button>
+                        <button type="button" id="set-gcal-link" onclick="ThuKyGLink.open()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold flex items-center gap-1.5">Kết nối vĩnh viễn</button>
                         <button type="button" onclick="ThuKySync.disconnect()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold text-rose-700 dark:text-rose-300">Ngắt kết nối</button>
                     </div>
                 </div>
@@ -5401,7 +5402,8 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=246240be"></script>
+    <script src="js/glink.js?v=2c47acaa"></script>
+    <script src="js/gcal-sync.js?v=01683c0a"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
@@ -5409,7 +5411,7 @@ ${pending || 'Trống'}
     <script src="js/voice.js?v=fea441bb"></script>
     <script src="js/local.js?v=1a870b00"></script>
     <script src="js/commands.js?v=b4d20ed2"></script>
-    <script src="js/vault.js?v=5e1eb919"></script>
+    <script src="js/vault.js?v=6df4c482"></script>
     <script src="js/planner.js?v=ca83b805"></script>
     <script src="js/office.js?v=5a88ffd8"></script>
     <script src="js/scout.js?v=a2b4683e"></script>

@@ -120,3 +120,51 @@ test('đọc lịch chính: Sếp không tick quyền thì thôi, phần nhắc 
     const w = mainWorld([gev('a', 1, 9)], { grant: 'khac' }); w.S.toggleMain(true); await wait(50); assert.equal(w.g.settings.readMainCal, false); assert.equal(w.g.events.length, 0); assert.ok(w.S.connected);
     const v = mainWorld([gev('a', 1, 9)]); v.S.toggleMain(true); await wait(60); assert.equal(v.g.events.length, 1); v.S.disconnect(); assert.equal(v.g.events.length, 0); assert.equal(v.S.meta.tombstones.length, 0);
 });
+
+// ---------- v6.9: nhớ phiên và kết nối vĩnh viễn ----------
+const L = { u: 'https://script.google.com/macros/s/AKfycbTESTTESTTESTTESTTEST/exec', k: 'a'.repeat(40) };
+/** Chạy đúng đoạn mã Apps Script mà app đưa cho Sếp, với Google giả */
+function script(key, google) {
+    const g = { JSON, String, ScriptApp: { getOAuthToken: () => 'BI-MAT' }, UrlFetchApp: { fetch: (u, o) => { const r = google(u, o); return { getResponseCode: () => r[0], getContentText: () => JSON.stringify(r[1] || {}) }; } }, ContentService: { MimeType: { JSON: 1 }, createTextOutput: t => ({ setMimeType: () => t }) } };
+    vm.createContext(g); vm.runInContext(read('js/glink.js'), g); vm.runInContext(g.ThuKyGLink.code(key), g);
+    return body => g.doPost({ postData: { contents: body } });
+}
+const glink = () => { const g = {}; vm.createContext(g); vm.runInContext(read('js/glink.js'), g); return g.ThuKyGLink; };
+test('nhớ phiên: mở lại app trong 1 giờ không phải đăng nhập, ngắt kết nối thì quên', async () => {
+    const w = world(); w.g.localStorage.removeItem = k => w.g.localStorage.setItem(k, null);
+    w.g.events.push(ev('a')); w.S.onSave(); w.S.connect(); await w.idle(); assert.ok(w.g.localStorage.getItem('thuky_gsession'));
+    vm.runInContext(read('js/gcal-sync.js'), w.g); assert.equal(w.g.ThuKySync.connected, false); w.g.ThuKySync.init(); assert.equal(w.g.ThuKySync.connected, true);
+    const s = JSON.parse(w.g.localStorage.getItem('thuky_gsession')); w.g.localStorage.setItem('thuky_gsession', JSON.stringify({ ...s, e: Date.now() - 1 }));
+    vm.runInContext(read('js/gcal-sync.js'), w.g); w.g.ThuKySync.init(); assert.equal(w.g.ThuKySync.connected, false);
+    w.g.ThuKySync.connect(); assert.equal(w.g.ThuKySync.connected, true); w.g.ThuKySync.disconnect(); assert.ok(!w.g.localStorage.getItem('thuky_gsession')); assert.equal(w.g.ThuKySync.connected, false);
+});
+test('kết nối vĩnh viễn: đẩy lịch qua đoạn mã, không cần phiên, phiên không lọt ra app', async () => {
+    const w = world(), direct = w.g.fetch, seen = [], out = [];
+    w.g.google = undefined; w.g.localStorage.removeItem = () => {};
+    vm.runInContext(read('js/glink.js'), w.g);
+    let dead = false; const queue = [];
+    w.g.fetch = async (u, o) => {
+        assert.equal(u, L.u); assert.equal(o.credentials, 'omit'); assert.ok(!o.headers); if (dead) return { status: 200, text: async () => '<html>' };
+        const q = JSON.parse(o.body); let real; const run = script(L.k, (gu, go) => { seen.push(go.headers.Authorization); real = [gu, go]; return [200]; });
+        const first = JSON.parse(run(o.body)); if (first.e) { out.push(first.e); return { status: 200, text: async () => JSON.stringify(first) }; }
+        const r = await direct(real[0], { method: real[1].method.toUpperCase(), body: real[1].payload }), t = JSON.stringify({ s: r.status, d: JSON.stringify(await r.json()) }); assert.ok(!t.includes('BI-MAT')); return { status: 200, text: async () => t };
+    };
+    w.S.meta.calendarId = ''; w.g.ThuKySync.useLink(L); w.cals['tk@group.calendar.google.com'] = w.cals.cal1; delete w.cals.cal1;
+    w.g.events.push(ev('a')); w.S.onSave(); await w.S.flush(); await w.idle(); assert.equal(w.live().length, 1); assert.equal(w.S.state, 'ok'); assert.equal(w.S.linked, true); assert.deepEqual(out, []); assert.equal(seen[0], 'Bearer BI-MAT');
+    w.g.events[0].time = '16:00'; w.S.onSave(); await w.S.flush(); await w.idle(); assert.match(w.live()[0].start.dateTime, /T16:00/);
+    w.g.events.splice(0, 1); w.S.onSave(); await w.S.flush(); await wait(80); assert.equal(w.live().length, 0);
+    dead = true; w.g.events.push(ev('b')); w.S.onSave(); await w.S.flush(); assert.equal(w.S.state, 'needs_auth'); assert.equal(w.S.linked, false); assert.equal(w.S.pendingCount(), 1);
+});
+test('đoạn mã Apps Script: sai khóa thì từ chối, không ghi được vào lịch chính', () => {
+    let n = 0; const run = script(L.k, () => { n++; return [200, {}]; }), go = (m, p, k = L.k) => JSON.parse(run(JSON.stringify({ k, m, p })));
+    assert.equal(go('GET', '/users/me/calendarList', 'b'.repeat(40)).e, 'khoa'); assert.ok(JSON.parse(run('rác')).e);
+    for (const [m, p] of [['POST', '/calendars/primary/events'], ['DELETE', '/calendars/ai%40gmail.com/events/tk61'], ['DELETE', '/calendars/tk%40group.calendar.google.com'], ['GET', '/calendars/../users/me/settings'], ['PATCH', '/calendars/tk%40group.calendar.google.com/events/tk61'], ['GET', '/users/me/settings']]) assert.equal(go(m, p).e, 'cam', m + ' ' + p);
+    assert.equal(n, 0);
+    for (const [m, p] of [['GET', '/calendars/primary/events?singleEvents=true&timeMin=2026-12-09T17%3A00%3A00.000Z'], ['POST', '/calendars'], ['POST', '/calendars/tk%40group.calendar.google.com/events'], ['PUT', '/calendars/tk%40group.calendar.google.com/events/tk6576'], ['DELETE', '/calendars/tk%40group.calendar.google.com/events/tk6576'], ['GET', '/calendars/tk%40group.calendar.google.com']]) assert.equal(go(m, p).s, 200, m + ' ' + p);
+});
+test('liên kết vĩnh viễn: nhận đúng địa chỉ, giải thích lỗi theo bước', () => {
+    const G = glink(), k = 'c'.repeat(40);
+    assert.equal(G.parse(L.u, k).k, k); assert.equal(G.parse('Đây: ' + G.share(L), k).k, L.k); assert.equal(G.parse(L.u), null); assert.equal(G.parse('https://evil.example/macros/s/AKfycbTESTTESTTESTTESTTEST/exec', k), null); assert.equal(G.parse(L.u.replace('/exec', '/dev'), k), null);
+    assert.match(G.explain({ reach: true }), /bước 4/); assert.match(G.explain({ reach: true }, false), /mất mạng/); assert.match(G.explain({ why: 'khoa' }), /Chép mã/);
+    assert.match(G.explain({ why: 'Google Calendar API has not been used in project 1 before or it is disabled' }), /bước 3/); assert.match(G.explain({ why: 'trang' }), /\/exec/); assert.match(G.explain({ why: 'lạ' }), /lạ/);
+});

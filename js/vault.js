@@ -128,7 +128,7 @@
             return true;
         } catch (e) {
             await kvSet('error', e.message);
-            if (!quiet) showToast('Chưa sao lưu được: ' + e.message, 'error', e.auth ? { label: 'Đăng nhập', fn: () => ThuKySync.connect() } : null);
+            if (!quiet) showToast('Chưa sao lưu được: ' + e.message, 'error', e.auth ? { label: 'Đăng nhập', fn: () => ThuKySync.connect(true) } : null);
             return false;
         } finally { busy = false; renderStatus(); }
     }
@@ -150,7 +150,7 @@
         }
         settings.driveBackup = true; saveAllData(); renderStatus();
         if (window.ThuKySync.driveToken) return backupNow();
-        showToast('Đã đặt mật khẩu. Bước cuối: cho phép Thư Ký lưu file vào Drive.', 'info', { label: 'Đăng nhập', fn: () => ThuKySync.connect() });
+        showToast('Đã đặt mật khẩu. Bước cuối: cho phép Thư Ký lưu file vào Drive.', 'info', { label: 'Đăng nhập', fn: () => ThuKySync.connect(true) });
     }
     function disable() { settings.driveBackup = false; saveAllData(); renderStatus(); showToast('Đã tắt sao lưu Drive. Các bản đã có vẫn nằm trên Drive.', 'info'); }
     async function openRestore() {
