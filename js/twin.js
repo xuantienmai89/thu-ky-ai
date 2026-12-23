@@ -141,7 +141,7 @@
                 if (!first && gone.length - dup >= 5) showToast(`Máy kia vừa xóa ${gone.length} mục nên máy này xóa theo.`, 'info', { label: 'Hoàn tác', fn: () => bring(gone) });
                 if (first) { const n = chg.put.filter(x => !/^set:/.test(x[0])).length; if (n) showToast(`Đã gộp hai máy: máy này nhận thêm ${n} mục.`, 'success'); }
             }
-            lastSign = sign(mineNow());
+            const mark = sign(mineNow()); lastSign = '';   // chỉ coi là đã gửi khi Google ghi xong
             const me = S().meta.deviceId, p = { ...(shared.p || {}) }, stale = !p[me] || Date.now() - p[me].t > 12 * 3600e3;
             if (sign(all) !== sign({ r: shared.r, d: shared.d || {} }) || stale || st.fix) {
                 p[me] = { n: name(), t: Date.now() }; for (const k of Object.keys(p)) if (Date.now() - p[k].t > 60 * 864e5) delete p[k];
@@ -150,6 +150,7 @@
                 if (put.cu) { ver = 0; await wait(200 + Math.random() * 800); continue; }   // máy kia vừa ghi: đọc lại rồi ghép lại
                 ver = put.v;
             } else ver = got.v;
+            lastSign = mark;
             st.peers = p; st.joined = st.joined || Date.now(); delete st.fix;
             return;
         }

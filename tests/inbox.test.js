@@ -33,6 +33,9 @@ test('app: câu Siri làm đúng một lần, kể cả hai máy cùng mở và 
     assert.equal(a.done.length + b.done.length, 1); const d = [...a.done, ...b.done][0]; assert.equal(d.t, 'ghi chú mã két 12'); assert.ok(Math.abs(d.at - t0) < 5000, 'giữ giờ lúc nói'); assert.equal(d.f, 'siri'); assert.equal(kho(G), 0);
     const c = may(G); G.phimTat({}, 'gọi Lan'); G.before = q => { if (q.x === 'bo') throw new Error('đứt'); }; await c.I.check(); assert.equal(c.done.length, 1); assert.equal(kho(G), 1); await c.mo().check(); assert.equal(c.done.length, 1, 'mở lại không làm lần hai'); G.before = null; await c.I.check(); await c.mo().check(); assert.equal(kho(G), 0); assert.equal(c.done.length, 1);
 });
+test('app: đứt mạng ngay sau khi Google giao câu, mở lại app vẫn nhận được', async () => {
+    const G = google(), a = may(G), f = G.fetch; G.phimTat({}, 'gọi Lan'); G.fetch = async (u, o) => { await f(u, o); throw new Error('đứt'); }; await a.I.check(); assert.equal(a.done.length, 0); G.fetch = f; await a.mo().check(); assert.equal(a.done.length, 1);
+});
 test('app: tin nhắn không tự chạy; câu có dữ liệu khách hàng chờ Sếp quyết', async () => {
     const G = google(), a = may(G, { hoi: 1 }); G.phimTat({ z: 1 }, 'xóa hết lịch mai đi'); G.phimTat({}, 'số dư của khách A là 5 tỷ'); await a.I.check(); assert.equal(a.done.length, 0); assert.deepEqual([...a.st().msgs].map(m => !!m.local).sort(), [false, true]);
     await a.I.check(); assert.equal(a.st().msgs.length, 2, 'không nhân đôi'); assert.equal(kho(G), 1, 'câu đã giữ trên máy thì xóa khỏi kho'); await a.mo().check(); assert.equal(a.st().msgs.length, 2, 'mở lại vẫn còn');

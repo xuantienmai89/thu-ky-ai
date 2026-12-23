@@ -10,7 +10,7 @@
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     let st = {}, busy = null, old = false, actAt = Date.now(), waiting = null, last = '';
     const G = () => root.ThuKyGLink, P = () => root.ThuKyPlanner, link = () => G()?.load() || null;
-    const load = () => { try { st = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { st = {}; } for (const k of ['msgs', 'gone', 'seen']) if (!Array.isArray(st[k])) st[k] = []; if (!st.id) st.id = 'm' + Math.random().toString(36).slice(2, 10); };
+    const load = () => { try { st = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { st = {}; } for (const k of ['msgs', 'gone', 'seen']) if (!Array.isArray(st[k])) st[k] = []; if (!st.id) { st.id = 'm' + Math.random().toString(36).slice(2, 10); save(); } };
     const save = () => { st.seen = st.seen.slice(-80); try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { /* bộ nhớ đầy */ } };
     const saidAt = i => +String(i).slice(1) || Date.now();
 

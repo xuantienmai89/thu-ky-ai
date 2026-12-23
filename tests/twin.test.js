@@ -137,3 +137,9 @@ test('ba máy làm loạn ngẫu nhiên: cuối cùng giống hệt nhau, không
         const want = [...last].filter(x => x[1]).map(x => x.join('=')).sort(); for (const m of all) assert.deepEqual([...m.g.tasks.map(t => `${t.id}=${t.title}`)].sort(), want, 'hạt ' + seed);
     }
 });
+test('đứt mạng hoặc hết chỗ đúng lúc ghi: lần sau gửi lại, không báo nhầm là xong', async () => {
+    const G = google(), a = machine(G), b = machine(G); a.g.tasks.push(task('a1')); a.save(); await a.sync(); await b.sync(); await a.sync();
+    a.g.tasks.push(task('a2')); a.save(); G.before = q => { if (q.x === 'ghi') throw new Error('đứt'); }; await a.sync(); assert.match(a.T.status(), /thử lại/); await a.sync(); assert.match(a.T.status(), /thử lại/, 'vẫn đứt thì vẫn báo');
+    G.before = null; await a.sync(); assert.match(a.T.status(), /Đã đồng bộ/); await b.sync(); assert.ok(b.g.tasks.some(t => t.id === 'a2'), 'máy kia nhận được việc ghi lúc đứt mạng');
+    let s = 7; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648).toString(36); a.g.notes.push({ id: 'to', title: 'to', content: Array.from({ length: 60000 }, rnd).join('') }); a.save(); await a.sync(); assert.match(a.T.status(), /quá lớn/); await a.sync(); assert.match(a.T.status(), /quá lớn/, 'chưa bớt thì vẫn báo quá lớn');
+});
