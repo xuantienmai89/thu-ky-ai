@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.8
+- **Số phiên bản trong Cài đặt đúng với bản đang dùng** (trước đây đứng ở v5.9). Số chỉ còn ghi một chỗ, `#app-version` trong `index.html`; bài kiểm thử báo lỗi nếu nó khác mục mới nhất ở đây.
+
 ## Có gì mới ở v6.7
 - **Biểu tượng app là robot Orion**, dựng từ chính `js/robot.js` bằng `node tools/make-icons.js`.
 - **Sao lưu ra file trên iPhone** mở bảng Chia sẻ để Lưu vào Tệp; đóng bảng thì báo là chưa sao lưu.
