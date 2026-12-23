@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v5.4
+- **Lịch âm Việt Nam** (`js/lunar.js`): hiện ngay đầu app dưới ngày dương, và trong từng lịch họp. Tính trên máy, múi giờ +7. Hỏi "hôm nay bao nhiêu âm" thì Orion trả lời theo đúng lịch này.
+
 ## Có gì mới ở v5.3
 - **Nhắc giờ khi app đang mở** (`js/remind.js`): theo đúng mức nhắc trong Cài đặt (trước đây luôn là 15 phút), nhắc thêm lúc tới giờ, và nhắc cả việc có giờ cụ thể. Đang trò chuyện thì Orion nói ra và hiện trong màn hình đó.
 - Thông báo hệ thống trên iPhone đi qua service worker (cách cũ iPhone không cho).
