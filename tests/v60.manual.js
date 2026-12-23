@@ -11,7 +11,7 @@ const DOC = { decisions: [{ text: 'Chọn phương án hai, ngân sách 500 tri�
 (async () => {
     await new Promise(r => srv.listen(8141, r)); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [];
     let log = [], got = 0, bad = {}, hideUrl = false;
-    const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+    const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
     await ctx.addInitScript(() => { localStorage.setItem('thuky_scout', '{"pause":true}'); localStorage.setItem('thuky_gemini_api_key', 'khoa-thu'); });
     await ctx.route(u => !u.href.startsWith(H), rt => {
         const q = rt.request(), url = q.url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': hideUrl ? '' : 'x-goog-upload-url' }, js = (o, x = {}) => rt.fulfill({ status: 200, headers: { ...h, ...x }, contentType: 'application/json', body: JSON.stringify(o) });

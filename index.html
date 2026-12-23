@@ -90,25 +90,10 @@
     <header class="app-header bg-gradient-to-br from-[#062A47] via-[#0B4A7A] to-emerald-800 text-white shadow-xl sticky top-0 z-30 border-b border-emerald-700/40">
         <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6">
             <div class="flex items-center justify-between gap-2">
-                <!-- Thương hiệu & Biểu tượng Ngọn núi phủ tuyết -->
+                <!-- Thương hiệu & robot 3D (js/robot.js) -->
                 <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl shadow-md overflow-hidden flex-shrink-0 border border-emerald-400/40 bg-emerald-900 flex items-center justify-center">
-                        <svg viewBox="0 0 120 120" class="w-full h-full">
-                            <defs>
-                                <linearGradient id="headerSky" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stop-color="#0B4A7A"/>
-                                    <stop offset="100%" stop-color="#1F86DB"/>
-                                </linearGradient>
-                                <linearGradient id="headerMtn" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stop-color="#115696"/>
-                                    <stop offset="100%" stop-color="#062A47"/>
-                                </linearGradient>
-                            </defs>
-                            <rect width="120" height="120" fill="url(#headerSky)"/>
-                            <path d="M6 108 L48 35 L74 68 L88 50 L116 108 Z" fill="url(#headerMtn)"/>
-                            <path d="M48 35 L35 58 L43 53 L48 61 L54 53 L62 59 Z" fill="#FFFFFF"/>
-                            <path d="M88 50 L80 62 L85 59 L88 64 L92 59 L97 62 Z" fill="#EFF8FF"/>
-                        </svg>
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl shadow-md overflow-hidden flex-shrink-0" style="background:radial-gradient(circle at 50% 45%,#1468a8 0,#0a3a63 60%,#062A47 100%)">
+                        <canvas id="orion-bot" class="w-full h-full" style="display:block" aria-hidden="true"></canvas>
                     </div>
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
@@ -5398,7 +5383,7 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=3be22f54"></script>
+    <script src="js/voice.js?v=6c75a096"></script>
     <script src="js/local.js?v=1a870b00"></script>
     <script src="js/commands.js?v=b4d20ed2"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
@@ -5407,6 +5392,7 @@ ${pending || 'Trống'}
     <script src="js/scout.js?v=a2b4683e"></script>
     <script src="js/meet.js?v=11739803"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
+    <script src="js/robot.js?v=9b1248a6"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
         window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyScout.init(); ThuKyMeet.init(); });

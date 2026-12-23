@@ -7,7 +7,7 @@ const ev = (id, title, date, time, x = {}) => ({ id, title, date, time, duration
 (async () => {
     await new Promise(r => srv.listen(8135, r)); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = []; let calls = [], fail = false;
     const open = async (hm, data) => {
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+        const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
         await ctx.route(u => !u.href.startsWith(H), rt => {
             const q = rt.request(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; if (!/:generateContent/.test(q.url())) return rt.abort(); if (q.method() === 'OPTIONS') return rt.fulfill({ status: 204, headers: h });
             calls.push(JSON.stringify(q.postDataJSON())); if (fail) return rt.fulfill({ status: 503, headers: h, body: '{}' });

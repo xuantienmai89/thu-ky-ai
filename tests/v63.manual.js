@@ -6,7 +6,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
 (async () => {
     await new Promise(r => srv.listen(8144, r));
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = []; let out = {}, calls = 0;
-    const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+    const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
     await ctx.addInitScript(() => { localStorage.setItem('thuky_scout', '{"pause":true}'); localStorage.setItem('thuky_gemini_api_key', 'AIzaGIA'); });
     await ctx.route(u => !u.href.startsWith(H), rt => { if (!/generateContent/i.test(rt.request().url())) return rt.abort(); calls++; return rt.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }] }) }); });
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.clock.install({ time: new Date('2026-12-23T20:05:00+07:00') }); await p.goto(H + '/index.html'); await p.clock.runFor(1500);

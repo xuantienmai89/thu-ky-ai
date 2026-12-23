@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.6
+- **Robot 3D cạnh tên Orion** thay cho hình ngọn núi (`js/robot.js`): nhìn quanh, chớp mắt, thở. Khi Orion đang nghĩ thì nghiêng đầu, lõi trước ngực chuyển vàng; chạm vào thì gật đầu cười. Vẽ bằng WebGL, không thư viện; app ẩn thì dừng, máy bật Giảm chuyển động thì đứng yên.
+
 ## Có gì mới ở v6.5
 - **Giao việc cho người chưa có trong danh bạ:** "giao Lan làm báo cáo, thứ sáu nộp" làm ngay trên máy, không chờ Gemini; tên mới được thêm vào danh bạ. Danh bạ có nhiều Lan thì hỏi. Chữ "nộp", "phải xong" sau ngày không còn dính vào tên việc. Hiểu thêm "bảo Lan…", "dặn Hùng…".
 - **Câu có chữ như "hồ sơ vay"** mà máy tự làm được thì làm luôn, không hỏi "có gửi cho AI không" nữa.

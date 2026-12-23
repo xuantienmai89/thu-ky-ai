@@ -13,7 +13,7 @@ const FAKE = list => {
     await new Promise(r => srv.listen(8130, r));
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [];
     async function open(list) {
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
+        const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
         await ctx.route(u => !u.href.startsWith('http://localhost:8130'), rt => rt.abort()); await ctx.addInitScript(FAKE, list);
         const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(U); await p.waitForTimeout(400);
         p.opts = () => p.$$eval('#set-voice option', o => o.map(x => x.textContent));

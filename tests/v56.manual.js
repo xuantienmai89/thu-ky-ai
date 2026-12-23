@@ -5,7 +5,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
 (async () => {
     await new Promise(r => srv.listen(8134, r));
     const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [], calls = []; let mode = 'hang';
-    const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
+    const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
     await ctx.route(u => !u.href.startsWith('http://localhost:8134'), rt => {
         const q = rt.request(); if (!/:generateContent/.test(q.url())) return rt.abort(); const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
         if (q.method() === 'OPTIONS') return rt.fulfill({ status: 204, headers: h });

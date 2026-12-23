@@ -7,7 +7,7 @@ const g = (id, t, h, x = {}) => ({ id, status: 'confirmed', summary: t, start: {
 (async () => {
     await new Promise(r => srv.listen(8142, r)); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [], writes = [];
     let items = [g('a', 'Họp hội đồng tín dụng', '24T09:00'), g('b', 'Ăn trưa đối tác', '24T12:00')];
-    const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+    const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
     await ctx.addInitScript(() => {
         localStorage.setItem('thuky_scout', '{"pause":true}'); window.xin = [];
         window.google = { accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken: () => { window.xin.push(o.scope); o.callback({ access_token: 't', expires_in: 3600, scope: o.scope }); } }), hasGrantedAllScopes: () => true, revoke() {} } } };
