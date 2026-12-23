@@ -334,7 +334,7 @@ ${transcript(rec.turns)}` }] }],
         const box = u.sheet(saved ? r.title : 'Duyệt biên bản'); view = { id: r.id, box }; let src = null, audio = null, dirty = false;
         const keep = () => { dirty = true; }, store = () => dirty ? (dirty = false, patch(r.id, { doc, title: r.title })) : null;
         if (blob) { audio = document.createElement('audio'); audio.controls = true; audio.preload = 'metadata'; audio.src = src = URL.createObjectURL(blob); audio.style.cssText = 'width:100%;position:sticky;top:0;z-index:1'; box.appendChild(audio); }
-        else box.insertAdjacentHTML('beforeend', `<p style="font-size:12.5px;color:#64748b">Tiếng đã xóa khỏi app sau ${KEEP_DAYS} ngày, chữ chép vẫn còn.</p>`);
+        else box.insertAdjacentHTML('beforeend', `<p style="font-size:12.5px;color:#64748b">Tiếng không còn trên máy này (app giữ ${KEEP_DAYS} ngày, không nằm trong bản sao lưu), chữ chép vẫn còn.</p>`);
         const play = t => { const go = () => { audio.currentTime = Math.max(0, t - 2); audio.play().catch(() => {}); }; audio.readyState ? go() : (audio.addEventListener('loadedmetadata', go, { once: true }), audio.load()); };
         const hearB = t => { const b = u.btn(`▶ ${clock(t)}`, () => play(t)); b.setAttribute('aria-label', `Nghe lại từ ${clock(t)}`); b.style.cssText = 'white-space:nowrap;padding:6px 10px;min-height:36px;font-size:12.5px'; b.disabled = !audio; return b; };
         const small = b => { b.style.cssText = 'padding:6px 10px;min-height:36px;font-size:12.5px'; return b; };
@@ -395,5 +395,14 @@ ${transcript(rec.turns)}` }] }],
         const wake = async () => { if (document.hidden || busy) return; const l = await all().catch(() => []); if (!l.some(r => r.status === 'work')) return; for (const r of l) if (r.status === 'work' && /mạng/i.test(r.note || '') && r.wait) await patch(r.id, { wait: 0 }); work(); };
         root.addEventListener('online', wake); document.addEventListener('visibilitychange', wake);
     }
-    root.ThuKyMeet = { ...calc, open, openRec, init, work, all };
+    // ---------- Sao lưu và xóa sạch ----------
+    /** Chữ chép và biên bản đưa vào bản sao lưu. Tiếng thì không: mỗi buổi vài chục MB */
+    const texts = async () => (await all()).filter(r => (r.status === 'done' || r.status === 'review') && r.turns).map(r => ({ ...r, up: null }));
+    async function addTexts(list) { const have = new Set((await all()).map(r => r.id)); for (const r of list) if (r && typeof r.id === 'string' && Array.isArray(r.turns) && r.doc && !have.has(r.id)) await put({ ...r, status: r.status === 'review' ? 'review' : 'done', up: null }); }
+    async function wipe() {
+        const rec = await all(), audio = []; for (const r of rec) { const b = await audioOf(r.id); if (b) audio.push([r.id, b]); if (r.up) forget(r.up); }
+        await tx('rec', 'readwrite', s => s.clear()); await tx('audio', 'readwrite', s => s.clear()); mem.clear(); return { rec, audio };
+    }
+    async function putBack({ rec, audio }) { for (const [id, b] of audio) await tx('audio', 'readwrite', s => s.put(b, id)).catch(() => mem.set(id, b)); for (const r of rec) await put({ ...r, up: null }); work(); }
+    root.ThuKyMeet = { ...calc, open, openRec, init, work, all, texts, addTexts, wipe, putBack };
 })(typeof window !== 'undefined' ? window : globalThis);

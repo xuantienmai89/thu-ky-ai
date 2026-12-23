@@ -37,7 +37,9 @@
     }
 
     // ---------- Ngày giờ ----------
-    const LEAD = '(?:(?:vào lúc|vào|lúc|hồi|khoảng|tầm|hạn chót là|hạn chót|hạn là|hạn|trước|chậm nhất là|chậm nhất|từ|đến hết|trong) )*';
+    // "nợ quá hạn thứ sáu", "vay ngắn hạn": "hạn" ở đây thuộc tên việc, không phải lời báo hạn chót
+    const NOHAN = '(?<!(?:quá|đến|tới|đáo|gia|ngắn|trung|dài|kỳ|thời|hết|có|giới|vô|triển|trễ|đúng|sắp|còn) )';
+    const LEAD = '(?:(?:vào lúc|vào|lúc|hồi|khoảng|tầm|' + NOHAN + '(?:hạn chót là|hạn chót|hạn là|hạn)|trước|chậm nhất là|chậm nhất|từ|đến hết|trong) )*';
     const PERIOD = '(sáng|trưa|chiều|tối|đêm)';
     const DUR = rx(`${B}(?:trong |kéo dài |dài )(?:vòng |khoảng )?(\\d{1,3}) (tiếng|giờ|phút)( rưỡi)?${E}`), SOON = rx(`${B}(?:sau |trong )?(\\d{1,3}) (tiếng|giờ|phút)( rưỡi)? nữa${E}`);
     const T = `(\\d{1,2}) ?(?:giờ|h|:)(?! ?\\p{L}*\\d*(?:tiếng))(?: ?(?:(kém) (\\d{1,2})|(rưỡi)|(\\d{1,2})(?: ?(?:phút|p))?))?(?: ${PERIOD})?`;
@@ -63,6 +65,7 @@
             if (back) { mi = 60 - backN; h = (h + 23) % 24; if (mi <= 0 || mi > 59) return null; }
             return { h, mi, p: (p || '').toLowerCase() };
         };
+        s = s.replace(rx(`${B}(họp|gặp|hẹn|lịch) (\\d{1,3} (?:tiếng|phút)(?: rưỡi)?)(?! nữa)${E}`), '$1 trong $2');   // "họp 2 tiếng với Lan"
         cut(DUR, m => { r.dur = (m[2] === 'phút' ? +m[1] : +m[1] * 60) + (m[3] ? 30 : 0); if (r.dur < 5 || r.dur > 720) return false; });
         cut(SOON, m => { const t = mins(ctx.now) + (m[2] === 'phút' ? +m[1] : +m[1] * 60) + (m[3] ? 30 : 0); r.date = addDays(ctx.today, Math.floor(t / 1440)); r.time = hhmm(t % 1440); });
         // Sau giờ còn con số chưa hiểu ("7 giờ ba bảy", "7 giờ 24/12", "7 giờ 5 người"): không đoán, để hỏi hoặc để AI lo
@@ -98,10 +101,16 @@
             if (r.part === 'đêm' || a.p === 'đêm') if (t < 300 && r.date === ctx.today) r.date = addDays(r.date, 1);   // 12 giờ đêm nay = 0 giờ ngày mai
         }
         if (VAGUE.test(s)) r.bad = true;
-        r.rest = s.replace(rx(`${B}(?:vào|lúc|hồi|khoảng|tầm|hạn|trước|từ|ngày)$`), '').replace(/ǀ/g, ' ').trim();
+        r.rest = s.replace(rx(`${B}(?:vào|lúc|hồi|khoảng|tầm|${NOHAN}hạn|trước|từ|(?<!\\d )ngày)$`), '').replace(/ǀ/g, ' ').trim();
         return r;
     }
     const PART = { sáng: '09:00', trưa: '12:00', chiều: '14:00', tối: '20:00', đêm: '22:00' };
+    const PART_END = { sáng: '11:30', trưa: '13:30', chiều: '17:30', tối: '21:30', đêm: '23:30' };
+    /** Giờ nhắc khi Sếp chỉ nói buổi. Buổi đó của hôm nay đang trôi qua: lùi ít nhất nửa tiếng nữa, hết buổi thì để trống giờ */
+    function partTime(w, ctx) {
+        const t = w.date && PART[w.part]; if (!t || w.date !== ctx.today || t > ctx.now) return t || '';
+        const n = Math.ceil((mins(ctx.now) + 30) / 30) * 30; return n <= mins(PART_END[w.part]) ? hhmm(n) : '';
+    }
     const inPart = (t, p) => !p || (p === 'sáng' ? t < '12:00' : p === 'trưa' ? t >= '11:00' && t < '14:00' : p === 'chiều' ? t >= '12:00' && t < '18:00' : t >= '18:00');
 
     // ---------- Câu ----------
@@ -151,7 +160,7 @@
 
     const R_EVENT = rx(`^(?:(?:đặt|tạo|thêm|lên|xếp|ghi) (?:thêm )?(?:cho (?:anh|tôi|mình) )?(?:một |1 )?(?:cái )?(?:lịch|cuộc|buổi)(?: (?:lịch|cuộc|buổi))?|đặt(?= (?:họp|hẹn|cà phê|gặp)${E})) (.+)$`);
     const R_TASK = rx(`^(?:(?:thêm|tạo|ghi|lưu) (?:thêm )?(?:cho (?:anh|tôi|mình) )?(?:một |1 )?(?:việc|công việc|đầu việc)(?: cần làm)?(?: là|:)?|nhắc (?:việc )?(?:anh|tôi|mình|sếp)(?: (?:là|về việc|về|nhớ|phải|cần))*) (.+)$`);
-    const R_GIVE = rx(`^(?:giao(?: việc)?(?: cho)?|phân công(?: cho)?|nhờ) (.+)$`), R_VOW = rx(`^(?:anh|tôi|mình|sếp|tớ) (?:(?:vừa|mới|đã|có|trót) )*hứa (.+)$`);
+    const R_GIVE = rx(`^(?:giao(?: việc)?(?: cho)?|phân công(?: cho)?|nhờ) (.+)$`), R_VOW = rx(`^(?:(?:anh|tôi|mình|sếp|tớ) )?(?:(?:vừa|mới|đã|có|trót) )*hứa (.+)$`);
     const R_NOTE = rx(`^(?:(?:lưu|thêm|tạo|viết) )?ghi chú(?: (?:nhanh|lại|là|rằng)|:)* (?!(?:về|cho|của|này|đó|nào|cuộc)${E})(.+)$`);
     const R_MOVE = rx(`^(?:dời|đổi|chuyển|hoãn|lùi|đẩy) (.+?) (?:sang|qua|đến|tới|vào|về|lên|xuống|thành) (.+)$`), R_SHIFT = rx(`^(?:dời|lùi|đẩy|hoãn) (.+?) (?:thêm |lại |muộn hơn |muộn )?(\\d{1,2}|${NS}) (phút|tiếng|ngày|tuần)( rưỡi)?(?: nữa)?$`);
     const R_DONE1 = rx(`^(?:đánh dấu )?(?:đã )?(?:làm xong|xong|hoàn thành|hoàn tất) (.+)$`), R_DONE2 = rx(`^(?:đánh dấu )?(.+?) (?:(?:đã|làm|thì|là|anh) )*(?:xong|hoàn thành|hoàn tất)(?: rồi)?$`);
@@ -176,8 +185,21 @@
         const raw = trim(text); if (!raw || wordsN(raw) > 26) return null;
         const q = question(raw, ctx); if (q) return q;
         if (ASKING.test(raw) || MANY.test(raw)) return null;
-        const r = command(raw, ctx), part = r && r.do !== 'all' && (r.act ? r.act.title : r.q);
+        const r = command(raw, ctx) || bare(raw, ctx), part = r && r.do !== 'all' && (r.act ? r.act.title : r.q);
         return part && DANGLE.test(part) || r?.do === 'edit' && / (?:và|rồi) /iu.test(r.q) ? null : r;
+    }
+    // Câu không có chữ "đặt lịch", "thêm việc" nhưng đã đủ ý: "mai 9h họp với Lan", "mai nhớ nộp tiền điện", "10 phút nữa nhắc anh tắt bếp"
+    const MEET = rx(`^(?:(?:anh|tôi|mình) )?(?:có )?(?:lịch |cuộc |buổi )?((?:họp|gặp|hẹn|tiếp khách|phỏng vấn|đi gặp|đi khám|khám|ăn (?:sáng|trưa|tối) với|cà phê với)${E}.*)$`);
+    const STORY = rx(`${B}(?:chuyển|dời|đổi|hoãn|hủy|huỷ|lùi|xong|rồi|bị|được|vẫn|đã|vừa|mới|không|chưa|đừng|thì|nên|vì|mà|muốn|phải|nhắc|báo|tóm tắt|chuẩn bị|soạn|viết|gửi|hay|và|kết luận|chốt|quyết định|nói|bảo|trễ|muộn|sớm)${E}`);
+    function bare(raw, ctx) {
+        if (wordsN(raw) > 18) return null; let m;
+        if ((m = raw.match(rx(`^(.+?),? (nhắc (?:anh|tôi|mình|sếp) .+)$`))) && !raw.match(R_TASK)) { const w = when(m[1], ctx); return !w.bad && !w.rest && (w.date || w.time) ? command(`${m[2]} ${m[1]}`, ctx) : null; }
+        if ((m = raw.match(rx(`^(?:(.+?) )?(?:(?:anh|tôi|mình) )?(?:phải )?nhớ (?:phải )?(${VERB}${E}.+)$`)))) {
+            const a = m[1] ? when(m[1], ctx) : null, t = `${m[2]}${m[1] ? ' ' + m[1] : ''}`, w = when(t, ctx); return !w.bad && (w.date || w.time) && !(a && a.rest) ? command('nhắc anh ' + t, ctx) : null;
+        }
+        const w = when(raw, ctx); if (w.bad || !w.date || !w.time || STORY.test(w.rest) || !(m = w.rest.match(MEET)) || w.date === ctx.today && w.time <= ctx.now) return null;
+        const r = command('đặt lịch ' + raw, ctx); if (r?.do !== 'add') return null;
+        const title = tidyTitle(m[1].replace(/^(.+?) (?:ở|tại) .+$/iu, '$1')); return { ...r, bare: true, act: { ...r.act, title: /^(?:Họp|Hẹn|Gặp|Khám|Đi gặp)$/.test(title) ? r.act.title : title } };
     }
     /** Câu trả lời cho "ngày nào, mấy giờ ạ?": "7 giờ", "bảy rưỡi", "tám", "sáng mai". Có ý khác thì trả null. */
     function slotFill(text, part, ctx) {
@@ -272,7 +294,7 @@
         if ((m = raw.match(R_VOW)) || ((m = raw.match(R_TASK)) && (m = m[1].match(R_VOW)))) {
             const w = when(m[1], ctx); if (w.bad || w.dur) return null;
             const v = vow(w.rest); if (!v) return null;
-            return { do: 'add', act: { type: 'create_task', title: tidyTitle(v.title), promisedTo: v.promisedTo, dueDate: w.date || (w.time ? ctx.today : ''), deadline: w.time || (w.date && PART[w.part]) || '', category: 'Cá nhân' } };
+            return { do: 'add', act: { type: 'create_task', title: tidyTitle(v.title), promisedTo: v.promisedTo, dueDate: w.date || (w.time ? ctx.today : ''), deadline: w.time || partTime(w, ctx), category: 'Cá nhân' } };
         }
         if ((m = raw.match(R_EVENT))) {
             const w = when(forMe(m[1], people), ctx); if (w.bad || !w.time && w.dur) return null;
@@ -287,7 +309,7 @@
             const w = when(dropDue(m[1], ctx), ctx); if (w.bad || w.date === ctx.today && w.time && w.time < ctx.now) return null;
             if (w.time && !w.date) { w.date = w.time > ctx.now ? ctx.today : addDays(ctx.today, 1); }
             const title = tidyTitle(w.rest); if (!title || wordsN(title) < 2 && title.length < 4 || /^(?:Trước|Sau|Khi|Lúc|Cho|Với|Để|Nếu) /.test(title)) return null;
-            return { do: 'add', act: { type: 'create_task', title, dueDate: w.date, deadline: w.time || (w.date && PART[w.part]) || '', category: 'Cá nhân' } };
+            return { do: 'add', act: { type: 'create_task', title, dueDate: w.date, deadline: w.time || partTime(w, ctx), category: 'Cá nhân' } };
         }
         if ((m = give || raw.match(R_GIVE))) {
             const w = when(dropDue(m[1], ctx), ctx); if (w.bad || w.dur) return null;
