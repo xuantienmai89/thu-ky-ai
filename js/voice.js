@@ -14,7 +14,7 @@
     // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
     const T0 = Date.now(), diary = [];
     const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
-    const diaryText = () => `Orion v5.1 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const diaryText = () => `Orion v5.2 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
     const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
     /**
@@ -176,14 +176,30 @@
         });
         return out;
     }
+    // Giọng đọc: mỗi máy có bộ giọng riêng nên lựa chọn lưu theo máy, không nằm trong bản sao lưu
+    const LS_VOICE = 'thuky_voice';
+    const savedVoice = () => { try { return localStorage.getItem(LS_VOICE) || ''; } catch (e) { return ''; } };
+    const saveVoice = id => { try { id ? localStorage.setItem(LS_VOICE, id) : localStorage.removeItem(LS_VOICE); } catch (e) { /* bộ nhớ bị khóa */ } };
+    const viVoices = () => (window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang));
+    const voiceId = v => v.voiceURI || v.name;
+    const isBetter = v => /premium|enhanced|natural|nâng cao|cao cấp/i.test(v.name + ' ' + (v.voiceURI || ''));
+    /** id rỗng = để Orion tự chọn; giọng đã chọn không còn trên máy thì cũng tự chọn */
+    function pickVoice(id) { const vi = viVoices(); return (id && vi.find(v => voiceId(v) === id)) || vi.find(isBetter) || vi[0]; }
+    /** Danh sách cho ô chọn: [{id, label}] */
+    function voices() {
+        const used = {}, seen = new Set();
+        return viVoices().filter(v => !seen.has(voiceId(v)) && seen.add(voiceId(v))).map(v => {
+            const name = v.name.replace(/\((?:premium|enhanced|nâng cao|cao cấp)\)/i, '').trim() || 'Giọng Việt', n = used[name + isBetter(v)] = (used[name + isBetter(v)] || 0) + 1;
+            return { id: voiceId(v), label: name + (n > 1 ? ` ${n}` : '') + (isBetter(v) ? ' (nâng cao)' : '') + (v.localService === false ? ' (đọc qua mạng)' : '') };
+        });
+    }
     let speakRun = 0, keep = null;   // keep: Safari có thể quên báo "đọc xong" nếu câu đọc bị dọn khỏi bộ nhớ
-    function speak(text, { rate, onEnd } = {}) {
+    function speak(text, { rate, voice: want, onEnd } = {}) {
         const synth = window.speechSynthesis, run = ++speakRun;
         const list = chunks(speakable(text));
         if (!synth || !list.length) { onEnd?.(false); return; }
         synth.cancel();
-        const vi = synth.getVoices().filter(v => /^vi/i.test(v.lang));
-        const voice = vi.find(v => /premium|enhanced|nâng cao/i.test(v.name)) || vi[0];
+        const voice = pickVoice(want ?? savedVoice());
         const r = Math.min(2, Math.max(0.5, rate || parseFloat(settings.speechRate) || 1.3));
         let started = false;
         const next = i => {
@@ -202,7 +218,7 @@
         next(0);
     }
     const hush = () => { speakRun++; window.speechSynthesis?.cancel(); };
-    window.speakText = (text, rate) => speak(text, { rate });
+    window.speakText = (text, rate, voice) => speak(text, { rate, voice });
 
     // ---------- Chế độ Trò chuyện ----------
     const STOP_RE = /^(?:thôi|dừng|kết thúc|tắt|nghỉ|tạm biệt|chào em|hết rồi|xong rồi)(?: (?:nhé|nha|nghe|em|đi|lại|trò chuyện|cuộc trò chuyện|ở đây|em nhé|cảm ơn em|thư ký|orion))*[.!]?$/iu;
@@ -373,7 +389,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && conv.on) { conv.turn++; session?.cancel(); hush(); closeEar(); setState('paused'); } });
 
     window.ThuKyVoice = {
-        start, end, listen, speakable, chunks, diaryText,
+        start, end, listen, speakable, chunks, diaryText, voices, savedVoice, saveVoice,
         get active() { return conv.on; }, get state() { return conv.state; },
         /** index.html gọi khi có câu trả lời hiện ra trong chat */
         /** Chữ này do bộ nghe trên máy chép ra? (không viết hoa, nên phải lọc chặt hơn) */
