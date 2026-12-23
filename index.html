@@ -1113,7 +1113,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.1</span>
+                    <span class="text-[11px] text-emerald-200">v5.2</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1243,6 +1243,11 @@
                         <input type="checkbox" id="set-ear" onchange="this.dataset.touched=1" class="rounded text-emerald-700 w-4 h-4">
                         <span>🎧 Bộ nghe tiếng Việt trên iPhone <span class="text-slate-400">(miễn phí, chạy ngay trên máy, đoạn ghi âm không rời máy; bỏ chọn để xóa 94 MB)</span></span>
                     </label>
+                    <div>
+                        <label for="set-voice" class="block text-slate-500 mb-1">🗣️ Giọng đọc</label>
+                        <select id="set-voice" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></select>
+                        <p id="set-voice-hint" class="text-[11px] text-slate-400 mt-1"></p>
+                    </div>
                     <div>
                         <label class="block text-slate-500 mb-1">🔊 Tốc độ giọng đọc</label>
                         <div class="flex gap-1.5">
@@ -3948,9 +3953,24 @@ ${pending || 'Trống'}
             lucide.createIcons();
         }
 
+        // Danh sách giọng của máy có thể tới trễ (voiceschanged) → vẽ lại mà không làm mất lựa chọn đang có
+        function renderVoiceOptions(selected) {
+            const sel = document.getElementById('set-voice'), list = ThuKyVoice.voices();
+            const add = (id, label) => { const o = document.createElement('option'); o.value = id; o.textContent = label; sel.appendChild(o); };
+            sel.textContent = '';
+            add('', 'Để Orion tự chọn');
+            list.forEach(v => add(v.id, v.label));
+            if (selected && !list.some(v => v.id === selected)) add(selected, 'Giọng đã chọn (máy chưa thấy)');
+            sel.value = selected || '';
+            const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+            document.getElementById('set-voice-hint').textContent =
+                (list.length > 1 ? `Máy này có ${list.length} giọng tiếng Việt.` : list.length ? 'Máy này mới có 1 giọng tiếng Việt.' : 'Máy này chưa có giọng tiếng Việt.')
+                + (list.length > 1 ? '' : ios ? ' Tải thêm ở Cài đặt iPhone → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt, rồi mở lại app.' : ' Tải thêm trong phần chuyển văn bản thành giọng nói của máy, rồi mở lại app.');
+        }
+
         function previewSpeechRate() {
             const r = parseFloat(document.getElementById('set-speech-rate').value) || 1.3;
-            speakText(`Dạ chào ${settings.userTitle}, em đang đọc ở tốc độ ${String(r).replace('.', ',')} lần. Hôm nay ${settings.userTitle} có ba cuộc họp và hai việc cần đôn đốc.`, r);
+            speakText(`Dạ chào ${settings.userTitle}, em đang đọc ở tốc độ ${String(r).replace('.', ',')} lần. Hôm nay ${settings.userTitle} có ba cuộc họp và hai việc cần đôn đốc.`, r, document.getElementById('set-voice').value);
         }
 
         let lastUserQuestion = '';
@@ -4968,6 +4988,7 @@ ${pending || 'Trống'}
             document.getElementById('set-location').value = settings.userLocation || 'Hà Nội';
             document.getElementById('set-notify').checked = !!settings.meetingNotify;
             document.getElementById('set-speech-rate').value = String(settings.speechRate || 1.3);
+            renderVoiceOptions(ThuKyVoice.savedVoice());
             document.getElementById('set-voice-autosend').checked = settings.voiceAutoSend !== false;
             { const c = document.getElementById('set-ear'); c.checked = ThuKyEar.allowed(); delete c.dataset.touched; }
             document.getElementById('set-auto-memory').checked = settings.autoMemory !== false;
@@ -5014,6 +5035,7 @@ ${pending || 'Trống'}
             }
             settings.meetingNotify = wantNotify;
             settings.speechRate = parseFloat(document.getElementById('set-speech-rate').value) || 1.3;
+            ThuKyVoice.saveVoice(document.getElementById('set-voice').value);
             settings.voiceAutoSend = document.getElementById('set-voice-autosend').checked;
             settings.autoMemory = document.getElementById('set-auto-memory').checked;
             saveGcalClientIdQuick();
@@ -5238,7 +5260,10 @@ ${pending || 'Trống'}
             sortEvents();
             document.getElementById('event-date-input').value = todayISO;
             updateAISubtitle();
-            if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+                window.speechSynthesis.addEventListener?.('voiceschanged', () => { const s = document.getElementById('set-voice'); if (s.options.length) renderVoiceOptions(s.value); });
+            }
             applyTheme();
             applyPrivacyShieldUI();
             updateAutoSpeakUI();
@@ -5262,7 +5287,7 @@ ${pending || 'Trống'}
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
     <script src="js/gcal-sync.js?v=0b3b9670"></script>
     <script src="js/ear.js?v=9af4387c"></script>
-    <script src="js/voice.js?v=deb350c3"></script>
+    <script src="js/voice.js?v=520a6c5a"></script>
     <script src="js/local.js?v=29fe2c20"></script>
     <script src="js/commands.js?v=7177da3a"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
