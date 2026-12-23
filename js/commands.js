@@ -51,11 +51,12 @@
             chosen.forEach(x => add(k, x.r, x.s));
             return COLL[k].get().filter(open).length;
         };
-        const nT = pick('T', t => t.status !== 'done', 22), nD = pick('D', d => d.status !== 'done', 20), nE = pick('E', e => e.date >= todayISO, 16);
+        const nT = pick('T', t => t.status !== 'done', 22), nD = pick('D', d => d.status !== 'done', 20), nE = pick('E', e => e.date >= todayISO && !isNews(e), 16);
+        const news = events.filter(e => e.date >= todayISO && isNews(e)).slice(0, 10).map(e => `${e.date} ${e.time} ${aiSafeTitle(e)}`);
         pick('N', () => false, 5);
         return `Việc cá nhân (${nT} việc đang mở, liệt kê việc gấp và việc khớp câu nói): ${lines.T.join('; ') || 'Không có'}
 Việc đã giao (${nD} đang chờ): ${lines.D.join('; ') || 'Không có'}
-Lịch họp (${nE} sắp tới, ${settings.readMainCal ? 'gồm cả lịch Google chính' : 'chỉ tính lịch trong Thư Ký'}): ${lines.E.join('; ') || 'Trống'}
+Lịch họp (${nE} sắp tới, ${settings.readMainCal ? 'gồm cả lịch Google chính' : 'chỉ tính lịch trong Thư Ký'}): ${lines.E.join('; ') || 'Trống'}${news.length ? `\nTin cần theo dõi (KHÔNG phải họp, Sếp không phải dự): ${news.join('; ')}` : ''}
 Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     }
     const sortKey = (k, r) => k === 'E' ? r.date + r.time : (r.dueDate || '9999');   // gấp trước, quá hạn lên đầu
@@ -182,8 +183,10 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const ready = [], made = actions.filter(a => !EDIT.has(a.type)); let slot = null;
         if (chat) made.forEach((a, i) => {
             if (!a.title) { problems.push('Em chưa rõ tên mục cần ghi'); return; }
+            if (a.type === 'create_delegation' && !String(a.assignee || '').replace(/^@/, '').trim()) { made[i] = null; problems.push(`Em chưa giao "${a.title}" vì chưa rõ giao cho ai`); return; }
+            if (fill && actions.length === 1 && (a.type === 'create_task' || a.type === 'create_delegation')) made[i] = a = Local.repairDue(a, null, text, reply, localCtx());
             if (a.type !== 'create_event') return;
-            if (fill && actions.length === 1) made[i] = a = Local.repairEvent({ ...a, title: a.said }, text, localCtx()), made[i] = a = Local.repairTime(a, '', text, reply, localCtx());
+            if (fill && actions.length === 1) made[i] = a = Local.repairEvent({ ...a, title: a.said }, text, localCtx()), made[i] = a = Local.repairDue(Local.repairTime(a, '', text, reply, localCtx()), null, text, reply, localCtx());
             const date = normalizeISODate(a.date), time = normalizeTime(a.time); if (date && time) return;
             made[i] = null;   // chưa đủ ngày giờ: chưa đặt, và phải nói thật
             if (!slot && actions.length === 1) slot = { act: { duration: 60, location: '', ...a, date, time } }; else problems.push(`Em chưa đặt lịch "${a.title}" vì chưa rõ ${date ? 'giờ' : time ? 'ngày' : 'ngày giờ'}`);
@@ -193,6 +196,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             const ref = refs.get(String(a.ref || '').toUpperCase().trim()), rec = ref && COLL[ref.k].get().find(r => r.id === ref.id);
             if (!rec) { problems.push('Em chưa rõ Sếp muốn nói mục nào'); return; }
             if (fill && a.type === 'update' && ref.k === 'E' && actions.length === 1) a = Local.repairTime(a, rec.time, text, reply, localCtx());
+            if (fill && a.type === 'update' && 'ETD'.includes(ref.k) && actions.length === 1) a = Local.repairDue(a, { ...rec, k: ref.k }, text, reply, localCtx());
             const op = { type: a.type, act: a, target: { k: ref.k, id: rec.id, rec } };
             const bad = validate(op);
             if (bad) { problems.push(bad.charAt(0).toUpperCase() + bad.slice(1)); return; }
@@ -214,7 +218,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     }
     // ---------- Trùng giờ ----------
     const minOf = t => { const [h, m] = String(t || '09:00').split(':').map(Number); return h * 60 + m; };
-    const overlap = e => events.filter(o => o.id !== e.id && o.date === e.date && minOf(o.time) < minOf(e.time) + (e.duration || 60) && minOf(e.time) < minOf(o.time) + (o.duration || 60));
+    const overlap = e => meetings().filter(o => o.id !== e.id && o.date === e.date && minOf(o.time) < minOf(e.time) + (e.duration || 60) && minOf(e.time) < minOf(o.time) + (o.duration || 60));
     /** Lịch vừa thêm hoặc vừa dời mà đè lên lịch khác */
     function clashes(old) {
         return events.filter(e => { const b = old.get(e.id)?.r; return (!b || b.date !== e.date || b.time !== e.time || b.duration !== e.duration) && !e.repeat && !e.seriesId; })
@@ -223,7 +227,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     /** Giờ trống gần nhất trong ngày đủ chỗ cho lịch này */
     function nearestFree(e) {
         const d = e.duration || 60, at = minOf(e.time), now = e.date === todayISO ? new Date().toTimeString().slice(0, 5) : '';
-        const best = ThuKyPlanner.freeSlots(events.filter(x => x.id !== e.id), e.date, { from: '07:00', to: '21:00', lunch: ['00:00', '00:00'], min: d, now }).map(s => { const a = minOf(s.time), b = a + s.minutes - d; return Math.min(Math.max(at, a), b); }).sort((x, y) => Math.abs(x - at) - Math.abs(y - at))[0];
+        const best = ThuKyPlanner.freeSlots(meetings().filter(x => x.id !== e.id), e.date, { from: '07:00', to: '21:00', lunch: ['00:00', '00:00'], min: d, now }).map(s => { const a = minOf(s.time), b = a + s.minutes - d; return Math.min(Math.max(at, a), b); }).sort((x, y) => Math.abs(x - at) - Math.abs(y - at))[0];
         return best === undefined ? '' : `${String(Math.floor(best / 60)).padStart(2, '0')}:${String(best % 60).padStart(2, '0')}`;
     }
     function askClash({ rec, text }) {
@@ -273,13 +277,15 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     const YES = /^(?:da |vang |uh |u |o )*(?:dong y|ok|oke|okay|co|dung|dung roi|duoc|duoc roi|lam di|xoa di|xoa|chac chan|u|uh|um|vang|da|nhat tri)(?: (?:em|di|nhe|nha|roi|luon))*$/;
     const NO = /^(?:khong|thoi|dung lai|huy|giu nguyen|bo qua|khoan)(?: (?:em|di|nhe|nha|can|xoa|dong y|phai|lam|nua))*$/;
     const ORD = [['nhat', 'dau', 'dau tien', '1', 'mot'], ['hai', '2', 'nhi'], ['ba', '3'], ['tu', 'bon', '4'], ['nam', '5']];
+    const newsOn = d => events.filter(e => e.date === d && isNews(e)).sort((a, b) => a.time.localeCompare(b.time));
     function agenda(offset) {
         const day = addDaysISO(todayISO, offset), name = offset ? 'Ngày mai' : 'Hôm nay';
-        const ev = events.filter(e => e.date === day).sort((a, b) => a.time.localeCompare(b.time));
+        const news = newsOn(day), ev = meetings().filter(e => e.date === day).sort((a, b) => a.time.localeCompare(b.time));
         const due = tasks.filter(t => t.status !== 'done' && t.dueDate === day), late = offset ? [] : tasks.filter(t => t.status !== 'done' && t.dueDate && t.dueDate < todayISO);
         const del = delegations.filter(d => d.status !== 'done' && (d.dueDate === day || (!offset && d.dueDate < todayISO)));
         const out = [];
         if (ev.length) out.push(`**${ev.length} lịch họp**`, ...ev.map(e => `- ${e.time} ${title(e)}`));
+        if (news.length) out.push('**Tin cần theo dõi**', ...news.map(e => `- ${e.time} ${title(e)}`));
         if (late.length) out.push(`**${late.length} việc quá hạn**`, ...late.slice(0, 5).map(t => `- ${title(t)}`));
         if (due.length) out.push(`**${due.length} việc đến hạn**`, ...due.map(t => `- ${title(t)}`));
         if (del.length) out.push(`**${del.length} việc cần đôn đốc**`, ...del.slice(0, 5).map(d => `- ${d.assignee}: ${title(d)}`));
@@ -351,6 +357,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     function targets({ kinds, q, at = {}, vow }) {
         const ws = words(q), out = [];
         kinds.forEach(k => COLL[k].get().forEach(r => {
+            if (k === 'E' && isNews(r)) return;
             if (k === 'E' ? r.date < todayISO : k !== 'N' && !live(r)) return;
             if (vow && !r.promisedTo) return;
             const h = hay(r); if (!ws.every(w => h.includes(` ${w} `))) return;
@@ -417,17 +424,17 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const r = go([act(list[0], 0)], list);
         return wrap(r, `Dạ xong ạ. ${r.badges.filter(b => !/^⚠/.test(b)).map(plain).join('. ')}.`);
     }
-    const NOTE_CAL = ' (chỉ tính lịch trong Thư Ký)';
+    const NOTE_CAL = { toString: () => settings.readMainCal ? ' (tính cả lịch Google của Sếp)' : ' (chỉ tính lịch trong Thư Ký)' };
     function dayText(date, part) {
-        const ev = events.filter(e => e.date === date && Local.inPart(e.time, part)).sort((a, b) => a.time.localeCompare(b.time)), due = part ? [] : tasks.filter(t => live(t) && t.dueDate === date), del = part ? [] : delegations.filter(d => live(d) && d.dueDate === date);
+        const news = newsOn(date).filter(e => Local.inPart(e.time, part)), ev = meetings().filter(e => e.date === date && Local.inPart(e.time, part)).sort((a, b) => a.time.localeCompare(b.time)), due = part ? [] : tasks.filter(t => live(t) && t.dueDate === date), del = part ? [] : delegations.filter(d => live(d) && d.dueDate === date);
         const name = up(partDay(date, part));
-        if (!ev.length && !due.length && !del.length) return `${name} chưa có lịch hay việc nào ạ${NOTE_CAL}.`;
-        return `${name}${ev.length ? `, ${ev.length} lịch` : ', không có lịch họp'}${due.length ? `, ${due.length} việc đến hạn` : ''}${NOTE_CAL}:\n${[...ev.map(e => `- ${e.time} ${title(e)}`), ...due.map(t => `- Việc: ${title(t)}`), ...del.map(d => `- ${d.assignee}: ${title(d)}`)].join('\n')}`;
+        if (!ev.length && !due.length && !del.length && !news.length) return `${name} chưa có lịch hay việc nào ạ${NOTE_CAL}.`;
+        return `${name}${ev.length ? `, ${ev.length} lịch` : ', không có lịch họp'}${due.length ? `, ${due.length} việc đến hạn` : ''}${NOTE_CAL}:\n${[...ev.map(e => `- ${e.time} ${title(e)}`), ...news.map(e => `- Tin: ${e.time} ${title(e)}`), ...due.map(t => `- Việc: ${title(t)}`), ...del.map(d => `- ${d.assignee}: ${title(d)}`)].join('\n')}`;
     }
     function freeText(date, part) {
         const opt = part === 'tối' || part === 'đêm' ? { from: '18:00', to: '22:00' } : part === 'sáng' ? { from: '08:00', to: '12:00' } : part === 'chiều' ? { from: '13:00', to: '18:00' } : part === 'trưa' ? { from: '11:30', to: '13:30', lunch: ['00:00', '00:00'] } : {};
         const add = (t, m) => { const x = minOf(t) + m; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
-        const s = ThuKyPlanner.freeSlots(events, date, { ...opt, now: date === todayISO ? nowHM() : '' });
+        const s = ThuKyPlanner.freeSlots(meetings(), date, { ...opt, now: date === todayISO ? nowHM() : '' });
         return `${up(partDay(date, part))} ${s.length ? `Sếp rảnh ${s.map(x => `${x.time} đến ${add(x.time, x.minutes)}`).join(', ')}` : 'không còn khoảng trống nào từ 30 phút'}`;
     }
     function answer(u) {
@@ -436,7 +443,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (u.q === 'date') { const d = new Date(u.date + 'T12:00:00'); return { reply: `${u.date === today ? 'Hôm nay' : 'Ngày mai'} là ${DAY[d.getDay()]}, ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()} ạ.` }; }
         if (u.q === 'day') return { reply: !u.part && u.date <= addDaysISO(today, 1) && u.date >= today ? agenda(u.date === today ? 0 : 1) : dayText(u.date, u.part) };
         if (u.q === 'week') {
-            const wd = new Date(today + 'T12:00:00').getDay() || 7, from = u.next ? addDaysISO(today, 8 - wd) : today, to = addDaysISO(today, u.next ? 14 - wd : 7 - wd), l = events.filter(e => e.date >= from && e.date <= to).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+            const wd = new Date(today + 'T12:00:00').getDay() || 7, from = u.next ? addDaysISO(today, 8 - wd) : today, to = addDaysISO(today, u.next ? 14 - wd : 7 - wd), l = meetings().filter(e => e.date >= from && e.date <= to).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
             const name = u.next ? 'Tuần sau' : 'Từ giờ đến Chủ nhật'; if (!l.length) return { reply: `${name} chưa có lịch nào ạ${NOTE_CAL}.` };
             return { reply: `${name} có ${l.length} lịch${NOTE_CAL}:\n${l.slice(0, 12).map(e => `- ${up(dayName(e.date))} ${e.time}: ${title(e)}`).join('\n')}${l.length > 12 ? `\n- và ${l.length - 12} lịch nữa` : ''}` };
         }
@@ -448,7 +455,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (u.q === 'overdue') { const n = late.length + slow.length; return { reply: n ? `Có ${n} việc quá hạn:\n${[...late.map(t => `- ${title(t)}, ${ago(t)}`), ...slow.map(d => `- ${d.assignee}: ${title(d)}, ${ago(d)}`)].slice(0, 12).join('\n')}${n > 12 ? `\n- và ${n - 12} việc nữa` : ''}` : 'Dạ không có việc nào quá hạn ạ.' }; }
         if (u.q === 'late') { const who = [...new Set(slow.map(d => d.assignee))]; return { reply: who.length ? `${who.length} người đang trễ:\n${who.map(n => { const l = slow.filter(d => d.assignee === n); return `- ${n}: ${l.length} việc, lâu nhất là ${title(l[0])}, ${ago(l[0])}`; }).join('\n')}` : 'Dạ không ai đang trễ việc Sếp giao ạ.', ask: null }; }
         if (u.q === 'count') { const o = tasks.filter(live), d = delegations.filter(live), n = o.filter(t => t.dueDate === today).length; return { reply: `Sếp còn ${o.length} việc của mình${n ? `, ${n} việc đến hạn hôm nay` : ''}${late.length ? `, ${late.length} việc quá hạn` : ''}; và ${d.length} việc đang chờ người khác ạ.` }; }
-        if (u.q === 'next') { const e = events.filter(x => x.date > today || (x.date === today && x.time > now)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0]; return { reply: e ? `Cuộc tiếp theo là ${title(e)}, ${e.time} ${dayName(e.date)}${e.location && !e.isConfidential ? `, ở ${e.location}` : ''} ạ.` : `Dạ chưa có cuộc nào sắp tới ạ${NOTE_CAL}.` }; }
+        if (u.q === 'next') { const e = meetings().filter(x => x.date > today || (x.date === today && x.time > now)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0]; return { reply: e ? `Cuộc tiếp theo là ${title(e)}, ${e.time} ${dayName(e.date)}${e.location && !e.isConfidential ? `, ở ${e.location}` : ''} ạ.` : `Dạ chưa có cuộc nào sắp tới ạ${NOTE_CAL}.` }; }
         if (u.q === 'phone') { const c = contacts.find(x => x.name.toLowerCase() === u.who.toLowerCase()), n = String(c?.phone || '').trim(); return { reply: n ? `Số của ${u.who} là ${n} ạ.` : `Em chưa có số của ${u.who} ạ. Sếp thêm trong mục Giao, phần Danh bạ giúp em.` }; }
         if (u.q === 'find') {
             const ws = fold(u.what).split(/[^a-z0-9]+/).filter(w => w && !/^(?:ve|cua|cac|nhung|voi|trong)$/.test(w)); if (!ws.length) return null;
@@ -477,14 +484,36 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     function expect(ask) { if (ask?.options?.some(o => o.re || o.yes) || ask?.options?.length > 1) pending = { kind: 'quick', at: Date.now(), options: ask.options, no: ask.no }; }
 
     /** AI nói "đã đặt, đã ghi…" cho một câu lệnh mà app không có gì thay đổi → không được nói như vậy */
-    const CLAIM_T = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|chốt|lên lịch|dời|đổi|chuyển|sửa|thêm)(?!\p{L})/iu;
-    /** Giờ AI nói ra khác giờ thật sự nằm trong lịch → trả câu nói đúng sự thật, khớp thì trả '' */
-    function truth(reply, done) {
-        const R = Local.clocks(reply); if (!R.length) return '';
-        const tx = done.txId && undoLog[0]?.id === done.txId ? undoLog[0] : null, at = t => minOf(t) % 720;
-        if (tx) { const es = tx.changes.filter(c => c.k === 'E' && c.after); return !es.length || es.length !== tx.changes.filter(c => c.k !== 'C').length || es.some(c => R.includes(at(c.after.time))) ? '' : `Dạ, em nói lại cho đúng: ${done.badges.map(plain).join('. ')}. Chưa đúng ý thì Sếp nói lại giờ giúp em ạ.`; }
-        if (done.badges.length || !CLAIM_T.test(reply) || events.some(e => R.includes(at(e.time))) || tasks.some(t => normalizeTime(t.deadline || '') && R.includes(at(normalizeTime(t.deadline))))) return '';
-        const t = R[0]; return `Dạ, em nói lại cho đúng: em chưa ghi gì từ câu này, và trong lịch chưa có mục nào lúc ${Math.floor(t / 60) || 12}:${String(t % 60).padStart(2, '0')} ạ. Sếp nói lại giúp em tên, ngày và giờ nhé.`;
+    /** Lời AI nói phải khớp với điều vừa ghi: giờ, ngày, người nhận, xóa hay xong. Khớp thì trả '', lệch thì trả câu đúng sự thật */
+    const V = '(?<!\\p{L})(?:đã|vừa)(?: \\p{L}+){0,2} ', END = '(?!\\p{L})', re = s => new RegExp(s, 'iu');
+    const CLAIM_T = re(V + '(?:đặt|chốt|lên lịch|dời|đổi|chuyển|sửa|thêm)' + END), CLAIM_DEL = re(V + '(?:xóa|xoá|hủy|huỷ)' + END), CLAIM_DONE = re('đánh dấu(?: \\p{L}+){0,4} (?:xong|hoàn thành|hoàn tất)' + END);
+    const CLAIM_REC = re(V + '(?:ghi(?! (?:nhận|nhớ))|thêm|tạo|lưu(?! ý)|giao|đặt|chốt|lên lịch|dời|chuyển)(?: \\p{L}+){0,6} (?:việc|lịch|hẹn|hạn|nhắc|ghi chú|sổ tay|lời hứa|danh sách)' + END);
+    function truth(reply, done, text = '') {
+        const R = Local.clocks(reply), ctx = localCtx(), at = t => minOf(t) % 720, tx = done.txId && undoLog[0]?.id === done.txId ? undoLog[0] : null;
+        if (tx) {
+            const ch = tx.changes.filter(c => c.k !== 'C'), fixed = `Dạ, em nói lại cho đúng: ${done.badges.map(plain).join('. ')}. Chưa đúng ý thì Sếp nói lại giúp em ạ.`;
+            if (CLAIM_DEL.test(reply) && !ch.some(c => !c.after) || CLAIM_DONE.test(reply) && !ch.some(c => c.after?.status === 'done')) return fixed;
+            const recs = ch.filter(c => c.after && 'ETD'.includes(c.k) && !(c.before && c.before.status !== c.after.status)); if (!recs.length || recs.length !== ch.length) return '';
+            const timeOf = c => c.k === 'E' ? c.after.time : ThuKyCore.timeInText(c.k === 'T' ? c.after.deadline : c.after.note), dayOf = c => c.k === 'E' ? c.after.date : c.after.dueDate;
+            if (R.length && !recs.some(c => timeOf(c) && R.includes(at(timeOf(c))))) return fixed;
+            const says = recs.map(c => Local.saysDay(reply, dayOf(c), ctx)); if (says.includes(false) && !says.includes(true)) return fixed;
+            const given = recs.filter(c => c.k === 'D'), said = ` ${fold(reply).replace(/[^a-z0-9]+/g, ' ')} `, has = n => said.includes(` ${fold(n).replace(/[^a-z0-9]+/g, ' ').trim()} `);
+            if (given.length === recs.length && people().some(n => has(n) && !fold(given.map(c => `${c.after.assignee} ${c.after.title} ${c.after.note}`).join(' ')).includes(fold(n))) && !given.some(c => has(c.after.assignee))) return fixed;
+            return '';
+        }
+        if (done.badges.length) return '';
+        const real = R.length && (events.some(e => R.includes(at(e.time))) || tasks.some(t => { const x = ThuKyCore.timeInText(t.deadline); return x && R.includes(at(x)); }));
+        if (R.length && !real && CLAIM_T.test(reply)) {
+            const t = R[0]; return `Dạ, em nói lại cho đúng: em chưa ghi gì từ câu này, và trong lịch chưa có mục nào lúc ${Math.floor(t / 60) || 12}:${String(t % 60).padStart(2, '0')} ạ. Sếp nói lại giúp em tên, ngày và giờ nhé.`;
+        }
+        // Nói đã ghi mà không ghi gì, cũng không nhắc tới mục nào đang có. Sếp đang hỏi thì thôi, đó là câu trả lời
+        // Vừa ghi xong mà Sếp chỉ đáp ngắn ("cảm ơn em") thì AI đang nhắc lại việc vừa ghi
+        const justDid = undoLog[0] && Date.now() - undoLog[0].at < 6e5 && String(text).trim().split(/\s+/).length <= 6;
+        if (!real && !justDid && CLAIM_REC.test(reply) && !Local.asking(text)) {
+            const f = ` ${fold(reply).replace(/[^a-z0-9]+/g, ' ')} `, known = r => { const w = words(r.title); return w.length && w.filter(x => f.includes(` ${x} `)).length * 2 >= w.length; };
+            if (![...events, ...tasks, ...delegations, ...notes].some(known)) return 'Dạ, em nói lại cho đúng: em chưa ghi gì từ câu này ạ. Sếp muốn em ghi việc hay đặt lịch thì nói lại tên và ngày giúp em nhé.';
+        }
+        return '';
     }
     const CLAIM = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|thêm|tạo|lên lịch|ghi|lưu|giao|dời|đổi|chuyển|xóa|xoá|hủy|huỷ|đánh dấu|cập nhật|sửa|chốt)(?!\p{L})/iu, ORDER = /^(?:đặt|sửa|chốt|thêm|tạo|lên|xếp|ghi|lưu|giao|nhờ|nhắc|dời|đổi|chuyển|hoãn|lùi|đẩy|xóa|xoá|hủy|huỷ|bỏ|đánh dấu)(?!\p{L})/iu;
     const emptyClaim = (reply, text) => CLAIM.test(reply) && ORDER.test(Local.trim(text));

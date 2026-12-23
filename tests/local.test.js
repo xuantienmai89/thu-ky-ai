@@ -123,3 +123,25 @@ test('v6.3: chữa giờ ngay sau khi đặt; AI đổi tên mà quên đổi gi
     assert.equal(fix({ title: 'Ăn sáng với Lan' }, 'đổi tên thành ăn sáng với Lan', 'em đổi tên rồi ạ'), 'Ăn sáng với Lan|');
     const s = require('../js/scout.js'); assert.match(s.scan({ events: [{ id: 'a', title: 'Ăn sáng lúc 7:45', date: '2026-12-24', time: '07:00', duration: 60 }], date: '2026-12-23', now: '20:00' })[0].text, /tên ghi 7:45 nhưng lại đặt lúc 07:00/);
 });
+test('v6.4: ngày AI nói có khớp ngày đã ghi không', () => {
+    const L = require('../js/local.js'), c = { today: '2026-12-23', now: '20:05', people: [] }, s = (t, d) => L.saysDay(t, d, c);   // 23/12/2026 là thứ tư
+    assert.equal(s('Em ghi việc hạn thứ sáu rồi ạ', '2026-12-25'), true); assert.equal(s('Em ghi việc hạn thứ sáu rồi ạ', '2026-12-24'), false);
+    assert.equal(s('hạn ngày mai ạ', '2026-12-24'), true); assert.equal(s('hạn 25/12 ạ', '2026-12-24'), false); assert.equal(s('hạn ngày 25 tháng 12', '2026-12-25'), true);
+    assert.equal(s('Dạ em ghi rồi ạ', '2026-12-24'), null); assert.equal(s('Em ghi rồi, hôm nay Sếp nghỉ ngơi. Em sẽ nhắc Sếp sáng mai.', '2026-12-23'), true);
+    assert.equal(s('Em ghi rồi ạ. Sáng mai em nhắc Sếp.', '2026-12-25'), null, 'câu nói lúc nhắc không phải hạn');
+});
+test('v6.4: AI bỏ sót hạn mà Sếp và AI cùng nói thì điền; hai bên khác nhau thì để nguyên', () => {
+    const L = require('../js/local.js'), c = { today: '2026-12-23', now: '20:05', people: [] }, d = (a, rec, said, reply) => { const r = L.repairDue(a, rec, said, reply, c); return `${r.dueDate || ''}|${r.deadline || r.content || ''}`; };
+    assert.equal(d({ type: 'create_task', title: 'Nộp báo cáo' }, null, 'nhắc anh nộp báo cáo thứ sáu', 'em ghi việc hạn thứ sáu rồi ạ'), '2026-12-25|');
+    assert.equal(d({ type: 'create_task', title: 'Nộp báo cáo', dueDate: '2026-12-24' }, null, 'nộp báo cáo thứ sáu nhé', 'em ghi hạn thứ sáu ạ'), '2026-12-25|');
+    assert.equal(d({ type: 'create_task', title: 'Gọi Lan', dueDate: '2026-12-24' }, null, 'mai 3 giờ chiều gọi Lan', 'em nhắc Sếp gọi lúc 3 giờ chiều mai'), '2026-12-24|15:00');
+    assert.equal(d({ type: 'create_task', title: 'Nộp báo cáo', dueDate: '2026-12-24' }, null, 'nộp báo cáo', 'em ghi hạn thứ sáu ạ'), '2026-12-24|', 'Sếp không nói ngày: không tự sửa');
+    assert.equal(d({ type: 'update', title: 'Nộp báo cáo quý' }, { k: 'T', dueDate: '2026-12-24' }, 'dời sang thứ sáu', 'em dời sang thứ sáu rồi ạ'), '2026-12-25|');
+});
+test('v6.4: tin cần theo dõi chỉ là lịch Google có thẻ tin hoặc để Rảnh; Sếp chọn thì thắng', () => {
+    const { isNews, newsKey } = require('../js/core.js'), g = (title, x = {}) => ({ id: 'g1', title, gext: { link: '', ...x } });
+    for (const t of ['[Vĩ mô] Mỹ công bố GDP quý 3', '[VĨ MÔ] Fed họp', '[Tin tức] CPI']) assert.equal(isNews(g(t)), true, t);
+    for (const t of ['Họp ALCO', '[Họp] Giao ban', '[Gấp] Gặp khách', 'Vĩ mô: họp nhóm']) assert.equal(isNews(g(t)), false, t);
+    assert.equal(isNews(g('Sinh nhật Lan', { free: true })), true); assert.equal(isNews({ id: 'a', title: '[Vĩ mô] Sếp tự ghi' }), false, 'lịch của app không bao giờ là tin');
+    const e = g('[Vĩ mô] GDP'); assert.equal(isNews(e, { [newsKey(e)]: false }), false); const m = g('Họp ALCO'); assert.equal(isNews(m, { [newsKey(m)]: true }), true);
+});

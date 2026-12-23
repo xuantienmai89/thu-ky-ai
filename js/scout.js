@@ -112,7 +112,7 @@
     function store(s) { const old = Date.now() - 30 * 864e5; for (const k of ['told', 'skip']) for (const x in s[k]) if (s[k][x] < old) delete s[k][x]; s.jobs = s.jobs.filter(j => !j.done || j.done > Date.now() - 2 * 864e5).slice(-20); try { localStorage.setItem(LS, JSON.stringify(s)); } catch (e) { /* bộ nhớ đầy */ } }
     const put = fn => { const s = load(); fn(s); store(s); };
     const isOn = () => conf().off !== true && !load().pause, muted = k => (conf().mute || []).includes(k);
-    const found = () => scan({ events, tasks, delegations, date: todayISO, now: nowHM(), mute: conf().mute, skip: load().skip });
+    const found = () => scan({ events: meetings(), tasks, delegations, date: todayISO, now: nowHM(), mute: conf().mute, skip: load().skip });
     const post = (text, extra = {}) => { P().collapse(); return appendChatMessage('ai', text, [], true, null, { local: true, ...extra }); };   // gập thẻ Hôm nay để không che tin
     const tab = t => { P().closeSheet(); switchWorkspaceTab(t); };
 
@@ -125,7 +125,7 @@
             + field('Thời lượng', `<select id="sc-m">${[...new Set([15, 30, 45, 60, 90, 120, 180, 240, len])].sort((a, b) => a - b).map(m => `<option value="${m}">${durationLabel(m)}</option>`).join('')}</select>`) + field('Địa điểm', '<input id="sc-l">')
             + (e.repeat || e.repeatShown ? '<p style="font-size:13px;margin-top:10px">Lịch này lặp lại. Em chỉ sửa buổi này, các buổi khác giữ nguyên.</p>' : '') + '<div class="pl-warn" id="sc-w" role="status" hidden></div>');
         const [n, d, t, m, l, w] = ['n', 'd', 't', 'm', 'l', 'w'].map(q => box.querySelector('#sc-' + q)); n.value = e.title; d.value = e.date; t.value = String(e.time).padStart(5, '0'); m.value = len; l.value = e.location || '';
-        const clash = () => { const o = d.value && t.value && events.find(x => x.id !== id && x.date === d.value && /^\d/.test(x.time || '') && mins(x.time) < mins(t.value) + +m.value && mins(t.value) < mins(x.time) + (x.duration || 60)); w.hidden = !o; w.textContent = o ? `Trùng giờ với ${evName(o)} lúc ${o.time}.` : ''; };
+        const clash = () => { const o = d.value && t.value && meetings().find(x => x.id !== id && x.date === d.value && /^\d/.test(x.time || '') && mins(x.time) < mins(t.value) + +m.value && mins(t.value) < mins(x.time) + (x.duration || 60)); w.hidden = !o; w.textContent = o ? `Trùng giờ với ${evName(o)} lúc ${o.time}.` : ''; };
         [d, t, m].forEach(x => { x.oninput = x.onchange = clash; }); clash();
         u.acts(box, u.btn('Lưu', () => {
             if (!n.value.trim() || !d.value || !t.value) return showToast('Sếp điền đủ tên, ngày và giờ giúp em.', 'info');
@@ -170,13 +170,13 @@
             const b = O().briefNow(), top = l.filter(x => x.level > 1).slice(0, 2); mark(top, z => { z.morning = todayISO; });
             return post([b.text, ...top.map(x => '👀 ' + x.text)].join('\n'), { ask: b.ask || ask(top) });
         }
-        const at = mins(hm), next = !muted('meeting') && events.find(e => e.date === todayISO && mins(e.time) > at && mins(e.time) - at <= 30 && !s.told[`meet|${e.id}|${e.date}|${e.time}`]);
+        const at = mins(hm), next = !muted('meeting') && meetings().find(e => e.date === todayISO && mins(e.time) > at && mins(e.time) - at <= 30 && !s.told[`meet|${e.id}|${e.date}|${e.time}`]);
         if (next) {
-            const m = O().meetingBrief(next, { events, tasks, delegations, notes, contacts, date: todayISO }); put(z => { z.told[`meet|${next.id}|${next.date}|${next.time}`] = Date.now(); });
+            const m = O().meetingBrief(next, { events: meetings(), tasks, delegations, notes, contacts, date: todayISO }); put(z => { z.told[`meet|${next.id}|${next.date}|${next.time}`] = Date.now(); });
             if (!m.empty) return post(`Còn ${mins(next.time) - at} phút nữa là họp, em chuẩn bị sẵn:\n${O().meetingText(next, m, todayISO)}`, { ask: { voice: true, say: '', options: [{ label: 'Mở phiếu chuẩn bị', run: () => O().prep(next) }] } });
         }
         if (h >= 17 && h < 23 && s.evening !== todayISO && settings.lastShutdown !== todayISO && !muted('evening')) {
-            const text = eveningText({ events, tasks, delegations, date: todayISO, you: settings.userTitle || 'Sếp', found: l, jobs: s.jobs.filter(j => j.ok && new Date(j.done).toDateString() === new Date().toDateString()) });
+            const text = eveningText({ events: meetings(), tasks, delegations, date: todayISO, you: settings.userTitle || 'Sếp', found: l, jobs: s.jobs.filter(j => j.ok && new Date(j.done).toDateString() === new Date().toDateString()) });
             mark(l.filter(x => x.level > 1).slice(0, 2), z => { z.evening = todayISO; });
             if (text) return post(text, { ask: { voice: true, say: '', options: [{ label: 'Khép ngày', run: () => P().evening() }] } });
         }
@@ -225,6 +225,6 @@
     const tick = () => { try { speakFirst(); } catch (e) { console.warn('scout', e); } work(); };
     function init() { setTimeout(tick, 3000); setInterval(tick, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 1500); }); }
     /** Số điều đáng chú ý của một ngày, cho tin 7h45 trên Google Calendar (chỉ con số) */
-    const countFor = date => { if (!isOn()) return 0; const ids = new Set(events.filter(e => e.date === date).map(e => e.id)); return scan({ events, tasks: [], delegations: [], date, mute: conf().mute, skip: load().skip }).filter(x => x.level > 1 && x.ids.some(i => ids.has(i))).length; };
+    const countFor = date => { if (!isOn()) return 0; const l = meetings(), ids = new Set(l.filter(e => e.date === date).map(e => e.id)); return scan({ events: l, tasks: [], delegations: [], date, mute: conf().mute, skip: load().skip }).filter(x => x.level > 1 && x.ids.some(i => ids.has(i))).length; };
     root.ThuKyScout = { ...calc, found, editEvent, card, sheet, handleLocal, init, tick, countFor, isOn, knows: t => !!command(t) || !!jobIn(t) };
 })(typeof window !== 'undefined' ? window : globalThis);

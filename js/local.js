@@ -204,6 +204,31 @@
         if (have && both.length && !both.includes(mins(have) % 720) || !have && both.length) { const left = both.filter(x => !cur || x !== mins(cur) % 720); if (left.length === 1) a.time = near12(left[0], cur); }
         return a;
     }
+    const asking = t => ASKING.test(trim(t));
+    /** Câu này nói mục ở đúng ngày iso không? true / false, null = không nhắc ngày nào. Bỏ qua câu nói về lúc nhắc. */
+    const SAY_DAY = [
+        [rx(`${B}(\\d{4})-(\\d{2})-(\\d{2})${E}`, 'giu'), (m, d) => m[0] === d], [rx(`(?<![\\p{L}\\p{N}/-])(\\d{1,2})(?: ?/ ?| tháng )(\\d{1,2})${E}`, 'giu'), (m, d) => +m[1] === +d.slice(8) && +m[2] === +d.slice(5, 7)],
+        [rx(`${B}ngày (\\d{1,2})${E}(?! ?(?:/|-|tháng|nữa))`, 'giu'), (m, d) => +m[1] === +d.slice(8)], [rx(`${B}(?:hôm nay|(?:sáng|trưa|chiều|tối|đêm) nay)${E}`, 'giu'), (m, d, c) => d === c.today],
+        [rx(`${B}(?:ngày|sáng|trưa|chiều|tối) mai${E}`, 'giu'), (m, d, c) => d === addDays(c.today, 1)], [rx(`${B}(?:ngày|sáng|trưa|chiều|tối) (?:kia|mốt)${E}`, 'giu'), (m, d, c) => d === addDays(c.today, 2)],
+        [rx(`${NOTDAY}${B}(?:thứ (hai|ba|tư|năm|sáu|bảy|bẩy|[2-7])|chủ nhật)${E}`, 'giu'), (m, d) => (m[1] ? WD[m[1].toLowerCase()] : 0) === parse(d).getDay()]];
+    function saysDay(t, iso, ctx) {
+        const s = digits(nfc(String(t ?? '').replace(/[.!?;\n]+(?=\s|$)/g, ' ¦ '))).split('¦').filter(x => !rx(`${B}nhắc${E}`).test(x)).join(' ¦ '), hit = [];
+        SAY_DAY.forEach(([re, ok]) => { for (const m of s.matchAll(re)) hit.push(!!iso && ok(m, iso, ctx)); });
+        return hit.length ? hit.includes(true) : null;
+    }
+    /** Ngày giờ của việc, việc giao, lịch: AI bỏ trống hoặc điền khác thì lấy điều mà cả Sếp và AI cùng nói. rec = mục đang có, null = tạo mới */
+    function repairDue(act, rec, text, reply, ctx) {
+        const a = { ...act }, k = rec ? rec.k : a.type === 'create_event' ? 'E' : a.type === 'create_task' ? 'T' : 'D', f = k === 'E' ? 'date' : 'dueDate', w = when(trim(text), ctx);
+        const iso = v => Core.validISODate(String(v || '').slice(0, 10)) ? String(v).slice(0, 10) : '', cur = iso(a.dueDate || a.date) || iso(rec?.[f]);
+        if (w.date && !w.bad && cur !== w.date && saysDay(reply, w.date, ctx) && !(cur && saysDay(reply, cur, ctx))) { a[f] = w.date; if (f === 'dueDate') delete a.date; }
+        if (k === 'E') return a;
+        const both = [...new Set(clocks(reply).filter(x => clocks(text).includes(x)))], had = Core.timeInText(k === 'T' ? a.deadline || a.time || rec?.deadline : a.content || rec?.note);
+        if (both.length === 1 && (!had || mins(had) % 720 !== both[0])) {
+            const t = w.time && !w.bad && mins(w.time) % 720 === both[0] ? w.time : near12(both[0], both[0] >= 60 && both[0] < 360 ? '15:00' : '');
+            if (k === 'T') { a.deadline = t; if (!iso(a.dueDate || a.date) && !rec) a.dueDate = t > ctx.now ? ctx.today : addDays(ctx.today, 1); } else if (!rec) a.content = [had ? '' : a.content, `Trước ${t}`].filter(Boolean).join('; ');
+        }
+        return a;
+    }
     /** Sếp chữa giờ của lịch vừa đặt: "không, 7 giờ 45 cơ", "sửa lại thành 8 giờ", "không phải 7 giờ mà là 7 giờ 45" */
     function amend(text, time, ctx) {
         let s = trim(text).replace(/,/g, ' ').replace(/\s+/g, ' '); const f = rx(`${B}(?:không|nhầm|sai|sửa|đổi|dời|phải là|ý (?:anh|tôi)|(?:anh|tôi) (?:nói|bảo)|thành|cơ|chứ|mà|đúng)${E}`); if (!f.test(s) || ASKING.test(s)) return null;
@@ -355,7 +380,7 @@
         return { text: cap(a.p), ask: a.s < .8 || a.low < .5 || !!(a.n && a.s < 1) || RISKY.has(a.p), was: s };
     }
 
-    const calc = { clocks, repairTime, amend, cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
+    const calc = { asking, saysDay, repairDue, clocks, repairTime, amend, cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
     if (typeof module !== 'undefined' && module.exports) { module.exports = calc; return; }
     root.ThuKyLocal = calc;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -286,7 +286,7 @@ ${transcript(rec.turns)}` }] }],
         for (const b of [file.slice(0, 1048576), file.slice(Math.max(0, file.size - 4194304))]) { const s = mp4Seconds(new Uint8Array(await b.arrayBuffer())); if (s) return s; }
         return null;
     }
-    const recent = () => events.filter(e => e.date <= todayISO && getDaysDiff(e.date) >= -14).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 25);
+    const recent = () => meetings().filter(e => e.date <= todayISO && getDaysDiff(e.date) >= -14).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 25);
     /** Đoán cuộc họp: lịch gần nhất đã bắt đầu trước khi file được lưu */
     const guess = file => { const d = new Date(file.lastModified || Date.now()), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; return recent().find(e => `${e.date} ${e.time}` <= k && e.date === k.slice(0, 10)); };
 

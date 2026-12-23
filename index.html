@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=c537861b"></script>
+    <script src="js/core.js?v=803a9647"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -1756,7 +1756,7 @@
             const pendingTasks = tasks.filter(t => t.status !== 'done').length;
             const doneTasks = tasks.filter(t => t.status === 'done').length;
             const progress = tasks.length ? Math.round((doneTasks / tasks.length) * 100) : 0;
-            const todayMeetings = events.filter(e => e.date === todayISO).length;
+            const todayMeetings = meetings().filter(e => e.date === todayISO).length;
 
             // Thống kê Giao việc (Waiting For & Quá hạn)
             const activeDels = delegations.filter(d => d.status !== 'done');
@@ -2709,6 +2709,15 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             showToast('Đã thêm lịch họp mới!', 'success');
         }
 
+        /** Lịch họp thật, không tính tin cần theo dõi đọc từ Google. Đếm họp, báo trùng, tìm giờ trống đều dùng danh sách này */
+        function isNews(e) { return ThuKyCore.isNews(e, settings.newsKeys); }
+        function meetings() { return events.filter(e => !isNews(e)); }
+        function toggleNews(id) {
+            const e = events.find(x => x.id === id); if (!e?.gext) return;
+            const key = ThuKyCore.newsKey(e), on = !isNews(e), n = events.filter(x => x.gext && ThuKyCore.newsKey(x) === key).length;
+            settings.newsKeys = { ...(settings.newsKeys || {}), [key]: on }; saveAllData(); renderSchedule(); ThuKyPlanner.renderCard();
+            showToast(`${n > 1 ? `Cả nhóm ${n} mục này` : 'Mục này'} từ nay ${on ? 'là tin theo dõi, em không tính là họp' : 'được tính là lịch họp'}.`, 'success');
+        }
         function sortEvents() { events.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); }
 
         function addEventItem({ title, date = todayISO, time = '09:00', location = 'Phòng họp / Trực tuyến', duration = 60, repeat = '' }) {
@@ -2743,7 +2752,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
 
         // Phát hiện chồng lịch theo khoảng thời gian (không chỉ trùng giờ bắt đầu)
         function findScheduleConflicts() {
-            const list = events.filter(e => e.date >= todayISO).slice().sort((a, b) => eventStartDate(a) - eventStartDate(b));
+            const list = meetings().filter(e => e.date >= todayISO).sort((a, b) => eventStartDate(a) - eventStartDate(b));
             const pairs = [];
             for (let i = 0; i < list.length; i++) {
                 for (let j = i + 1; j < list.length && list[j].date === list[i].date; j++) {
@@ -2757,7 +2766,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const bannerText = document.getElementById('next-meeting-text');
             if (!bannerText) return;
             const now = new Date();
-            const next = events.filter(e => e.date === todayISO && eventEndDate(e) >= now)
+            const next = meetings().filter(e => e.date === todayISO && eventEndDate(e) >= now)
                 .sort((a, b) => eventStartDate(a) - eventStartDate(b))[0];
             if (!next) { bannerText.textContent = 'Không có lịch họp sắp tới hôm nay'; return; }
             const mins = Math.round((eventStartDate(next) - now) / 60000);
@@ -2768,7 +2777,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
 
         // Nhắc giờ khi app đang mở (js/remind.js): thông báo trong app, trong màn hình trò chuyện, và thông báo hệ thống nếu được cấp quyền
         function checkMeetingReminders() {
-            const list = ThuKyRemind.due({ events, tasks, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60 });
+            const list = ThuKyRemind.due({ events: meetings(), tasks, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60 });
             list.filter(x => !notifiedEventIds.has(x.key)).forEach(x => {
                 notifiedEventIds.add(x.key);
                 showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : null);
@@ -2821,13 +2830,13 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                             <div class="min-w-0">
                                 <p class="text-sm font-bold text-slate-800 dark:text-slate-100 sm:truncate">${highlightMentionsHTML(ev.title)}</p>
                                 <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 flex-wrap">
-                                    <i data-lucide="map-pin" class="w-3 h-3"></i> ${escapeHTML(ev.location || 'Phòng họp / Trực tuyến')}
-                                    <span class="mx-1">•</span><i data-lucide="timer" class="w-3 h-3"></i> ${durationLabel(ev.duration)}${ev.gext ? '<span class="mx-1">•</span>Lịch Google, chỉ xem' : ''}
+                                    ${ev.gext && !ev.location ? '' : `<i data-lucide="map-pin" class="w-3 h-3"></i> ${escapeHTML(ev.location || 'Phòng họp / Trực tuyến')}
+                                    <span class="mx-1">•</span>`}<i data-lucide="timer" class="w-3 h-3"></i> ${durationLabel(ev.duration)}${ev.gext ? '<span class="mx-1">•</span>' + (isNews(ev) ? '📰 Tin theo dõi' : 'Lịch Google, chỉ xem') : ''}
                                 </p>
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
-                            ${ev.gext ? '' : `<button onclick="ThuKyScout.editEvent('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
+                            ${ev.gext ? `<button onclick="toggleNews('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">${isNews(ev) ? 'Tính là họp' : 'Chỉ là tin'}</button>` : `<button onclick="ThuKyScout.editEvent('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
                                 <i data-lucide="pencil" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i> Sửa
                             </button>`}
                             <button onclick="exportSingleEventICS('${ev.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition">
@@ -3795,7 +3804,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                 const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg, chat: true, fill: !opt.replay && !currentImg, reply: parsed.reply });
                 const badges = [...done.badges, ...applyMemoryOps(parsed)];
                 if (!done.say && !badges.length && !parsed.webSearch && !parsed.weatherPlace && ThuKyCommands.emptyClaim(parsed.reply, promptText)) done.say = `Dạ em chưa ghi hay đổi được gì từ câu này ạ. ${settings.userTitle} nói lại giúp em, có tên, ngày và giờ nhé.`;
-                if (!done.say && !parsed.webSearch && !parsed.weatherPlace) done.say = ThuKyCommands.truth(parsed.reply, { ...done, badges });
+                if (!done.say && !parsed.webSearch && !parsed.weatherPlace) done.say = ThuKyCommands.truth(parsed.reply, { ...done, badges }, promptText);
                 if (done.say) {   // có mục chưa làm được hoặc cần chọn → nói đúng sự thật, bỏ lời hứa của AI
                     appendChatMessage('ai', done.say, badges, true, null, { txId: done.txId, ask: done.ask });
                     if (settings.autoSpeak && !talking) speakText(done.say);
@@ -3899,7 +3908,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
             lucide.createIcons();
 
             const pending = tasks.filter(t => t.status !== 'done').map(t => `- ${aiSafeTitle(t)} (${t.priority}, hạn: ${t.dueDate || t.deadline || 'chưa rõ'}${t.dueDate && getDaysDiff(t.dueDate) < 0 ? ', QUÁ HẠN' : ''})`).join('\n');
-            const todayEvs = events.filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}${ThuKyCore.isSensitive(`${e.title} ${e.location || ''}`) ? '' : ` (${e.location})`}`).join('\n');
+            const todayEvs = meetings().filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}${ThuKyCore.isSensitive(`${e.title} ${e.location || ''}`) ? '' : ` (${e.location})`}`).join('\n');
             const activeDels = delegations.filter(d => d.status !== 'done').map(d => {
                 const diff = getDaysDiff(d.dueDate);
                 return `- @${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (${diff < 0 ? `QUÁ HẠN ${Math.abs(diff)} NGÀY` : (diff === 0 ? 'HẠN HÔM NAY' : `còn ${diff} ngày`)})`;
@@ -3935,7 +3944,7 @@ ${pending || 'Trống'}
             lucide.createIcons();
             try {
                 const pendingTasks = tasks.filter(t => t.status !== 'done').map(t => `- ${aiSafeTitle(t)} (${t.priority}${t.dueDate ? ', hạn ' + t.dueDate : ''})`).join('\n');
-                const todayMeetings = events.filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}`).join('\n');
+                const todayMeetings = meetings().filter(e => e.date === todayISO).map(e => `- ${e.time}: ${aiSafeTitle(e)}`).join('\n');
                 const res = await callGeminiAPI({
                     contents: [{ parts: [{ text: `Đề xuất lịch Time-blocking khoa học hôm nay cho ${settings.userTitle}.\nHọp cố định:\n${todayMeetings || 'Trống'}\nViệc cần làm:\n${pendingTasks || 'Trống'}` }] }]
                 });
@@ -4802,7 +4811,7 @@ ${pending || 'Trống'}
             const isoOf = ts => ts ? isoFromDate(new Date(ts)) : '';
             const doneTasks = tasks.filter(t => t.status === 'done' && (t.completedAt ? inRange(isoOf(t.completedAt)) : period === 'this_week'));
             const openTasks = tasks.filter(t => t.status !== 'done');
-            const weekEvents = events.filter(e => inRange(e.date));
+            const weekEvents = meetings().filter(e => inRange(e.date));
             const meetingMinutes = weekEvents.reduce((sum, e) => sum + (e.duration || 60), 0);
             const delsDue = delegations.filter(d => inRange(d.dueDate));
             const lateDels = delsDue.filter(d => d.status !== 'done'
@@ -5379,19 +5388,19 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/gcal-sync.js?v=c88e75b4"></script>
+    <script src="js/gcal-sync.js?v=246240be"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=a0956cc4"></script>
-    <script src="js/local.js?v=bf16da07"></script>
-    <script src="js/commands.js?v=6d8ce9fe"></script>
+    <script src="js/voice.js?v=bbd03b37"></script>
+    <script src="js/local.js?v=5082584c"></script>
+    <script src="js/commands.js?v=e39317d7"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
-    <script src="js/planner.js?v=a4c2482c"></script>
-    <script src="js/office.js?v=9682aa84"></script>
-    <script src="js/scout.js?v=eb864971"></script>
-    <script src="js/meet.js?v=6a721630"></script>
+    <script src="js/planner.js?v=ca83b805"></script>
+    <script src="js/office.js?v=5a88ffd8"></script>
+    <script src="js/scout.js?v=a2b4683e"></script>
+    <script src="js/meet.js?v=11739803"></script>
     <script src="js/outbox.js?v=f5e90ff0"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
