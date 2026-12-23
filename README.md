@@ -4,6 +4,13 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.4
+- **Nói với Siri là ghi** (`js/inbox.js`): "Siri ơi, nhờ thư ký", đọc việc, không cần mở app. Câu nằm trong kho chung của Kết nối vĩnh viễn; mở app là Orion làm luôn như câu gõ, tính ngày giờ theo lúc nói, đúng một máy nhận. Để quá 12 giờ thì Orion hỏi lại.
+- **Dán tin Zalo** (nút **📩 Dán tin** ở khung chat): Orion đọc tin rồi xếp thành việc, lịch, việc giao để xem trước khi lưu. Dùng được ngay trên điện thoại và máy tính. Tin là lời người khác nên không bao giờ được coi là lệnh.
+- **Gõ hai cái vào lưng iPhone** để gửi tin vừa chép mà không rời Zalo; tin chờ ở thẻ Hôm nay.
+- Cài ở Cài đặt → **Cài Siri và Zalo**, có hướng dẫn từng bước và tự báo khi nhận được câu đầu tiên. Cần Kết nối vĩnh viễn; ai chưa cập nhật mã cho bản này thì app dẫn cập nhật một lần trên máy tính.
+- Giới hạn: Orion chỉ xếp khi app được mở, nên câu nhắn qua Siri chưa thành lời nhắc cho tới lúc đó. Hộp nhận chứa 20 câu, mỗi câu 2000 chữ cái.
+
 ## Có gì mới ở v7.3
 - **Đọc đủ lịch Google** (`js/daycal.js`):
   - **Lịch cả ngày**: công tác, nghỉ phép, sinh nhật, ngày lễ. Hiện ở thẻ Hôm nay, tab Lịch, giao ban sáng, tin cuối ngày; hỏi "mai có lịch gì", "mai có rảnh không" Orion đều tính tới. Lịch cả ngày không báo trùng giờ và không nhắc trước.

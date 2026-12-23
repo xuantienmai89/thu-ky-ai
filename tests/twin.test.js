@@ -113,7 +113,7 @@ test('dữ liệu lớn: 300 KB chữ vẫn vừa kho; quá lớn thì báo, kho
 });
 test('đoạn mã: sai khóa không đọc được kho; hộp nhận câu từ Phím tắt', () => {
     const G = google(); assert.equal(JSON.parse(G.post(JSON.stringify({ k: 'b'.repeat(40), x: 'lay', v: -1 }))).e, 'khoa');
-    assert.deepEqual(G.ask({ x: 'gui', t: '  mai 9 giờ họp phòng ' }), { ok: true }); assert.equal(G.ask({ x: 'gui', t: ' ' }).loi, 'rong'); const l = G.ask({ x: 'hop' }).l; assert.equal(l[0].t, 'mai 9 giờ họp phòng'); G.ask({ x: 'bo', l: [l[0].i, 'dau'] }); assert.equal(G.ask({ x: 'hop' }).l.length, 0);
+    assert.equal(G.ask({ x: 'gui', t: '  mai 9 giờ họp phòng ' }).ok, true); assert.equal(G.ask({ x: 'gui', t: ' ' }).loi, 'rong'); const l = G.ask({ x: 'nhan', m: 'a' }).l; assert.equal(l[0].t, 'mai 9 giờ họp phòng'); G.ask({ x: 'bo', l: [l[0].i, 'dau'] }); assert.equal(G.ask({ x: 'nhan', m: 'a' }).l.length, 0);
     G.ask({ x: 'ghi', v: 0, d: 'uAA' }); G.ask({ x: 'bo', l: ['dau', 'A0'] }); assert.equal(G.ask({ x: 'lay', v: -1 }).d, 'uAA'); assert.equal(G.ask({ x: 'ghi', v: 0, d: 'x' }).cu, true); assert.equal(G.ask({ x: 'la lạ' }).loi, 'la');
 });
 test('việc lặp và lịch lặp: hai máy cùng sinh kỳ sau thì ra một mục', async () => {
@@ -136,4 +136,10 @@ test('ba máy làm loạn ngẫu nhiên: cuối cùng giống hệt nhau, không
         for (let r = 0; r < 3; r++) for (const m of all) await m.sync();
         const want = [...last].filter(x => x[1]).map(x => x.join('=')).sort(); for (const m of all) assert.deepEqual([...m.g.tasks.map(t => `${t.id}=${t.title}`)].sort(), want, 'hạt ' + seed);
     }
+});
+test('đứt mạng hoặc hết chỗ đúng lúc ghi: lần sau gửi lại, không báo nhầm là xong', async () => {
+    const G = google(), a = machine(G), b = machine(G); a.g.tasks.push(task('a1')); a.save(); await a.sync(); await b.sync(); await a.sync();
+    a.g.tasks.push(task('a2')); a.save(); G.before = q => { if (q.x === 'ghi') throw new Error('đứt'); }; await a.sync(); assert.match(a.T.status(), /thử lại/); await a.sync(); assert.match(a.T.status(), /thử lại/, 'vẫn đứt thì vẫn báo');
+    G.before = null; await a.sync(); assert.match(a.T.status(), /Đã đồng bộ/); await b.sync(); assert.ok(b.g.tasks.some(t => t.id === 'a2'), 'máy kia nhận được việc ghi lúc đứt mạng');
+    let s = 7; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648).toString(36); a.g.notes.push({ id: 'to', title: 'to', content: Array.from({ length: 60000 }, rnd).join('') }); a.save(); await a.sync(); assert.match(a.T.status(), /quá lớn/); await a.sync(); assert.match(a.T.status(), /quá lớn/, 'chưa bớt thì vẫn báo quá lớn');
 });

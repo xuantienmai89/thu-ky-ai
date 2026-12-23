@@ -149,7 +149,9 @@
         due.slice(0, 3).forEach(t => row(bd, t.title, promise(t) + 'Hạn hôm nay' + (t.deadline ? ' ' + t.deadline : ''), btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         [...new Set(chase.map(d => d.assignee))].slice(0, 3).forEach(n => row(bd, `${n}: ${chase.filter(d => d.assignee === n).length} việc cần đôn đốc`, '', btn('Nhắn nhắc', () => chaseSheet(n))));
         const held = root.ThuKyOutbox?.list() || [];
-        if (held.length) row(bd, `⏳ ${held.length} câu chưa gửi được cho AI`, held[0].old ? `"${held[0].text}" đã lâu, Sếp còn cần không?` : 'Có mạng là em làm tiếp', btn('Làm ngay', () => ThuKyOutbox.retry()), ...(held[0].old ? [btn('Bỏ', () => ThuKyOutbox.remove(held[0].id))] : []));
+        const fresh = held.length && !held[0].tries;
+        if (held.length) row(bd, fresh ? `🎙 ${held.length} câu nhắn qua Siri` : `⏳ ${held.length} câu chưa gửi được cho AI`, held[0].old ? `"${held[0].text}" đã lâu, Sếp còn cần không?` : fresh ? 'Em đang làm' : 'Có mạng là em làm tiếp', btn('Làm ngay', () => ThuKyOutbox.retry()), ...(held[0].old ? [btn('Bỏ', () => ThuKyOutbox.remove(held[0].id))] : []));
+        root.ThuKyInbox?.card(bd);
         if (root.ThuKySync?.askMain) row(bd, 'Cho em đọc lịch Google của Sếp?', 'Để em báo trùng giờ và nhắc chuẩn bị họp. Em chỉ xem, không sửa', btn('Cho phép', () => { ThuKySync.toggleMain(true); renderCard(); }), btn('Để sau', () => { settings.mainAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         if (root.ThuKyTwin?.ask) row(bd, 'Đồng bộ điện thoại với máy tính?', 'Ghi ở máy này thì máy kia cũng có. Cần cập nhật mã một lần, khoảng 2 phút trên máy tính', btn('Làm luôn', () => ThuKyTwin.open()), btn('Để sau', () => { settings.twinAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         const bk = root.ThuKyVault?.needBackup(), later = btn('Tuần sau', () => { settings.backupSnooze = Date.now() + 7 * 864e5; saveAllData(); renderCard(); });
@@ -342,5 +344,5 @@
         return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`, w && `${w} lịch nên xem lại`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
     }
     function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) saveAllData(); } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }
-    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handleLocal, digest, chaseText, closeSheet, ui: { onClose: f => { sheetClose = f; }, sheet, btn, acts, head, row, change, done, findPerson, related } };
+    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handleLocal, digest, chaseText, closeSheet, ui: { drawItems, save, ITEM_SCHEMA, onClose: f => { sheetClose = f; }, sheet, btn, acts, head, row, change, done, findPerson, related } };
 })(typeof window !== 'undefined' ? window : globalThis);

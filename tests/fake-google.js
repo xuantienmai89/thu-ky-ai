@@ -17,13 +17,16 @@ function google({ old = false } = {}) {
         if (o.method === 'put') { if (!c.has(m[2])) return [404]; c.set(m[2], b); return [200, b]; }
         if (!c.has(m[2])) return [410]; c.delete(m[2]); return [204];
     };
-    const g = { JSON, String, Math, Date, Object, PropertiesService: { getScriptProperties: () => P }, LockService: { getScriptLock: () => ({ waitLock() { box.locked++; }, releaseLock() { box.locked--; } }) }, ScriptApp: { getOAuthToken: () => 'BI-MAT' }, UrlFetchApp: { fetch: (u, o) => { const r = cal(u, o); return { getResponseCode: () => r[0], getContentText: () => JSON.stringify(r[1] || {}) }; } }, ContentService: { MimeType: { JSON: 1 }, createTextOutput: t => ({ setMimeType: () => t }) } };
+    const g = { JSON, String, Math, Date, Object, PropertiesService: { getScriptProperties: () => P }, LockService: { getScriptLock: () => ({ waitLock() { box.locked++; }, releaseLock() { box.locked--; } }) }, ScriptApp: { getOAuthToken: () => 'BI-MAT' }, UrlFetchApp: { fetch: (u, o) => { const r = cal(u, o); return { getResponseCode: () => r[0], getContentText: () => JSON.stringify(r[1] || {}) }; } }, ContentService: { MimeType: { JSON: 1, TEXT: 2 }, createTextOutput: t => ({ setMimeType: () => t }) } };
     vm.createContext(g); vm.runInContext(read('js/glink.js'), g); vm.runInContext(g.ThuKyGLink.code(K), g);
     box.post = body => g.doPost({ postData: { contents: body } });
     box.ask = q => { const j = JSON.parse(box.post(JSON.stringify({ k: K, ...q }))); return j.e ? j : JSON.parse(j.d); };
+    /** Phím tắt iPhone gửi JSON tới địa chỉ có sẵn khóa */
+    box.phimTat = (x, t, k = K) => g.doPost({ parameter: { k, ...x }, postData: { type: 'application/json', contents: typeof t === 'string' ? JSON.stringify({ t }) : t.tho } });
+    box.get = () => g.doGet({});
     box.fetch = async (u, o) => {
         await wait(1); if (box.down) throw new Error('mạng'); if (box.before) await box.before(JSON.parse(o.body));
-        const q = JSON.parse(o.body); if (box.old && q.x) return { status: 200, text: async () => '{"e":"cam"}' };
+        const q = JSON.parse(o.body); if (box.v72 && ['nhan', 'ban'].includes(q.x)) return { status: 200, text: async () => JSON.stringify({ s: 200, d: '{"loi":"la"}' }) }; if (box.old && q.x) return { status: 200, text: async () => '{"e":"cam"}' };
         const t = box.post(o.body); return { status: 200, text: async () => t };
     };
     box.live = () => Object.entries(cals).flatMap(([c, m]) => [...m.values()].map(e => ({ c, ...e })));

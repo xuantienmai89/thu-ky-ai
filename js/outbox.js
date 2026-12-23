@@ -5,7 +5,7 @@
  */
 (function () {
     'use strict';
-    const KEY = 'thuky_outbox', MAX = 20, OLD = 12 * 3600e3;
+    const KEY = 'thuky_outbox', MAX = 40, OLD = 12 * 3600e3;
     const load = () => { try { const l = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(l) ? l.filter(x => x && typeof x.text === 'string') : []; } catch (e) { return []; } };
     const save = l => { try { l.length ? localStorage.setItem(KEY, JSON.stringify(l)) : localStorage.removeItem(KEY); } catch (e) { /* bộ nhớ đầy */ } window.ThuKyPlanner?.renderCard(); };
     /** net: mất mạng · busy: máy chủ bận hoặc hết hạn mức tạm thời · fix: phải sửa trong Cài đặt */
@@ -17,6 +17,8 @@
     }
     const WHY = { net: 'đang không có mạng', busy: 'AI đang bận, trả lời quá chậm hoặc tạm hết lượt', fix: 'Gemini từ chối, cần xem lại trong Cài đặt' };
     let running = false;
+    /** Câu nói với Siri (js/inbox.js): làm ngay khi được, tính theo lúc nói */
+    function add(text, at, from) { save([...load(), { id: uid('q'), text, at, from, reason: 'net', tries: 0, next: 0 }].slice(-MAX)); setTimeout(flush, 300); }
     function hold(text, err) {
         const reason = reasonOf(err), id = uid('q'), l = load().filter(x => x.text !== text);
         l.push({ id, text, at: Date.now(), reason, tries: 1, next: Date.now() + (reason === 'busy' ? 90e3 : 15e3) });
@@ -34,7 +36,7 @@
         try {
             const ok = await handleChatSubmit(null, { text: it.text, at: it.at, replay: true, quiet: !manual });
             const l = load(), cur = l.find(x => x.id === it.id); if (!cur) return ok;
-            if (ok) save(l.filter(x => x.id !== it.id));
+            if (ok) { save(l.filter(x => x.id !== it.id)); if (it.from === 'siri') showToast('Em vừa làm câu Sếp nhắn qua Siri. Kết quả ở khung chat ạ.', 'success'); }
             else { cur.tries++; cur.reason = reasonOf(handleChatSubmit.lastError); cur.next = Date.now() + Math.min(1800e3, (cur.reason === 'busy' ? 120e3 : 30e3) * 2 ** Math.min(6, cur.tries - 1)); save(l); }
             return ok;
         } finally { running = false; }
@@ -57,5 +59,5 @@
         document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(flush, 1500); });
         setInterval(flush, 20e3); setTimeout(flush, 4000);
     }
-    window.ThuKyOutbox = { hold, retry, flush, init, remove, forget, list: () => load().map(x => ({ ...x, old: Date.now() - x.at >= OLD })) };
+    window.ThuKyOutbox = { hold, add, retry, flush, init, remove, forget, list: () => load().map(x => ({ ...x, old: Date.now() - x.at >= OLD })) };
 })();
