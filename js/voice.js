@@ -14,7 +14,7 @@
     // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
     const T0 = Date.now(), diary = [];
     const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
-    const diaryText = () => `Orion v5.3 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const diaryText = () => `Orion v5.5 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
     const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
     /**
@@ -73,7 +73,7 @@
         session = me;
         if (skipCue) { skipCue = false; go(); }
         else if (primed) setTimeout(go, CUE_GAP);
-        else released().then(() => { if (!finished) speak('Dạ', { onEnd: () => setTimeout(go, CUE_GAP) }); });
+        else released().then(() => { if (!finished) speak('Dạ', { local: true, onEnd: () => setTimeout(go, CUE_GAP) }); });
         return me;
     }
 
@@ -86,7 +86,7 @@
         if (session) session.cancel();
         const Ctor = SR();
         if (!Ctor) { done({ text: '', reason: 'unsupported' }); return null; }
-        window.speechSynthesis?.cancel();
+        hush();
         const rec = new Ctor();
         rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
         let text = '', alive = false, finished = false, reason = '', tSilence, tStop, tDead;
@@ -179,7 +179,8 @@
     // Giọng đọc: mỗi máy có bộ giọng riêng nên lựa chọn lưu theo máy, không nằm trong bản sao lưu
     const LS_VOICE = 'thuky_voice';
     const savedVoice = () => { try { return localStorage.getItem(LS_VOICE) || ''; } catch (e) { return ''; } };
-    const saveVoice = id => { try { id ? localStorage.setItem(LS_VOICE, id) : localStorage.removeItem(LS_VOICE); } catch (e) { /* bộ nhớ bị khóa */ } };
+    const cloud = window.ThuKyCloudVoice;
+    const saveVoice = id => { if (!cloud.isCloud(id)) window.caches?.delete('orion-voice-1').catch(() => {}); try { id ? localStorage.setItem(LS_VOICE, id) : localStorage.removeItem(LS_VOICE); } catch (e) { /* bộ nhớ bị khóa */ } };
     const viVoices = () => (window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang));
     const voiceId = v => v.voiceURI || v.name;
     const isBetter = v => /premium|enhanced|natural|nâng cao|cao cấp/i.test(v.name + ' ' + (v.voiceURI || ''));
@@ -194,13 +195,27 @@
         });
     }
     let speakRun = 0, keep = null;   // keep: Safari có thể quên báo "đọc xong" nếu câu đọc bị dọn khỏi bộ nhớ
-    function speak(text, { rate, voice: want, onEnd } = {}) {
-        const synth = window.speechSynthesis, run = ++speakRun;
-        const list = chunks(speakable(text));
+    /** onEnd(ok, viaCloud): ok = có phát ra tiếng; viaCloud = đọc bằng giọng Gemini. local = luôn dùng giọng trên máy */
+    function speak(text, opts = {}) {
+        const run = ++speakRun, id = opts.voice ?? savedVoice(), say = speakable(text), trying = opts.voice !== undefined;
+        window.speechSynthesis?.cancel(); cloud.stop();
+        const rate = Math.min(2, Math.max(0.5, opts.rate || parseFloat(settings.speechRate) || 1.3));
+        if (opts.local || !say || !cloud.isCloud(id)) return speakLocal(say, run, rate, id, opts.onEnd);
+        if (trying) cloud.forget();
+        if (!cloud.ready(id)) { if (trying) showToast('Chưa có mạng hoặc chưa có key Gemini, em đọc bằng giọng trên máy.', 'info'); return speakLocal(say, run, rate, id, opts.onEnd); }
+        if (!cloud.mayShare(String(text), [...tasks, ...events, ...notes, ...delegations])) { note('câu nhạy cảm, đọc bằng giọng trên máy'); return speakLocal(say, run, rate, id, opts.onEnd); }
+        const inTalk = conv.on && conv.state === 'speaking'; if (inTalk) setState('speaking', 'Em sắp nói…');
+        const shown = () => { if (inTalk && run === speakRun && conv.on && conv.state === 'speaking') setState('speaking'); };
+        cloud.play(say, id, rate, { forced: trying, log: note, onStart: shown }).then(r => {
+            if (run !== speakRun) return;
+            if (r === 'none') { shown(); return speakLocal(say, run, rate, id, opts.onEnd); }
+            opts.onEnd?.(true, true);
+        });
+    }
+    function speakLocal(say, run, r, id, onEnd) {
+        const synth = window.speechSynthesis, list = chunks(say);
         if (!synth || !list.length) { onEnd?.(false); return; }
-        synth.cancel();
-        const voice = pickVoice(want ?? savedVoice());
-        const r = Math.min(2, Math.max(0.5, rate || parseFloat(settings.speechRate) || 1.3));
+        const voice = pickVoice(id);
         let started = false;
         const next = i => {
             if (run !== speakRun) return;
@@ -217,7 +232,9 @@
         };
         next(0);
     }
-    const hush = () => { speakRun++; window.speechSynthesis?.cancel(); };
+    const hush = () => { speakRun++; window.speechSynthesis?.cancel(); cloud.stop(); };
+    // iPhone: phải "mở khóa" thẻ audio trong một cú chạm thì sau đó mới tự phát được giọng Gemini
+    ['touchend', 'click'].forEach(t => document.addEventListener(t, () => { const sel = document.getElementById('set-voice'); if (cloud.isCloud(savedVoice()) || cloud.isCloud(sel?.value)) cloud.unlock(); }, true));
     window.speakText = (text, rate, voice) => speak(text, { rate, voice });
 
     // ---------- Chế độ Trò chuyện ----------
@@ -311,7 +328,8 @@
     function tell(text) {
         const turn = ++conv.turn;
         line('tk', text); setState('speaking');
-        speak(text, { onEnd: ok => { if (conv.on && turn === conv.turn) hear({ primed: true, mute: !ok }); } });
+        // Sau giọng Gemini, iPhone vẫn cần một tiếng "Dạ" của giọng trên máy trước khi bật mic (xem listenSoft) nên primed = false
+        speak(text, { onEnd: (ok, viaCloud) => { if (conv.on && turn === conv.turn) hear({ primed: !viaCloud, mute: !ok }); } });
     }
     function end(say) {
         conv.on = false; conv.turn++;
@@ -323,7 +341,7 @@
     }
     function closeEar() { window.ThuKyEar?.close(); }
     let heardText = '';
-    function hearEar(opts) { const old = session, s = session = { stop() { s2.stop(); }, cancel() { s2.cancel(); } }; if (old) old.cancel(); const s2 = ThuKyEar.listen({ ...opts, done: r => { if (session === s) session = null; if (r.text) heardText = r.text; if (!conv.on) ThuKyEar.closeSoon(); opts.done(r); } }); return s; }
+    function hearEar(opts) { const old = session, s = session = { stop() { s2.stop(); }, cancel() { s2.cancel(); } }; if (old) old.cancel(); hush(); const s2 = ThuKyEar.listen({ ...opts, done: r => { if (session === s) session = null; if (r.text) heardText = r.text; if (!conv.on) ThuKyEar.closeSoon(); opts.done(r); } }); return s; }
     function tap() {
         if (conv.ear && conv.state !== 'thinking') ThuKyEar.unlock(note);
         if (conv.state === 'listening') return session?.stop();
@@ -379,10 +397,10 @@
         await released();   // mic cũ tắt hẳn rồi mới nói, để máy không nghe tiếng của chính mình
         if (!conv.on || turn !== conv.turn) return;
         setState('speaking');
-        speak(reply, { onEnd: ok => {
+        speak(reply, { onEnd: (ok, viaCloud) => {
             if (!conv.on || turn !== conv.turn || conv.state !== 'speaking') return;
             if (ask && !ask.voice) return setState('asking');
-            setTimeout(() => conv.on && turn === conv.turn && hear({ primed: true, mute: !ok }), isIOS() && !conv.ear ? 0 : 350);   // chờ loa tắt hẳn
+            setTimeout(() => conv.on && turn === conv.turn && hear({ primed: !viaCloud, mute: !ok }), isIOS() && !conv.ear ? 0 : 350);   // chờ loa tắt hẳn
         } });
     }
     async function choose(o) {
@@ -392,7 +410,7 @@
         const reply = (conv.replies || []).join('\n') || 'Dạ được ạ.'; conv.replies = null;
         if (!conv.on || turn !== conv.turn) return;
         line('tk', reply.replace(/[*#`]/g, '')); setState('speaking');
-        speak(reply, { onEnd: () => conv.on && turn === conv.turn && conv.state === 'speaking' && setTimeout(() => turn === conv.turn && hear({ primed: true }), 350) });
+        speak(reply, { onEnd: (ok, viaCloud) => conv.on && turn === conv.turn && conv.state === 'speaking' && setTimeout(() => turn === conv.turn && hear({ primed: !viaCloud }), 350) });
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden && conv.on) { conv.turn++; session?.cancel(); hush(); closeEar(); setState('paused'); } });
 

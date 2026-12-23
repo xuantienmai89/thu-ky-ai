@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#0B4A7A">
 
     <!-- Chính sách bảo mật nội dung (CSP): chỉ cho phép gửi dữ liệu tới các máy chủ Google cần thiết -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.openai.com https://api.deepseek.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://accounts.google.com; manifest-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 
     <!-- Web App Manifest tĩnh + icon PNG (Android cài như app thật, iPhone nhận icon) -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -21,7 +21,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
     <!-- Giao diện: CSS Tailwind build sẵn (không còn phụ thuộc CDN) & Font Inter -->
-    <link rel="stylesheet" href="css/app.css?v=e926ba02">
+    <link rel="stylesheet" href="css/app.css?v=6a9dd4be">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -184,7 +184,10 @@
             <div class="mt-3 pt-2.5 border-t border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2 text-emerald-100">
                     <i data-lucide="calendar-clock" class="w-4 h-4 text-emerald-300"></i>
-                    <span id="live-clock" class="font-semibold tracking-wide">Đang tải thời gian...</span>
+                    <div class="min-w-0">
+                        <div id="live-clock" class="font-semibold tracking-wide">Đang tải thời gian...</div>
+                        <div id="lunar-today" class="text-[11px] text-emerald-200"></div>
+                    </div>
                     <button type="button" id="gcal-chip" onclick="ThuKySync.onChipClick()" class="hidden"></button>
                 </div>
 
@@ -257,7 +260,7 @@
             <!-- =============================================================== -->
             <!-- CỘT TRÁI (5/12): TRỢ LÝ AI ĐA NĂNG (CHAT + VOICE + 1-TAP TOOLS) -->
             <!-- =============================================================== -->
-            <section id="workspace-ai" class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col h-[calc(100dvh-215px)] min-h-[420px] lg:h-[calc(100vh-200px)] lg:min-h-[520px] max-h-[820px] lg:sticky lg:top-[164px]">
+            <section id="workspace-ai" class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/90 dark:border-slate-800 overflow-hidden flex flex-col h-[calc(100dvh-231px)] min-h-[420px] lg:h-[calc(100vh-200px)] lg:min-h-[520px] max-h-[820px] lg:sticky lg:top-[164px]">
                 <!-- Header Khung Chat AI -->
                 <div class="p-3.5 bg-gradient-to-r from-emerald-50 to-teal-50/40 dark:from-emerald-950/60 dark:to-slate-900 border-b border-emerald-100 dark:border-slate-800 flex items-center justify-between">
                     <div class="flex items-center gap-2.5">
@@ -1113,7 +1116,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.3</span>
+                    <span class="text-[11px] text-emerald-200">v5.5</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1245,7 +1248,7 @@
                     </label>
                     <div>
                         <label for="set-voice" class="block text-slate-500 mb-1">🗣️ Giọng đọc</label>
-                        <select id="set-voice" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></select>
+                        <select id="set-voice" onchange="showVoiceHint()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></select>
                         <p id="set-voice-hint" class="text-[11px] text-slate-400 mt-1"></p>
                     </div>
                     <div>
@@ -1728,6 +1731,7 @@
             const h = now.getHours();
             const m = String(now.getMinutes()).padStart(2, '0');
             document.getElementById('live-clock').textContent = `${days[now.getDay()]}, ${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()} • ${String(h).padStart(2, '0')}:${m}`;
+            document.getElementById('lunar-today').textContent = ThuKyLunar.long(isoFromDate(now));
 
             let greet = `Chào buổi sáng ${settings.userTitle}! Chúc một ngày điều hành hiệu quả.`;
             if (h >= 12 && h < 18) greet = `Chào buổi chiều ${settings.userTitle}! Hãy giữ vững nhịp độ công việc.`;
@@ -2801,6 +2805,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                             <div class="px-2.5 py-1.5 rounded-xl bg-[#0B4A7A] text-white text-center flex-shrink-0 min-w-[64px]">
                                 <div class="text-xs font-extrabold">${escapeHTML(ev.time)}</div>
                                 <div class="text-[10px] text-emerald-200">${escapeHTML(displayDate)}</div>
+                                <div class="text-[10px] text-emerald-200">${ThuKyLunar.short(ev.date)}</div>
                             </div>
                             <div class="min-w-0">
                                 <p class="text-sm font-bold text-slate-800 dark:text-slate-100 sm:truncate">${highlightMentionsHTML(ev.title)}</p>
@@ -3367,7 +3372,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             for (let i = 0; i < 8; i++) {
                 const iso = getOffsetDateISO(i);
                 const d = new Date(iso + 'T00:00:00');
-                out.push(`${i === 0 ? 'Hôm nay ' : i === 1 ? 'Ngày mai ' : ''}${days[d.getDay()]} = ${iso}`);
+                out.push(`${i === 0 ? 'Hôm nay ' : i === 1 ? 'Ngày mai ' : ''}${days[d.getDay()]} = ${iso} (${ThuKyLunar.short(iso)} lịch)`);
             }
             return out.join('; ');
         }
@@ -3951,15 +3956,24 @@ ${pending || 'Trống'}
 
         // Danh sách giọng của máy có thể tới trễ (voiceschanged) → vẽ lại mà không làm mất lựa chọn đang có
         function renderVoiceOptions(selected) {
-            const sel = document.getElementById('set-voice'), list = ThuKyVoice.voices();
-            const add = (id, label) => { const o = document.createElement('option'); o.value = id; o.textContent = label; sel.appendChild(o); };
+            const sel = document.getElementById('set-voice'), list = ThuKyVoice.voices(), cloud = ThuKyCloudVoice.isCloud(selected);
+            const add = (id, label, box = sel) => { const o = document.createElement('option'); o.value = id; o.textContent = label; box.appendChild(o); };
             sel.textContent = '';
             add('', 'Để Orion tự chọn');
             list.forEach(v => add(v.id, v.label));
-            if (selected && !list.some(v => v.id === selected)) add(selected, 'Giọng đã chọn (máy chưa thấy)');
+            if (getApiKey() || cloud) { const g = document.createElement('optgroup'); g.label = 'Giọng Gemini, có nhấn nhá (cần mạng)'; ThuKyCloudVoice.VOICES.forEach(v => add(v.id, v.label, g)); sel.appendChild(g); }
+            if (selected && !cloud && !list.some(v => v.id === selected)) add(selected, 'Giọng đã chọn (máy chưa thấy)');
             sel.value = selected || '';
+            showVoiceHint();
+        }
+        function showVoiceHint() {
+            const list = ThuKyVoice.voices(), hint = document.getElementById('set-voice-hint');
+            if (ThuKyCloudVoice.isCloud(document.getElementById('set-voice').value)) {
+                hint.textContent = 'Lời em đọc được gửi lên Google để tạo tiếng. Với key miễn phí, Google được dùng nội dung đó để cải thiện sản phẩm. Câu có dữ liệu khách hàng, số tài khoản, số điện thoại hoặc nhắc tới mục Mật thì em đọc bằng giọng trên máy, không gửi. Hết lượt miễn phí hoặc mất mạng, em cũng tự về giọng trên máy. Nên để tốc độ 1x hoặc 1.2x để nghe rõ nhấn nhá.';
+                return;
+            }
             const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-            document.getElementById('set-voice-hint').textContent =
+            hint.textContent =
                 (list.length > 1 ? `Máy này có ${list.length} giọng tiếng Việt.` : list.length ? 'Máy này mới có 1 giọng tiếng Việt.' : 'Máy này chưa có giọng tiếng Việt.')
                 + (list.length > 1 ? '' : ios ? ' Tải thêm ở Cài đặt iPhone → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt, rồi mở lại app.' : ' Tải thêm trong phần chuyển văn bản thành giọng nói của máy, rồi mở lại app.');
         }
@@ -5283,8 +5297,10 @@ ${pending || 'Trống'}
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
     <script src="js/gcal-sync.js?v=0b3b9670"></script>
     <script src="js/ear.js?v=9af4387c"></script>
+    <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
-    <script src="js/voice.js?v=bb005f95"></script>
+    <script src="js/cloud-voice.js?v=a6b0a26c"></script>
+    <script src="js/voice.js?v=d14ce191"></script>
     <script src="js/local.js?v=29fe2c20"></script>
     <script src="js/commands.js?v=e440bb1e"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
