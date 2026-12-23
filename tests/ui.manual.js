@@ -67,5 +67,5 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
     p = await open('{"tasks":[{"id":"t1","title":"dữ liệu cũ'); await p.evaluate(() => addTaskItem({ title: 'mới' }));
     ok(await p.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('thuky_quarantine_') && localStorage.getItem(k).includes('dữ liệu cũ'))), 'dữ liệu hỏng được cất riêng, không bị ghi đè');
     p = await open(); for (const t of ['ai', 'tasks', 'schedule', 'notes']) await p.evaluate(x => switchWorkspaceTab(x), t); await p.evaluate(() => openSettingsModal()); ok(!p.errs.length, 'máy mới tinh: mở các tab và Cài đặt không lỗi ' + p.errs.join('|'));
-    await b.close(); srv.close(); console.log(fails ? `\n${fails} HỎNG` : '\nTẤT CẢ ĐẠT');
+    await b.close(); srv.close(); console.log(fails ? `\n${fails} HỎNG` : '\nTẤT CẢ ĐẠT'); process.exit(fails ? 1 : 0);
 })();

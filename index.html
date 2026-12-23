@@ -1113,7 +1113,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span class="text-[11px] text-emerald-200">v5.2</span>
+                    <span class="text-[11px] text-emerald-200">v5.3</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1233,7 +1233,7 @@
                     </div>
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                         <input type="checkbox" id="set-notify" class="rounded text-emerald-700 w-4 h-4">
-                        <span>🔔 Thông báo trong app trước giờ họp 15 phút <span class="text-slate-400">(chỉ khi app đang mở — muốn nhắc cả khi app đóng, hãy kết nối Google Calendar ở trên)</span></span>
+                        <span>🔔 Thông báo hệ thống khi sắp tới giờ <span class="text-slate-400">(chỉ khi app đang mở — muốn nhắc cả khi app đóng, hãy kết nối Google Calendar ở trên)</span></span>
                     </label>
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                         <input type="checkbox" id="set-voice-autosend" class="rounded text-emerald-700 w-4 h-4">
@@ -2751,20 +2751,15 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 : `Họp tiếp theo: ${next.time} — ${next.title} (còn ${mins >= 60 ? `${Math.floor(mins / 60)}h${pad2(mins % 60)}` : `${mins} phút`})`;
         }
 
-        // Nhắc trước giờ họp 15 phút (toast trong app + thông báo hệ thống nếu được cấp quyền)
+        // Nhắc giờ khi app đang mở (js/remind.js): thông báo trong app, trong màn hình trò chuyện, và thông báo hệ thống nếu được cấp quyền
         function checkMeetingReminders() {
-            const now = Date.now();
-            events.forEach(ev => {
-                const diffMin = (eventStartDate(ev).getTime() - now) / 60000;
-                if (diffMin > 0 && diffMin <= 15 && !notifiedEventIds.has(`${ev.id}|${ev.date}|${ev.time}`)) {
-                    notifiedEventIds.add(`${ev.id}|${ev.date}|${ev.time}`);
-                    const msg = `Còn ${Math.ceil(diffMin)} phút: ${ev.title}${ev.location ? ' — ' + ev.location : ''}`;
-                    showToast('🔔 ' + msg, 'info', { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(ev) });
-                    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-                    if (settings.meetingNotify && 'Notification' in window && Notification.permission === 'granted') {
-                        try { new Notification('Thư Ký — Sắp đến giờ họp', { body: msg, tag: ev.id }); } catch (e) {}
-                    }
-                }
+            const list = ThuKyRemind.due({ events, tasks, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60 });
+            list.filter(x => !notifiedEventIds.has(x.key)).forEach(x => {
+                notifiedEventIds.add(x.key);
+                showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : null);
+                ThuKyVoice.remind(x.text);
+                if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+                if (settings.meetingNotify) ThuKyRemind.notify('Orion nhắc Sếp', x.text, x.key);
             });
         }
 
@@ -3632,6 +3627,7 @@ Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.${opt.replay 
 Lịch 8 ngày tới: ${buildDateContext()}.
 Nhân sự đã có hồ sơ: ${contacts.map(c => c.name).join(', ') || 'chưa có'}.
 ${dataContext}
+${ThuKyRemind.facts({ lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, push: !!settings.gcalPush, connected: ThuKySync.connected, waiting: ThuKySync.pendingCount() })}
 
 NHIỆM VỤ:
 Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn; với câu hỏi, tra cứu, soạn thảo, phân tích, tâm sự thì để actions rỗng.
@@ -5287,9 +5283,10 @@ ${pending || 'Trống'}
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
     <script src="js/gcal-sync.js?v=0b3b9670"></script>
     <script src="js/ear.js?v=9af4387c"></script>
-    <script src="js/voice.js?v=520a6c5a"></script>
+    <script src="js/remind.js?v=908d3feb"></script>
+    <script src="js/voice.js?v=bb005f95"></script>
     <script src="js/local.js?v=29fe2c20"></script>
-    <script src="js/commands.js?v=7177da3a"></script>
+    <script src="js/commands.js?v=e440bb1e"></script>
     <script src="js/vault.js?v=5e1eb919"></script>
     <script src="js/planner.js?v=cddae956"></script>
     <script src="js/office.js?v=5b27efbf"></script>

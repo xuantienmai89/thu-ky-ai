@@ -45,3 +45,8 @@ self.addEventListener('fetch', e => {
     if (e.request.mode === 'navigate') { if (u.pathname === new URL(ROOT).pathname || u.pathname.endsWith('/index.html')) e.respondWith(page(e)); return; }
     e.respondWith(asset(e.request));
 });
+// Chạm vào thông báo nhắc giờ thì mở lại app
+self.addEventListener('notificationclick', e => {
+    e.notification.close();
+    e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => { const c = l.find(x => x.url.startsWith(ROOT)); return c ? c.focus() : self.clients.openWindow(ROOT); }));
+});

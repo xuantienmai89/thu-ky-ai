@@ -14,7 +14,7 @@
     // ---------- Nhật ký kỹ thuật: chỉ ghi SỰ KIỆN và số chữ, không bao giờ ghi nội dung ----------
     const T0 = Date.now(), diary = [];
     const note = ev => { diary.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + ev); if (diary.length > 120) diary.shift(); };
-    const diaryText = () => `Orion v5.2 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
+    const diaryText = () => `Orion v5.3 | tai nghe trên máy: ${window.ThuKyEar?.allowed() ? 'bật' : 'tắt'} | ${navigator.userAgent} | app màn hình chính: ${!!navigator.standalone} | giọng Việt: ${(window.speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang)).length}\n` + diary.join('\n');
     const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
     /**
@@ -333,13 +333,14 @@
     function hear({ primed = false, mute = false } = {}) {
         if (!conv.on) return;
         const turn = ++conv.turn;
+        conv.hearing = false;
         setState('listening', mute ? 'Em đang nghe… (loa chưa phát được tiếng)' : '');
         let d = null;
         (conv.ear ? hearEar : listen)({
             onLevel: v => document.getElementById('conv-overlay')?.style.setProperty('--lv', v.toFixed(2)),
-            onPhase: p => { if (turn !== conv.turn) return; if (p === 'hearing') setState('listening', 'Em đang nghe Sếp nói…'); else setState('thinking', 'Em đang chép lời…'); },
+            onPhase: p => { if (turn !== conv.turn) return; conv.hearing = true; if (p === 'hearing') setState('listening', 'Em đang nghe Sếp nói…'); else setState('thinking', 'Em đang chép lời…'); },
             primed, onHint: () => { if (turn === conv.turn) setState('listening', 'Em chưa nghe thấy tiếng Sếp…'); },
-            onText: t => { if (turn !== conv.turn) return; if (!d) { d = line('me', ''); if (!conv.ear) setState('listening'); } d.textContent = t; d.parentNode.scrollTop = 1e6; },
+            onText: t => { if (turn !== conv.turn) return; conv.hearing = true; if (!d) { d = line('me', ''); if (!conv.ear) setState('listening'); } d.textContent = t; d.parentNode.scrollTop = 1e6; },
             done: ({ text, reason }) => {
                 if (!conv.on || turn !== conv.turn) return;
                 if (text && reason === 'ok') { conv.quiet = 0; return think(text); }
@@ -349,6 +350,13 @@
                 setState('paused', REASON_MSG[reason] || 'Em vẫn chưa nghe được. Chạm để thử lại, hoặc bấm ô bên dưới rồi đọc bằng micrô của bàn phím. Nếu vẫn vậy, đóng hẳn app rồi mở lại.');
             }
         });
+    }
+    /** Tới giờ nhắc khi đang trò chuyện: luôn hiện chữ (thông báo thường bị màn hình này che); chỉ nói khi không cắt lời ai */
+    function remind(text) {
+        if (!conv.on) return;
+        if (conv.state === 'listening' && !conv.hearing) { const turn = ++conv.turn; session?.cancel(); released().then(() => { if (conv.on && turn === conv.turn) tell(`${settings.userTitle || 'Sếp'} ơi, ${text}`); else line('tk', '🔔 ' + text); }); return; }
+        line('tk', '🔔 ' + text);
+        if (conv.state === 'paused' && !document.hidden) speak(text);
     }
     async function think(text) {
         const turn = ++conv.turn;
@@ -389,7 +397,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && conv.on) { conv.turn++; session?.cancel(); hush(); closeEar(); setState('paused'); } });
 
     window.ThuKyVoice = {
-        start, end, listen, speakable, chunks, diaryText, voices, savedVoice, saveVoice,
+        start, end, remind, listen, speakable, chunks, diaryText, voices, savedVoice, saveVoice,
         get active() { return conv.on; }, get state() { return conv.state; },
         /** index.html gọi khi có câu trả lời hiện ra trong chat */
         /** Chữ này do bộ nghe trên máy chép ra? (không viết hoa, nên phải lọc chặt hơn) */

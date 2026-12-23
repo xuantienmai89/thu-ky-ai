@@ -51,7 +51,7 @@ const FAKE = () => {
     await p.context().close(); p = await open(seed); const G = f => p.evaluate(f);
 
     console.log('— Ra lệnh —');
-    reply = x => ({ reply: 'Dạ xong ạ.', actions: [{ type: 'update', ref: ref(x, /(E\d+) [\d-]+ [\d:]+ \(\d+p\) Họp với Hùng/), date: D[1], time: '3 giờ chiều' }, { type: 'complete', ref: ref(x, /(T\d+) \[[^\]]*\] Gửi báo cáo quý/) }, { type: 'create_delegation', title: 'Gửi hợp đồng', assignee: 'Minh', dueDate: D[2] }] });
+    reply = x => ({ reply: 'Dạ xong ạ.', actions: [{ type: 'update', ref: ref(x, /(E\d+) [\d-]+ [\d:]+ \(dài \d+ phút\) Họp với Hùng/), date: D[1], time: '3 giờ chiều' }, { type: 'complete', ref: ref(x, /(T\d+) \[[^\]]*\] Gửi báo cáo quý/) }, { type: 'create_delegation', title: 'Gửi hợp đồng', assignee: 'Minh', dueDate: D[2] }] });
     await say(p, 'Dời họp với Hùng sang 3 giờ chiều mai, xong việc gửi báo cáo quý rồi, giao Minh gửi hợp đồng');
     ok(await G(() => events.find(e => e.id === 'e1').time === '15:00' && tasks.find(t => t.id === 't1').status === 'done' && delegations.some(d => d.assignee === 'Minh')), 'một câu ba lệnh: dời, hoàn thành, giao việc');
     ok(/09:00 .* → 15:00/.test(await chat(p)), 'hiện rõ cũ → mới'); await p.screenshot({ path: '/tmp/v4_cmd.png' });
@@ -66,11 +66,11 @@ const FAKE = () => {
     await say(p, 'xóa việc mua hoa'); await say(p, 'thôi'); ok(await G(() => tasks.some(t => t.id === 't2')), 'nói "thôi" thì giữ nguyên');
     await G(() => addEventItem({ title: 'Họp với Hùng', date: addDaysISO(todayISO, 7), time: '10:00', location: '' }));
     await G(() => addTaskItem({ title: 'ngắt mạch' })); reply = () => ({ reply: 'Dạ.' }); await say(p, 'chuyện khác nhé em');
-    reply = x => ({ reply: 'Dạ dời rồi.', actions: [{ type: 'update', ref: ref(x, /(E\d+) [\d-]+ [\d:]+ \(\d+p\) Họp với Hùng/), time: '16:00' }] });
+    reply = x => ({ reply: 'Dạ dời rồi.', actions: [{ type: 'update', ref: ref(x, /(E\d+) [\d-]+ [\d:]+ \(dài \d+ phút\) Họp với Hùng/), time: '16:00' }] });
     await say(p, 'dời họp với Hùng sang 4 giờ chiều'); ok(await G(() => events.every(e => e.time !== '16:00')) && /2 mục (?:giống nhau|khớp)/.test(await chat(p)), 'hai cuộc họp cùng tên: hỏi lại, không đoán'); await p.screenshot({ path: '/tmp/v4_choice.png' });
     await say(p, 'cái thứ hai'); ok(await G(() => events.filter(e => e.time === '16:00').length === 1 && events.find(e => e.id === 'e1').time === '09:00'), 'trả lời "cái thứ hai" thì đổi đúng mục');
     reply = () => ({ reply: 'Dạ dời rồi.', actions: [{ type: 'update', ref: 'E99', time: '08:00' }] }); await say(p, 'dời cuộc gặp anh Tám'); ok(/chưa rõ Sếp muốn nói mục nào/.test(await chat(p)), 'AI chỉ mã không có thật: không làm gì, nói thật');
-    reply = x => ({ reply: 'x', actions: [{ type: 'update', ref: ref(x, /(E\d+) [\d-]+ [\d:]+ \(\d+p\) Ăn trưa/), time: 'xế xế' }] }); await say(p, 'dời ăn trưa đối tác sang xế xế'); ok(await G(() => events.find(e => e.id === 'e2').time === '12:00') && /chưa rõ giờ mới/.test(await chat(p)), 'giờ không hiểu được: giữ nguyên và hỏi');
+    reply = x => ({ reply: 'x', actions: [{ type: 'update', ref: ref(x, /(E\d+) [\d-]+ [\d:]+ \(dài \d+ phút\) Ăn trưa/), time: 'xế xế' }] }); await say(p, 'dời ăn trưa đối tác sang xế xế'); ok(await G(() => events.find(e => e.id === 'e2').time === '12:00') && /chưa rõ giờ mới/.test(await chat(p)), 'giờ không hiểu được: giữ nguyên và hỏi');
     reply = () => ({ reply: 'Lan cần thêm hai người.' }); await say(p, 'Lan nói gì về dự án thư viện'); ok(/cần thêm hai người/.test(JSON.stringify(sent.at(-1).systemInstruction)), 'tìm lại được nội dung ghi chú cũ');
     n = sent.length; await say(p, 'mai tôi có gì'); ok(sent.length === n && /09:00 Họp với Hùng/.test(await chat(p)), '"mai tôi có gì" trả lời ngay trên máy');
 
@@ -107,5 +107,5 @@ const FAKE = () => {
     const q = await open(); const r = await q.evaluate(async t => { const d = await ThuKyVault.decrypt(t, 'matkhau-dai'); await ThuKyVault.restore(d); return { ev: events.length, mem: memories.length, chat: (await ThuKyVault.collect()).chat.length, key: JSON.stringify(d).includes('SECRETKEY') }; }, drive.files[0].body);
     ok(r.ev >= 2 && r.mem === 1 && r.chat > 80, 'máy khác mở lại đủ việc, lịch, trí nhớ, lịch sử ' + JSON.stringify(r)); ok(!r.key, 'bản sao lưu không chứa API key');
     ok(!p.errs.length && !q.errs.length, 'không có lỗi JavaScript ' + p.errs.concat(q.errs).join('|'));
-    await b.close(); srv.close(); console.log(fails ? `\n${fails} HỎNG` : '\nTẤT CẢ ĐẠT');
+    await b.close(); srv.close(); console.log(fails ? `\n${fails} HỎNG` : '\nTẤT CẢ ĐẠT'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('LỖI', e.message.slice(0, 700)); process.exit(1); });
