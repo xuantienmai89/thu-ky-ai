@@ -273,6 +273,7 @@
                 <!-- Bộ công cụ AI 1 chạm -->
                 <div class="no-scrollbar px-3 py-2 bg-slate-50/90 dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 flex gap-1.5 overflow-x-auto">
                     <button onclick="ThuKyPlanner.ramble()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎙 Xả việc</button>
+                    <button onclick="ThuKyInbox.paste()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📩 Dán tin</button>
                     <button onclick="ThuKyPlanner.minutes()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📝 Đọc biên bản</button>
                     <button onclick="ThuKyMeet.open()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎧 Ghi âm → biên bản</button>
                     <button onclick="applyQuickPrompt('Giao cho @Hùng chốt báo cáo tài chính quý 4 trước ngày mai')" class="whitespace-nowrap text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:border-emerald-500 transition shadow-sm">
@@ -1102,7 +1103,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v7.3</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v7.4</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1198,6 +1199,13 @@
                     <p class="text-[11px] text-slate-600 dark:text-slate-300">Việc, lịch, ghi chú, việc giao, danh bạ và trí nhớ ghi ở máy này sẽ có ở máy kia. Dữ liệu nằm trong tài khoản Google của chính bạn, kể cả mục Mật. Trò chuyện và file ghi âm vẫn ở riêng từng máy.</p>
                     <p id="set-twin-status" role="status" class="text-[11px] font-semibold text-sky-800 dark:text-sky-300"></p>
                     <button type="button" id="set-twin" onclick="ThuKyTwin.open()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ hai máy</button>
+                </div>
+
+                <!-- Câu nói với Siri, tin chép từ Zalo (js/inbox.js) -->
+                <div class="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2.5">
+                    <p class="font-bold text-slate-800 dark:text-white">Siri và Zalo trên iPhone</p>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">Nói với Siri hoặc chép tin Zalo là gửi được cho Orion mà không cần mở app. Orion xếp vào việc và lịch khi bạn mở app, nên việc gấp cần nhắc trong ngày thì nhớ mở app một lần.</p>
+                    <button type="button" id="set-inbox" onclick="ThuKyInbox.setup()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5">Cài Siri và Zalo</button>
                 </div>
 
                 <!-- Sao lưu Google Drive (js/vault.js) -->
@@ -3717,7 +3725,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 if (fx.text !== userText) { userText = fx.text; ThuKyVoice.heardAs(userText); }
             }
             const did = userText && !opt.noLocal && !opt.replay && !chatAttachedImage && ThuKyCommands.handleLocal(userText);
-            if (opt.replay && opt.at && isoFromDate(new Date(opt.at)) === todayISO && !opt.noLocal && ThuKyCommands.replayLocal(userText)) return true;
+            if (opt.replay && opt.at && isoFromDate(new Date(opt.at)) === todayISO && !opt.noLocal && ThuKyCommands.replayLocal(userText, opt.at)) return true;
             if (did) {
                 clearInput(); ThuKyOutbox.forget(userText); const plain = await did === true;
                 if (plain && settings.autoSpeak && !ThuKyVoice.active) speakText(chatHistory.at(-1).text);
@@ -5373,7 +5381,7 @@ ${pending || 'Trống'}
             const backup = JSON.parse(JSON.stringify(window.getWorkspaceSnapshot()));
             const vaultSaved = ThuKyVault.wipe().catch(() => null);
             window.applyWorkspaceSnapshot({ tasks: [], events: [], notes: [], delegations: [], contacts: [], weeklyReviews: [], chatHistory: [] });
-            ThuKyDayCal.clear(); saveAllData();
+            ThuKyDayCal.clear(); ThuKyInbox.clear(); saveAllData();
             const paired = window.ThuKyTwin?.leave();   // chỉ xóa máy này, máy kia giữ nguyên
             closeModal('settings-modal');
             showToast(paired ? 'Đã xóa dữ liệu trên máy này. Máy kia giữ nguyên, đồng bộ đã tắt.' : 'Đã xóa toàn bộ dữ liệu công việc.', 'info', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); if (paired) ThuKyTwin.join(); vaultSaved.then(v => v && ThuKyVault.putBack(v)); showToast('Đã khôi phục lại dữ liệu.', 'success'); } });
@@ -5437,7 +5445,7 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/glink.js?v=1122ad7e"></script>
+    <script src="js/glink.js?v=527add7b"></script>
     <script src="js/daycal.js?v=bc901923"></script>
     <script src="js/gcal-sync.js?v=51ef369c"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
@@ -5446,19 +5454,20 @@ ${pending || 'Trống'}
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
     <script src="js/voice.js?v=83712927"></script>
     <script src="js/local.js?v=1a870b00"></script>
-    <script src="js/commands.js?v=79b356e4"></script>
+    <script src="js/commands.js?v=888206fc"></script>
     <script src="js/vault.js?v=f5e31b64"></script>
-    <script src="js/planner.js?v=c6af09bd"></script>
+    <script src="js/planner.js?v=81113696"></script>
     <script src="js/office.js?v=b1544973"></script>
     <script src="js/scout.js?v=f581be44"></script>
     <script src="js/meet.js?v=a01391b9"></script>
-    <script src="js/outbox.js?v=f5e90ff0"></script>
+    <script src="js/outbox.js?v=cdb0b601"></script>
+    <script src="js/inbox.js?v=e7cd8dea"></script>
     <script src="js/robot.js?v=9b1248a6"></script>
     <script src="js/twin.js?v=0a5b3abe"></script>
     <script src="js/update.js?v=d5d77974"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
+        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
     </script>
 
     <!-- ===================================================================== -->

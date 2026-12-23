@@ -295,10 +295,12 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (look.length) out.push('**Lịch người khác**', ...look.slice(0, 5).map(lookLine));
         return out.length ? `${name}, tính theo dữ liệu trong Thư Ký:\n${out.join('\n')}` : `${name} trong Thư Ký chưa có lịch hay việc nào đến hạn ạ.`;
     }
-    /** Câu đang nằm trong hàng chờ: hôm nay nói mà máy tự hiểu được thì làm luôn, khỏi chờ AI */
-    function replayLocal(text) {
-        if (pending) return false; const u = Local.understand(text, localCtx()); if (u?.do !== 'add') return false;
+    /** Câu đang nằm trong hàng chờ: hôm nay nói mà máy tự hiểu được thì làm luôn, khỏi chờ AI. Giờ tính từ lúc nói (at), không phải lúc làm */
+    function replayLocal(text, at) {
+        const said = at ? new Date(at).toTimeString().slice(0, 5) : nowHM();
+        if (pending) return false; const u = Local.understand(text, { ...localCtx(), now: said }); if (u?.do !== 'add') return false;
         const r = runLocal(u, text); if (!r) return false;
+        const day = u.act.date || u.act.dueDate, hm = u.act.time || u.act.deadline; if (day === todayISO && hm > said && hm <= nowHM()) r.reply += `\n⚠️ Sếp nhắn lúc ${said}, giờ mới tới em nên ${hm} đã qua rồi ạ. Cần dời thì Sếp bảo em.`;
         appendChatMessage('user', '↻ ' + text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask, redo: text }); return true;
     }
     /** true = đã xử lý xong trên máy */

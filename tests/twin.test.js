@@ -113,7 +113,7 @@ test('dữ liệu lớn: 300 KB chữ vẫn vừa kho; quá lớn thì báo, kho
 });
 test('đoạn mã: sai khóa không đọc được kho; hộp nhận câu từ Phím tắt', () => {
     const G = google(); assert.equal(JSON.parse(G.post(JSON.stringify({ k: 'b'.repeat(40), x: 'lay', v: -1 }))).e, 'khoa');
-    assert.deepEqual(G.ask({ x: 'gui', t: '  mai 9 giờ họp phòng ' }), { ok: true }); assert.equal(G.ask({ x: 'gui', t: ' ' }).loi, 'rong'); const l = G.ask({ x: 'hop' }).l; assert.equal(l[0].t, 'mai 9 giờ họp phòng'); G.ask({ x: 'bo', l: [l[0].i, 'dau'] }); assert.equal(G.ask({ x: 'hop' }).l.length, 0);
+    assert.equal(G.ask({ x: 'gui', t: '  mai 9 giờ họp phòng ' }).ok, true); assert.equal(G.ask({ x: 'gui', t: ' ' }).loi, 'rong'); const l = G.ask({ x: 'nhan', m: 'a' }).l; assert.equal(l[0].t, 'mai 9 giờ họp phòng'); G.ask({ x: 'bo', l: [l[0].i, 'dau'] }); assert.equal(G.ask({ x: 'nhan', m: 'a' }).l.length, 0);
     G.ask({ x: 'ghi', v: 0, d: 'uAA' }); G.ask({ x: 'bo', l: ['dau', 'A0'] }); assert.equal(G.ask({ x: 'lay', v: -1 }).d, 'uAA'); assert.equal(G.ask({ x: 'ghi', v: 0, d: 'x' }).cu, true); assert.equal(G.ask({ x: 'la lạ' }).loi, 'la');
 });
 test('việc lặp và lịch lặp: hai máy cùng sinh kỳ sau thì ra một mục', async () => {

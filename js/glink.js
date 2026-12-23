@@ -57,20 +57,53 @@ function kho(q) {
       return { v: v };
     }
     const hop = p.getKeys().filter(k => /^h\\d/.test(k)).sort();
-    if (q.x === 'gui') {   // câu gửi từ Phím tắt iPhone
-      const t = String(q.t || '').trim().slice(0, 1000);
+    const doc = k => { const s = p.getProperty(k) || ''; try { const o = JSON.parse(s); if (o && o.t) return o; } catch (err) {} return { t: s }; };
+    if (q.x === 'gui') {   // câu hoặc tin gửi từ Phím tắt iPhone; z là tin của người khác
+      const t = String(q.t || '').trim(), dai = hop.reduce((n, k) => n + doc(k).t.length, 0);
       if (!t) return { loi: 'rong' };
-      if (hop.length >= 20) return { loi: 'day' };
-      p.setProperty('h' + Date.now(), t);
-      return { ok: true };
+      if (hop.length >= 20 || dai > 16000) return { loi: 'day' };
+      let k = Date.now();
+      while (hop.includes('h' + k)) k++;
+      p.setProperty('h' + k, JSON.stringify({ t: t.slice(0, 2000), z: q.z ? 1 : 0 }));
+      return { ok: true, cat: t.length > 2000 };
     }
-    if (q.x === 'hop') return { l: hop.map(k => ({ i: k, t: p.getProperty(k) })) };
-    if (q.x === 'bo') { hop.filter(k => (q.l || []).includes(k)).forEach(k => p.deleteProperty(k)); return { ok: true }; }
+    if (q.x === 'nhan') {   // câu nói với Siri chỉ giao cho một máy; tin nhắn thì máy nào cũng thấy
+      const gio = Date.now(), l = [];
+      hop.forEach(k => {
+        const o = doc(k);
+        if (!o.z && o.m !== q.m) {
+          if (o.m && gio - o.g < 6 * 3600000) return;
+          o.m = q.m; o.g = gio;
+          p.setProperty(k, JSON.stringify(o));
+        }
+        l.push({ i: k, t: o.t, z: o.z ? 1 : 0 });
+      });
+      return { l: l };
+    }
+    if (q.x === 'bo') { const l = hop.filter(k => (q.l || []).includes(k)); l.forEach(k => p.deleteProperty(k)); return { l: l }; }
+    if (q.x === 'ban') return { ban: 2 };
     return { loi: 'la' };
   } finally { khoa.releaseLock(); }
 }
 
+// Phím tắt iPhone gửi tới: khóa nằm trong địa chỉ, chữ nằm trong nội dung. Trả lời bằng chữ để iPhone hiện ra
+function phimTat(p, e) {
+  if (p.k !== KHOA) return 'Liên kết không đúng. Vào app Thư Ký chép lại liên kết.';
+  const b = e.postData || {}, tho = String(b.contents || '');
+  if (/multipart|x-www-form/.test(b.type || '')) return 'Chưa gửi được. Ở Yêu cầu nội dung, chọn JSON.';
+  let t = tho;
+  try { const o = JSON.parse(tho); if (o && typeof o === 'object') t = Object.values(o).join('\\n'); } catch (err) {}
+  const r = kho({ x: 'gui', t: t, z: p.z });
+  if (r.loi === 'rong') return 'Em chưa nhận được chữ nào.';
+  if (r.loi) return 'Hộp nhận đã đầy. Mở app Thư Ký để em xếp bớt.';
+  return r.cat ? 'Em nhận rồi, nhưng tin dài quá nên chỉ giữ 2000 chữ cái đầu.' : 'Em nhận rồi ạ. Mở app Thư Ký là em xếp ngay.';
+}
+const chu = t => ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.TEXT);
+function doGet() { return chu('Kết nối đang chạy. Nếu thấy dòng này trong Phím tắt thì đổi GET thành POST.'); }
+
 function doPost(e) {
+  const p = e.parameter || {};
+  if (p.k) { try { return chu(phimTat(p, e)); } catch (err) { return chu('Google đang bận, thử lại giúp em.'); } }
   let kq;
   try {
     const q = JSON.parse(e.postData.contents);
@@ -153,19 +186,21 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
     let step = 0;
 
     /** Dán mã mới vào đúng dự án đang chạy, liên kết giữ nguyên nên máy khác không phải nối lại */
+    const SYNC = { title: 'Cập nhật mã để đồng bộ hai máy', where: 'Đồng bộ hai máy', test: l => store(l, { x: 'lay', v: -1 }), done: () => root.ThuKyTwin.join() };
     const UPDATE = [
         ['Chép mã mới, mở dự án cũ', '<ol><li>Bấm nút xanh bên dưới. App chép mã mới rồi mở trang Google Script.</li><li>Trong danh sách, bấm vào dự án đã làm lần trước. Tên thường là <b>Untitled project</b> (Dự án không có tiêu đề). Chưa thấy khung mã thì bấm tiếp nút mở dự án ở góc trên.</li></ol>' + pic('<div class="r">My Projects</div><div class="r"><b class="k">Untitled project</b></div>')],
         ['Dán đè mã', '<ol><li>Bấm vào khung chữ ở giữa trang.</li><li>Nhấn <b>Ctrl + A</b> để chọn hết mã cũ.</li><li>Nhấn <b>Ctrl + V</b> để dán mã mới đè lên.</li><li>Nhấn <b>Ctrl + S</b> để lưu.</li></ol>'],
         ['Đưa mã mới vào chạy', '<ol><li>Góc trên bên phải, bấm <b>Deploy</b> (Triển khai), chọn <b>Manage deployments</b>. Đừng chọn New deployment.</li><li>Bấm hình <b>bút chì ✎</b>.</li><li>Ô <b>Version</b>, chọn <b>New version</b>.</li><li>Bấm <b>Deploy</b>. Google hỏi quyền thì cho phép như lần trước.</li></ol>' + pic('<div class="r">Manage deployments <b class="k">✎</b></div><div class="r">Version <b class="k">New version</b></div><div class="r"><b class="k btn">Deploy</b></div>')]
     ];
-    function update() {
-        const { sheet, btn } = root.ThuKyPlanner.ui, box = sheet('Cập nhật mã để đồng bộ hai máy', `<style>${CSS}</style><div class="gl"></div>`).querySelector('.gl'), l = load();
+    /** vi: vì sao cần cập nhật (tên trang, nút phải bấm trên máy tính, cách kiểm tra, việc làm tiếp) */
+    function update(vi = SYNC) {
+        const { sheet, btn } = root.ThuKyPlanner.ui, box = sheet(vi.title, `<style>${CSS}</style><div class="gl"></div>`).querySelector('.gl'), l = load();
         if (!l) return open();
         let n = 0;
         const draw = (html, ...b) => { box.innerHTML = html; const d = document.createElement('div'); d.className = 'pl-acts'; d.append(...b); box.append(d); box.parentElement.scrollTop = 0; };
         const test = btn('Kiểm tra', async () => {
             const m = box.querySelector('#gl-msg'); test.disabled = true; m.className = ''; m.textContent = 'Đang kiểm tra, có thể mất vài giây…';
-            try { await store(l, { x: 'lay', v: -1 }); root.ThuKyPlanner.closeSheet(); root.ThuKyTwin.join(); }
+            try { await vi.test(l); root.ThuKyPlanner.closeSheet(); vi.done(); }
             catch (e) { m.className = 'pl-warn'; m.textContent = e.old ? 'Google vẫn đang chạy mã cũ. Xem lại bước 3: phải chọn New version rồi bấm Deploy.' : explain(e, navigator.onLine !== false); }
             finally { test.disabled = false; }
         }, 'p');
@@ -180,8 +215,8 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
             }, 'p'), next);
         };
         if (!isPhone()) return show();
-        draw('<p>Mã trong Google cần thay một lần, khoảng 2 phút, và phải làm <b>trên máy tính</b> đang kết nối vĩnh viễn.</p><p style="margin-top:8px">Trên máy tính, mở app, vào <b>Cài đặt</b>, bấm <b>Đồng bộ hai máy</b>. Xong bên đó thì điện thoại này tự chạy, không phải dán gì thêm.</p>',
-            btn('Đã làm trên máy tính', () => { root.ThuKyPlanner.closeSheet(); root.ThuKyTwin.join(); }, 'p'), btn('Đang dùng máy tính', show));
+        draw(`<p>Mã trong Google cần thay một lần, khoảng 2 phút, và phải làm <b>trên máy tính</b> đang kết nối vĩnh viễn.</p><p style="margin-top:8px">Trên máy tính, mở app, vào <b>Cài đặt</b>, bấm <b>${vi.where}</b>. Xong bên đó thì điện thoại này tự chạy, không phải dán gì thêm.</p>`,
+            btn('Đã làm trên máy tính', () => { root.ThuKyPlanner.closeSheet(); vi.done(); }, 'p'), btn('Đang dùng máy tính', show));
     }
 
     function open() {
