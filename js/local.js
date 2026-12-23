@@ -43,7 +43,7 @@
     const PERIOD = '(sáng|trưa|chiều|tối|đêm)';
     const DUR = rx(`${B}(?:trong |kéo dài |dài )(?:vòng |khoảng )?(\\d{1,3}) (tiếng|giờ|phút)( rưỡi)?${E}`), SOON = rx(`${B}(?:sau |trong )?(\\d{1,3}) (tiếng|giờ|phút)( rưỡi)? nữa${E}`);
     const T = `(\\d{1,2}) ?(?:giờ|h|:)(?! ?\\p{L}*\\d*(?:tiếng))(?: ?(?:(kém) (\\d{1,2})|(rưỡi)|(\\d{1,2})(?: ?(?:phút|p))?))?(?: ${PERIOD})?`;
-    const RANGE = rx(`${B}${LEAD}${T} (?:đến|tới|-) ${T}${E}`), TIME = rx(`${B}${LEAD}${T}${E}`);
+    const RANGE = rx(`${B}${LEAD}${T}(?: (?:đến|tới|-) ?|-)${T}${E}`), TIME = rx(`${B}${LEAD}${T}${E}`);
     const WD = { 'hai': 1, '2': 1, 'ba': 2, '3': 2, 'tư': 3, '4': 3, 'năm': 4, '5': 4, 'sáu': 5, '6': 5, 'bảy': 6, 'bẩy': 6, '7': 6 };
     const NOTDAY = '(?<!(?:lần|bài|người|cái|số|đợt|kỳ|vòng|phần|chương|tập|lớp|con|bản|phiên) )';
     const D_NOW = rx(`${B}${LEAD}(?:${PERIOD} nay|(?:${PERIOD} )?(?:ngày )?hôm nay)${E}`);
@@ -54,7 +54,7 @@
 
     /** Lấy ngày, giờ, thời lượng ra khỏi câu. bad = có mà không chắc. */
     function when(text, ctx) {
-        let s = digits(nfc(text)).replace(rx(`${B}${PERIOD} nay${E}`, 'giu'), '$1 hôm nay').replace(rx(`${B}${PERIOD} (mai|kia|mốt)${E}`, 'gu'), '$1 ngày $2'), r = { date: '', time: '', part: '', dur: 0, bad: PAST.test(s) || /(?<!\p{L})trong \d+ (?:ngày|tuần|tháng)(?! nữa)/iu.test(s) };
+        let s = digits(nfc(text)).replace(rx(`${B}${PERIOD} nay${E}`, 'giu'), '$1 hôm nay').replace(rx(`${B}${PERIOD} (mai|kia|mốt)${E}`, 'gu'), '$1 ngày $2'), r = { date: '', time: '', part: '', dur: 0, bad: PAST.test(s) || /(?<!\p{L})(?:cả|nguyên|suốt) (?:ngày|buổi|sáng|chiều|tuần)(?!\p{L})/iu.test(s) || /(?<!\p{L})trong \d+ (?:ngày|tuần|tháng)(?! nữa)/iu.test(s) };
         // "ăn sáng ngày mai": "sáng" là bữa ăn, đừng cắt thành "Ăn"; vẫn dùng làm buổi nếu Sếp không nói buổi nào khác
         const meal = s.match(rx(`${B}(?:ăn|bữa|cơm) ${PERIOD}${E}`)); s = s.replace(rx(`${B}(ăn|bữa|cơm) ${PERIOD}${E}`, 'giu'), '$1ǀ$2');
         const cut = (re, fn) => { const m = s.match(re); if (!m) return false; if (fn(m) === false) { r.bad = true; return false; } s = nfc(s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)); return true; };
@@ -67,6 +67,7 @@
         };
         s = s.replace(rx(`${B}(họp|gặp|hẹn|lịch) (\\d{1,3} (?:tiếng|phút)(?: rưỡi)?)(?! nữa)${E}`), '$1 trong $2');   // "họp 2 tiếng với Lan"
         cut(DUR, m => { r.dur = (m[2] === 'phút' ? +m[1] : +m[1] * 60) + (m[3] ? 30 : 0); if (r.dur < 5 || r.dur > 720) return false; });
+        s = s.replace(rx(`${B}sau (\\d{1,3}) (tiếng|phút)( rưỡi)?(?! nữa)${E}`), '$1 $2$3 nữa');   // "nhắc anh sau 2 tiếng uống thuốc"
         cut(SOON, m => { const t = mins(ctx.now) + (m[2] === 'phút' ? +m[1] : +m[1] * 60) + (m[3] ? 30 : 0); r.date = addDays(ctx.today, Math.floor(t / 1440)); r.time = hhmm(t % 1440); });
         // Sau giờ còn con số chưa hiểu ("7 giờ ba bảy", "7 giờ 24/12", "7 giờ 5 người"): không đoán, để hỏi hoặc để AI lo
         const odd = (m, t) => { const x = t.slice(m.index + m[0].length); return /^\s*(?:[/:.,-]\s*\d|tháng \d)/iu.test(x) || !m[4] && !m[6] && rx(`^\\s+(?:không )?(?:\\d|${NW}${E})`).test(x) && !/^\s+\d{1,2}\s*(?:[/-]\s*\d|tháng)/iu.test(x) || !!m[5] && !/phút|p$/iu.test(m[0]) && rx(`^\\s+(?:người|bạn|khách|anh em|chị em|suất|mâm|bàn)${E}`).test(x); };
