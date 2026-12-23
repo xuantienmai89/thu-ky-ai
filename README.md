@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v6.8
+- **Nút Kiểm tra khóa AI nói rõ lý do** thay cho "Kết nối thất bại": khóa sai, khóa mới tạo chưa chạy, khóa bị Google chặn, dự án cần xác minh bằng điện thoại (kèm nút mở đúng trang), hết lượt, mất mạng, sai model, kèm cách xử lý. Khoảng trắng dính khi dán được tự bỏ. Model chính bận mà model dự phòng chạy được thì báo khóa vẫn tốt.
+- **Số phiên bản trong Cài đặt đúng với bản đang dùng** (trước đây đứng ở v5.9). Số chỉ còn ghi một chỗ, `#app-version` trong `index.html`; bài kiểm thử báo lỗi nếu nó khác mục mới nhất ở đây.
+
 ## Có gì mới ở v6.7
 - **Biểu tượng app là robot Orion**, dựng từ chính `js/robot.js` bằng `node tools/make-icons.js`.
 - **Sao lưu ra file trên iPhone** mở bảng Chia sẻ để Lưu vào Tệp; đóng bảng thì báo là chưa sao lưu.

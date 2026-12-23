@@ -157,3 +157,8 @@ test('v6.6: robot nhìn quanh nhẹ, có chớp mắt, chạm vào thì cười'
     for (const heat of [0, .5, 1]) for (let t = 0; t < 120; t += .033) { const p = pose(t, heat); assert.ok(Math.abs(p.yaw) < .6 && Math.abs(p.pitch) < .3 && Math.abs(p.roll) < .3 && p.blink >= 0 && p.blink <= 1); n++; if (p.blink > .5) shut++; }
     assert.ok(shut > 20 && shut / n < .06, 'chớp nhanh, phần lớn là mở mắt'); assert.equal(pose(1).blink, 0, 'hình đứng yên phải mở mắt'); assert.equal(pose(2, 0, 1).joy, 1); assert.equal(pose(2).joy, 0);
 });
+test('v6.8: số phiên bản trong Cài đặt khớp mục mới nhất của README', () => {
+    const fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const shown = read('index.html').match(/id="app-version"[^>]*>(v[\d.]+)</)?.[1], latest = read('README.md').match(/^## Có gì mới ở (v[\d.]+)/m)?.[1];
+    assert.ok(shown); assert.equal(shown, latest); assert.doesNotMatch(read('js/voice.js'), /Orion v\d/, 'nhật ký lỗi lấy số từ index.html');
+});
