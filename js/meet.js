@@ -323,15 +323,16 @@ ${transcript(rec.turns)}` }] }],
     async function openRec(id, from) {
         const r = await get(id).catch(() => null); if (!r) return showToast('Máy này không có bản ghi đó. Ghi âm ở máy nào thì nghe lại ở máy đó.', 'info');
         if (from && !document.contains(from)) return finished(r);   // vừa xong thì Sếp mở ô khác: chỉ báo, không nhảy đè lên
-        if (r.doc) return review(r);
+        if (r.doc) return review(r, from);
         const u = U(), box = u.sheet(r.title); view = { id, box };
         box.insertAdjacentHTML('beforeend', `<p data-rec="${escapeHTML(id)}" aria-live="polite" style="font-weight:700"></p><p>${r.dur ? `Dài ${Math.max(1, Math.round(r.dur / 60))} phút. ` : ''}Sếp cứ đóng bảng này làm việc khác, xong em báo. Giữ app mở thì nhanh hơn; lỡ tắt, lần mở sau em làm tiếp.</p>`); paint(r);
         u.acts(box, ...(r.status === 'stop' ? [u.btn('Thử lại', async () => { await patch(id, { status: 'work', err: '', tries: 0, wait: 0, up: null }); openRec(id); work(); }, 'p')] : []), u.btn('Xóa', () => erase(r)));
     }
     async function erase(r) { if (!confirm(`Xóa bản ghi "${r.title}" khỏi app? Biên bản đã lưu trong Sổ tay vẫn còn.`)) return; await tx('rec', 'readwrite', s => s.delete(r.id)); await dropAudio(r.id).catch(() => {}); if (r.up) forget(r.up); P().closeSheet(); showToast('Đã xóa bản ghi.', 'success'); }
 
-    async function review(r) {
+    async function review(r, from) {
         const u = U(), doc = r.doc, turns = r.turns || [], saved = r.status === 'done', blob = await audioOf(r.id), ids = [...new Set(turns.map(t => t.s))];
+        if (from && !document.contains(from)) return finished(r);   // lấy tiếng từ bộ nhớ máy có khi mất vài giây, Sếp đã mở ô khác trong lúc đó
         const box = u.sheet(saved ? r.title : 'Duyệt biên bản'); view = { id: r.id, box }; let src = null, audio = null, dirty = false;
         const keep = () => { dirty = true; }, store = () => dirty ? (dirty = false, patch(r.id, { doc, title: r.title })) : null;
         if (blob) { audio = document.createElement('audio'); audio.controls = true; audio.preload = 'metadata'; audio.src = src = URL.createObjectURL(blob); audio.style.cssText = 'width:100%;position:sticky;top:0;z-index:1'; box.appendChild(audio); }

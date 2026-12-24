@@ -10,6 +10,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 - **Họp ở xa thì nhắc giờ phải đi**: "mai 14h họp ở Thủ Đức, đi mất 40 phút" thì nhắc lúc 13:05 và 13:20. Giờ phải đi hiện trên thẻ lịch và trong tên sự kiện Google.
 - **Nhắc lại việc chưa xong**: việc có giờ mà quá 30 phút chưa đánh dấu xong thì nhắc thêm một lần, bấm **Đã xong** ngay trên lời nhắc. Trên lịch Google là một mục "Nhắc lại", tự mất khi việc xong. Đổi hoặc tắt trong Cài đặt → Google Calendar.
 - Mốc nhắc đã qua thì Orion nói thật, không hứa suông. "Nhắc anh trước 3h họp với Minh" (3 tiếng hay 3 giờ chiều) thì hỏi lại.
+- Sửa lỗi nhỏ: biên bản vừa làm xong vẫn có lúc nhảy đè lên ô Sếp vừa mở (v7.8 mới chặn được một phần).
 
 ## Có gì mới ở v7.8
 - **Đặt được lịch cả ngày và lịch nhiều ngày**: nói "đi Hải Phòng từ 26 đến 28", "mai tiếp đoàn kiểm tra cả ngày", "mai anh nghỉ phép", "đi Đà Nẵng 3 ngày từ thứ hai", hoặc tick **Cả ngày** ở tab Lịch. Sửa, dời, xóa, hoàn tác, sao lưu, đồng bộ hai máy như lịch thường. Lên Google thành sự kiện cả ngày, nhắc 20:00 tối hôm trước. Những ngày đó đang có lịch họp thì Orion kể ra để Sếp dời.
