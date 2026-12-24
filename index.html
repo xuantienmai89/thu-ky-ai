@@ -1112,7 +1112,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.5</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v8.6</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -3905,6 +3905,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     return true;
                 }
                 const kho = askKho && !badges.length && ThuKyKnow.meant(userText, parsed.librarySearch, parsed.webSearch || parsed.weatherPlace ? '' : parsed.reply);
+                if (kho?.digest) { await kho.digest(); if (settings.autoSpeak && !talking) speakText(chatHistory.at(-1).text); return true; }
                 if (kho) { ThuKyCommands.expect(kho.ask); appendChatMessage('ai', kho.reply, [], true, null, { local: true, priv: kho.priv, ask: kho.ask }); if (settings.autoSpeak && !talking) speakText(kho.reply); return true; }
                 const wPlace = typeof parsed.weatherPlace === 'string' ? parsed.weatherPlace.trim() : '';
                 if (wPlace) {
@@ -4236,6 +4237,7 @@ ${pending || 'Trống'}
                 b.onclick = fn; tools.appendChild(b);
             };
             if (tools && extras?.txId && undoLog.some(t => t.id === extras.txId)) addTool('↩ Hoàn tác', () => { if (ThuKyCommands.undo(extras.txId)) tools.innerHTML = '<p style="margin-top:8px;font-size:12px;opacity:.7">Đã hoàn tác</p>'; });
+            if (tools) (extras?.tools || []).forEach(o => addTool(o.label, o.run));
             if (tools && extras?.tool) addTool(extras.tool.label, extras.tool.run);
             const redo = tools && extras?.redo && !extras.ask && hasAIAccess() ? () => { if (extras.txId && undoLog.some(t => t.id === extras.txId)) ThuKyCommands.undo(extras.txId); tools.innerHTML = ''; handleChatSubmit(null, { text: extras.redo, noLocal: true }); } : null;
             if (tools && extras?.ask) extras.ask.options.forEach((o, i) => addTool(o.label, () => { tools.innerHTML = ''; o.run(); }, i === 0));
@@ -5534,15 +5536,16 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=23a03928"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=ef525f6a"></script>
+    <script src="js/voice.js?v=cc2d47f3"></script>
     <script src="js/local.js?v=7034c887"></script>
-    <script src="js/commands.js?v=d86cdb3c"></script>
+    <script src="js/commands.js?v=52ddc571"></script>
     <script src="js/vault.js?v=8c357f6d"></script>
     <script src="js/planner.js?v=309616f1"></script>
     <script src="js/office.js?v=b1544973"></script>
     <script src="js/scout.js?v=c9067d3f"></script>
     <script src="js/meet.js?v=221fd7d1"></script>
-    <script src="js/know.js?v=0c868b83"></script>
+    <script src="js/know.js?v=4c07f167"></script>
+    <script src="js/doctalk.js?v=5f9fbad1"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
     <script src="js/inbox.js?v=f2d62186"></script>
     <script src="js/robot.js?v=9b1248a6"></script>

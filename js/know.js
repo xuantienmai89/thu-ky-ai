@@ -2,7 +2,7 @@
  * Orion — Kho tri thức trên máy (v8.4). Hỏi trong phạm vi kho thì lấy nguyên văn đoạn đó ra, có nguồn, không cần mạng, không gọi AI.
  *  - Nạp: dán chữ, file Word (.docx), PDF có chữ, .txt; "nhớ giúp anh…". Đọc file ngay trên máy, không gửi đi đâu.
  *  - Tìm theo chữ, cộng với bảng cách nói khác (v8.5). Vẫn không thấy thì AI chỉ gợi ý chữ hay dùng trong văn bản, máy tự tìm lại; AI không thấy tài liệu. Chắc thì trả lời luôn; lưng chừng thì đưa đoạn gần nhất kèm nút Hỏi AI; không khớp thì để AI lo.
- *  - Nội dung trong kho không bao giờ được gửi cho AI: đoạn đã hiện trong khung chat cũng được đánh dấu để các câu sau không kèm theo.
+ *  - Nội dung trong kho không gửi cho AI, trừ tài liệu Sếp tự bật "Cho AI đọc" (js/doctalk.js). Đoạn đã hiện trong khung chat cũng được đánh dấu để các câu sau không kèm theo.
  */
 (function (root) {
     'use strict';
@@ -298,13 +298,15 @@ hoàn tác/lấy lại|lỡ tay|bấm nhầm|xóa nhầm`.split('\n').map(l => {
     const learned = q => { const k = keyOf(q); return ways().filter(w => alike(w.k, k)).map(w => w.p); };
     const learn = (q, p) => { const k = keyOf(q); if (k.length) saveWays([{ k, p }, ...ways().filter(w => !alike(w.k, k))]); }, unlearn = q => { const k = keyOf(q); saveWays(ways().filter(w => !alike(w.k, k))); };
 
+    const T = () => root.ThuKyDocTalk;
     function show(list, sure, q, named, got) {
         const r = list[0], talk = root.ThuKyVoice?.active, short = talk && r.t.length > 420 ? r.t.slice(0, 420).replace(/\s\S*$/, '') + '…' : r.t, small = r.m || r.d?.kind === 'nho';
         const more = list.slice(1).filter(x => named || level(x)), opts = [];
         const askAI = { label: 'Hỏi AI', re: /^(?:hoi|nho|de) (?:ai|gemini)/, run: () => handleChatSubmit(null, { text: q, noLocal: true }) }, view = r.d && !small ? { label: 'Xem trong tài liệu', run: () => openDoc(r.d.id, r.k) } : r.note ? { label: 'Mở ghi chú', run: () => { switchWorkspaceTab('notes'); openNoteEditorById(r.note); } } : null;
         const next = more.length && { label: 'Đoạn khác trong kho', re: /^(?:doan|cau) khac/, run: () => { const x = show(more, false, q, named); root.ThuKyCommands.expect(x.ask); appendChatMessage('ai', x.reply, [], true, null, { local: true, priv: x.priv, ask: x.ask }); } };
         const ai = got?.ai ? { label: 'Xem AI trả lời', re: /^(?:xem |nghe )?(?:cau )?(?:ai|gemini)(?: tra loi)?/, run: () => { unlearn(q); appendChatMessage('ai', got.ai); } } : hasAIAccess() && askAI; (sure ? [view, next, ai] : [ai, view, next]).forEach(o => o && opts.push(o));
-        const head = got ? `Dạ em hiểu ý ${who()} là "${got.mean}", trong kho có ghi:` : small ? `Dạ, ${who()} từng dặn em:` : sure ? 'Dạ, trong kho có ghi:' : 'Dạ em chưa chắc đúng ý, đoạn gần nhất trong kho là:';
+        const read = r.d?.ai && !got?.why && T()?.ready(r.d, q) && { label: 'AI đọc rồi trả lời', re: /^(?:ai |em )?doc (?:roi|va) tra loi/, run: () => T().digest(q, list) }; if (read) opts.unshift(read);
+        const head = got?.why ? got.why : got ? `Dạ em hiểu ý ${who()} là "${got.mean}", trong kho có ghi:` : small ? `Dạ, ${who()} từng dặn em:` : sure ? 'Dạ, trong kho có ghi:' : 'Dạ em chưa chắc đúng ý, đoạn gần nhất trong kho là:';
         return { reply: `${head}\n**${from(r).replace(/\*/g, '')}**\n\n${plain(short)}`, priv: !!r.d, ask: opts.length ? { voice: true, say: '', options: opts } : null };
     }
     const online = () => navigator.onLine !== false && hasAIAccess();
@@ -314,7 +316,7 @@ hoàn tác/lấy lại|lỡ tay|bấm nhầm|xóa nhầm`.split('\n').map(l => {
     /** AI đã gợi ý chữ: tìm lại, thấy thì trả đoạn trong kho thay cho lời AI (lời AI vẫn xem được bằng một nút) */
     function meant(text, phrases, ai) {
         if (!wants(text)) return null; const l = byPhrases(pool(false).filter(x => x.d && x.d.kind !== 'nho'), phrases); if (!l.length || l[0].v < .85) return null;
-        learn(text, l[0].mean); return show(l, true, text, true, { mean: l[0].mean, ai });
+        learn(text, l[0].mean); return Object.assign(show(l, true, text, true, { mean: l[0].mean, ai }), { digest: T()?.ready(l[0].d, text) ? () => T().digest(text, l) : null });
     }
     /** Câu này AI trả lời, nhưng kho có đoạn dính tới: đưa thêm một nút để Sếp đối chiếu */
     function hint(text) {
@@ -329,7 +331,8 @@ hoàn tác/lấy lại|lỡ tay|bấm nhầm|xóa nhầm`.split('\n').map(l => {
         if (!l.length) return null;
         if (!ASKS.test(nfc(text)) && !(text.length < 70 && level(l[0]) === 'sure' && l[0].cov >= .9 && l[0].pair >= .8)) return null;   // không phải câu hỏi: chỉ nhận khi trùng gần hết, như "Phí chuyển tiền ngoài hệ thống"
         const lv = level(l[0]); if (lv === 'near' && !off && !l[0].d) return null;   // trí nhớ chỉ khớp lờ mờ: AI cũng đang có, để AI nói
-        return show(l, lv === 'sure', text);
+        const fast = near(text);   // "Điều 12 nói gì": cần nguyên văn
+        return Object.assign(show(l, lv === 'sure', text), { digest: !fast && l[0].d && T()?.ready(l[0].d, text) ? () => T().digest(text, l) : null });
     }
 
     // ---------- Lời nói ----------
@@ -356,6 +359,10 @@ hoàn tác/lấy lại|lỡ tay|bấm nhầm|xóa nhầm`.split('\n').map(l => {
     /** Máy tự lo được câu này thì khỏi hỏi "có gửi cho AI không" */
     const can = text => !!(command(text) || heardFact(text) || answer(text));
     /** Câu sắp đọc thành tiếng có lấy từ kho không: có thì dùng giọng của máy, không gửi cho giọng Gemini */
+    const item = (id, k) => { pool(false); return items.find(x => x.d.id === id && x.k === k); };
+    /** Đoạn sát câu hỏi trong các tài liệu được phép cho AI đọc. id: chỉ một tài liệu */
+    const aiSearch = (q, id, n = 6) => { pool(false); return find(items.filter(x => x.d.ai && (!id || x.d.id === id)), q, n, learned(q)).filter(r => id || level(r) || loose(r)).map(r => ({ id: r.d.id, k: r.k })); };
+    const allow = async (id, on) => { const d = docs.find(x => x.id === id); if (d) await put({ ...bare(d), ai: !!on }).catch(e => showToast(e.say, 'error')); };
     const quotes = t => { const l = String(t).split(/[\n.;:!?…]+/).map(x => flat(x).trim()).filter(x => x.length > 15); return docs.some(d => d.chunks.some(c => l.some(x => c.f.includes(x)))); };
 
     // ---------- Khung Kho tri thức ----------
@@ -370,17 +377,17 @@ hoàn tác/lấy lại|lỡ tay|bấm nhầm|xóa nhầm`.split('\n').map(l => {
             list.replaceChildren(); const t = q.value.trim();
             if (t) { const l = lookup(t, true).filter(r => level(r) || r.cov >= .34); if (!l.length) return void p(list, 'Không có đoạn nào khớp.', 'margin-top:12px'); l.forEach(r => { const b = r.m || r.d?.kind === 'nho' ? [] : [u.btn('Xem', () => { if (r.d) openDoc(r.d.id, r.k); else { root.ThuKyPlanner.closeSheet(); switchWorkspaceTab('notes'); openNoteEditorById(r.note); } })]; u.row(list, r.t.length > 260 ? r.t.slice(0, 260) + '…' : r.t, from(r), ...b); }); return; }
             if (!docs.length) p(list, 'Kho đang trống. Nạp quy định, sản phẩm, hồ sơ mẫu… rồi hỏi như bình thường: khớp thì em lấy đúng đoạn đó ra, không cần mạng.', 'margin-top:12px');
-            docs.forEach(d => u.row(list, d.title, [KIND[d.kind], d.kind !== 'nho' && `${d.chunks.length} đoạn`, d.date ? `văn bản ngày ${vn(d.date)}` : `nạp ngày ${day(d.at)}`].filter(Boolean).join(' · '), u.btn('Mở', () => openDoc(d.id))));
+            docs.forEach(d => u.row(list, d.title, [KIND[d.kind], d.kind !== 'nho' && `${d.chunks.length} đoạn`, d.date ? `văn bản ngày ${vn(d.date)}` : `nạp ngày ${day(d.at)}`, d.ai && 'AI được đọc'].filter(Boolean).join(' · '), u.btn('Mở', () => openDoc(d.id))));
         };
         q.oninput = draw; if (docs.length || memories.length || notes.length) box.append(q); u.acts(box, u.btn('Chọn file Word, PDF', () => pick.click(), 'p'), u.btn('Dán chữ', paste)); box.append(pick, list); draw();
-        p(box, `Đang dùng ${docs.length ? Math.ceil(total() / 3000) : 0} trên khoảng 2.500 trang. Kho chỉ nằm trên máy này và trong bản sao lưu, không gửi cho AI.`, 'margin-top:14px;font-size:12.5px;opacity:.75');
+        p(box, `Đang dùng ${docs.length ? Math.ceil(total() / 3000) : 0} trên khoảng 2.500 trang. Kho chỉ nằm trên máy này và trong bản sao lưu. ${docs.some(d => d.ai) ? 'AI chỉ đọc các tài liệu Sếp đã bật.' : 'Không gửi cho AI.'}`, 'margin-top:14px;font-size:12.5px;opacity:.75');
     }
     function paste() {
         root.ThuKyVoice?.end?.(); const u = U(), box = u.sheet('Dán chữ vào kho'), t = label(box, 'Tên tài liệu', field('input', { id: 'kn-title', maxLength: 140, placeholder: 'Ví dụ: Quy định phí chuyển tiền 2026' })), b = label(box, 'Nội dung', field('textarea', { id: 'kn-text', rows: 9 }));
-        const save = u.btn('Lưu vào kho', async () => { if (!b.value.trim()) { showToast(`${who()} dán nội dung giúp em ạ.`, 'info'); return b.focus(); } save.disabled = true; try { const { d, was } = await keep({ title: t.value.trim() || titleOf(b.value), pages: b.value, kind: 'text' }); open(); showToast(was ? 'Đã lưu, thay bản cũ cùng tên.' : 'Đã lưu vào kho.', 'success', was ? { label: 'Giữ cả bản cũ', fn: () => keepOld(was).then(open) } : null); } catch (e) { save.disabled = false; showToast(e.say || 'Em chưa lưu được vào kho.', 'error'); } }, 'p'); u.acts(box, save, u.btn('Quay lại', open));
+        const save = u.btn('Lưu vào kho', async () => { if (!b.value.trim()) { showToast(`${who()} dán nội dung giúp em ạ.`, 'info'); return b.focus(); } save.disabled = true; try { const { was } = await keep({ title: t.value.trim() || titleOf(b.value), pages: b.value, kind: 'text' }); open(); showToast(was ? 'Đã lưu, thay bản cũ cùng tên.' : 'Đã lưu vào kho.', 'success', was ? { label: 'Giữ cả bản cũ', fn: () => keepOld(was).then(open) } : null); } catch (e) { save.disabled = false; showToast(e.say || 'Em chưa lưu được vào kho.', 'error'); } }, 'p'); u.acts(box, save, u.btn('Quay lại', open));
     }
     /** Cùng tên với tài liệu đã có thì bản mới thay bản cũ, giữ được đường lùi */
-    async function keep(x) { const same = docs.find(d => d.kind !== 'nho' && flat(d.title) === flat(x.title)), d = await add(x); if (same) await drop(same.id); return { d, was: same }; }
+    async function keep(x) { const same = docs.find(d => d.kind !== 'nho' && flat(d.title) === flat(x.title)), d = await add(x); if (same) { await drop(same.id); if (same.ai) { await allow(d.id, true); return { d: docs.find(x => x.id === d.id), was: same }; } } return { d, was: same }; }
     const keepOld = was => put({ ...bare(was), title: `${was.title} (bản cũ)` }).catch(e => showToast(e.say, 'error'));
     async function load(files) {
         const u = U(), box = u.sheet('Đang nạp vào kho'), now = p(box, 'Đang đọc…'); now.setAttribute('role', 'status'); const done = [], bad = [];
@@ -390,15 +397,16 @@ hoàn tác/lấy lại|lỡ tay|bấm nhầm|xóa nhầm`.split('\n').map(l => {
         }
         if (!now.isConnected) return showToast(`Đã nạp ${done.length} tài liệu vào kho${bad.length ? `, ${bad.length} file chưa đọc được` : ''}.`, bad.length ? 'info' : 'success');
         const b2 = u.sheet(done.length ? 'Đã nạp vào kho' : 'Chưa nạp được');
-        done.forEach(({ d, was, blank }) => { u.row(b2, d.title, `${d.chunks.length} đoạn${was ? `, thay bản nạp ngày ${day(was.at)}` : ''}${blank ? `, ${blank} trang là ảnh nên em bỏ qua` : ''}`, u.btn('Mở', () => openDoc(d.id)), ...(was ? [u.btn('Giữ cả bản cũ', async e => { const b = e.currentTarget; b.disabled = true; await keepOld(was); b.textContent = 'Đã giữ'; })] : [])); });
-        bad.forEach(([n, why]) => u.row(b2, n, why)); u.acts(b2, u.btn('Xem kho', open, 'p'));
+        done.forEach(({ d, was, blank }) => { u.row(b2, d.title, `${d.chunks.length} đoạn${was ? `, thay bản nạp ngày ${day(was.at)}` : ''}${blank ? `, ${blank} trang là ảnh nên em bỏ qua` : ''}${d.ai ? ', AI được đọc' : ''}`, u.btn('Mở', () => openDoc(d.id)), ...(was ? [u.btn('Giữ cả bản cũ', async e => { const b = e.currentTarget; b.disabled = true; await keepOld(was); b.textContent = 'Đã giữ'; })] : [])); });
+        bad.forEach(([n, why]) => u.row(b2, n, why)); const off = done.filter(x => !x.d.ai); if (off.length) p(b2, 'Muốn em đọc rồi trả lời bằng lời, kèm nguồn: bấm Mở rồi bật "Cho AI đọc". Không bật thì em chỉ hiện nguyên văn, tài liệu không rời máy.', 'margin-top:12px;font-size:13px;opacity:.8'); u.acts(b2, u.btn('Xem kho', open, 'p'));
     }
     function openDoc(id, at = -1) {
         const d = docs.find(x => x.id === id); if (!d) return showToast('Tài liệu này không còn trong kho.', 'info');
         root.ThuKyVoice?.end?.(); const u = U(), box = u.sheet(d.kind === 'nho' ? 'Điều đã dặn' : 'Tài liệu trong kho');
         const t = label(box, 'Tên', field('input', { id: 'kn-name', value: d.title, maxLength: 140 })), dt = d.kind === 'nho' ? null : label(box, 'Ngày của văn bản', field('input', { id: 'kn-date', type: 'date', value: d.date || '' }));
-        const store = async () => { const title = nfc(t.value).trim() || d.title, date = dt ? dt.value : ''; if (title === d.title && date === (d.date || '')) return; await put({ ...bare(d), title, date }).catch(e => showToast(e.say, 'error')); }; t.onchange = store; if (dt) dt.onchange = store;
+        const store = async () => { const title = nfc(t.value).trim() || d.title, date = dt ? dt.value : ''; if (title === d.title && date === (d.date || '')) return; await put({ ...bare(docs.find(x => x.id === id) || d), title, date }).catch(e => showToast(e.say, 'error')); }; t.onchange = store; if (dt) dt.onchange = store;
         u.acts(box, u.btn('Về kho', open), u.btn('Xóa khỏi kho', async () => { await drop(d.id); open(); showToast(`Đã xóa "${d.title}" khỏi kho.`, 'info', { label: 'Hoàn tác', fn: () => put(d).then(() => { if (document.getElementById('kn-list')) open(); }) }); }));
+        if (d.kind !== 'nho' && T()) T().panel(box, d);
         const body = document.createElement('div'); body.id = 'kn-body'; body.style.cssText = 'margin-top:14px'; let pg = 0, n = Math.max(0, at - 30);
         const more = () => { const end = Math.min(d.chunks.length, n + 80); for (; n < end; n++) { const c = d.chunks[n]; if (c.p && c.p !== pg) { pg = c.p; p(body, `Trang ${pg}`, 'font-size:12.5px;opacity:.6;margin-top:12px'); } const e = p(body, c.t, 'white-space:pre-wrap;overflow-wrap:anywhere' + (n === at ? ';background:rgba(245,185,33,.22);border-radius:10px;padding:8px 10px' : '')); if (n === at) e.id = 'kn-at'; } next.hidden = n >= d.chunks.length; }, next = u.btn('Xem tiếp', more), prev = u.btn('Xem từ đầu', () => openDoc(id)); prev.style.marginTop = '14px'; if (n) box.append(prev);
         more(); box.append(body, next); document.getElementById('kn-at')?.scrollIntoView({ block: 'center' });
@@ -408,6 +416,6 @@ hoàn tác/lấy lại|lỡ tay|bấm nhầm|xóa nhầm`.split('\n').map(l => {
     // ---------- Sao lưu và xóa sạch ----------
     const texts = async () => docs.map(bare);
     async function addTexts(list) { const have = new Set(docs.map(d => d.id)); for (const d of list) if (d && typeof d.id === 'string' && Array.isArray(d.chunks) && d.chunks.every(c => typeof c?.t === 'string') && !have.has(d.id)) await put({ ...bare(d), title: String(d.title || 'Tài liệu'), kind: KIND[d.kind] ? d.kind : 'text', at: +d.at || Date.now() }); }
-    async function wipe() { const l = docs.map(bare); await tx('readwrite', s => s.clear()); docs = []; items = null; saveWays([]); badge(); return l; }
-    root.ThuKyKnow = { ...calc, init, open, paste, load, readFile, openDoc, add, answer, hint, wants, meant, can, quotes, handleLocal, knows: t => !!(command(t) || fact(t, settings.userTitle)), texts, addTexts, wipe, get docs() { return docs; } };
+    async function wipe() { const l = docs.map(bare); await tx('readwrite', s => s.clear()); docs = []; items = null; saveWays([]); T()?.forget(); badge(); return l; }
+    root.ThuKyKnow = { ...calc, init, open, paste, load, readFile, openDoc, add, answer, hint, wants, meant, can, quotes, handleLocal, knows: t => !!(command(t) || fact(t, settings.userTitle)), item, show, aiSearch, allow, texts, addTexts, wipe, get docs() { return docs; } };
 })(typeof window !== 'undefined' ? window : globalThis);
