@@ -2,6 +2,7 @@
  * Thư Ký — Lịch cả ngày và lịch được chia sẻ, đọc từ Google (v7.3)
  *  - Lịch cả ngày (công tác, nghỉ phép, sinh nhật, ngày lễ) KHÔNG nằm trong `events`: mọi phép tính giờ họp, trùng giờ, nhắc trước
  *    đều dựa vào giờ. Chúng ở kho riêng `thuky_daycal`, chỉ để hiện và để Orion trả lời.
+ *  - v7.8: lịch cả ngày do app tạo thì nằm trong `events` (allDay: true, date, to), ở đây chỉ gộp chung để hiện. Chúng mang dấu `mine`.
  *  - Mỗi lịch Google ở một trong ba mức: own = tính là lịch của Sếp (báo trùng, nhắc), look = chỉ hiện, off = không đọc.
  *  - Các lịch ngoài lịch chính chỉ đọc được qua Kết nối vĩnh viễn (js/glink.js). Phần tải nằm ở js/gcal-sync.js.
  */
@@ -49,6 +50,9 @@
 
     // ---------- Kho trên máy ----------
     let st = { days: [], cals: [] };
+    /** Lịch cả ngày do app tạo, đứng trước lịch đọc từ Google; hai bên trùng nhau thì giữ bản của app */
+    const own = () => typeof events === 'undefined' ? [] : events.filter(e => e.allDay && !e.gext).map(e => ({ id: e.id, title: e.title, date: e.date, to: e.to > e.date ? e.to : e.date, link: '', mine: true, ...(e.isConfidential ? { isConfidential: true } : {}) }));
+    const all = () => { const l = own(); return l.length ? join([...l, ...st.days]) : st.days; };
     const load = () => { try { const x = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(x?.days) && Array.isArray(x.cals)) st = x; } catch (e) { /* đọc lại từ Google */ } };
     /** Ghi kết quả vừa tải. Trả về true nếu có gì đổi */
     function save(days, cals = st.cals) {
@@ -57,8 +61,8 @@
     }
     const clear = () => save([], []);
     /** Cho AI: 14 ngày tới, tên nhạy cảm đã che */
-    function forAI(from, days = 14) {
-        const l = pickDays(st.days, from, shift(from, days)).slice(0, 15);
+    function forAI(from, days = 14, { mine = true } = {}) {
+        const l = pickDays(all(), from, shift(from, days)).filter(x => mine || !x.mine).slice(0, 15);
         return l.map(x => `${x.date}${x.to > x.date ? ' đến ' + x.to : ''} ${aiSafeTitle(x)}${x.fest ? ' (ngày lễ)' : x.look ? ` (lịch của ${aiSafeText(x.name || 'người khác')}, không phải của Sếp)` : ''}`).join('; ');
     }
 
@@ -93,8 +97,8 @@
     load();
     const api = {
         tidy, modeOf, active, fromGoogle, join, lineOf, pickDays, shift, save, clear, forAI, open, isHoliday,
-        get days() { return st.days; }, get cals() { return st.cals; },
-        on: (from, to) => pickDays(st.days, from, to), line: (day, o) => lineOf(st.days, day, o), label
+        get days() { return st.days; }, get all() { return all(); }, get cals() { return st.cals; },
+        on: (from, to) => pickDays(all(), from, to), line: (day, o) => lineOf(all(), day, o), label
     };
     root.ThuKyDayCal = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -269,7 +269,7 @@ ${transcript(rec.turns)}` }] }],
     }
     function finished(r) {
         if (!r) return;
-        if (view?.id === r.id && document.contains(view.box)) return openRec(r.id);
+        if (view?.id === r.id && document.contains(view.box)) return openRec(r.id, view.box);
         const say = `Dạ em làm xong biên bản "${r.title}" từ file ghi âm. Sếp duyệt giúp em nhé.`, go = { label: 'Duyệt biên bản', run: () => { root.ThuKyVoice.end(); openRec(r.id); } };
         if (root.ThuKyVoice.active) root.ThuKyVoice.remind(say);
         appendChatMessage('ai', say, [], true, null, { local: true, ask: { voice: true, say: '', options: [go] } }); showToast('✅ ' + say, 'success', { label: 'Duyệt', fn: go.run });
@@ -320,8 +320,9 @@ ${transcript(rec.turns)}` }] }],
             } catch (err) { goB.disabled = false; goB.textContent = 'Làm biên bản'; showToast('Em chưa đọc được file này, Sếp chọn lại giúp em.', 'error'); }
         }, 'p'); u.acts(box, goB);
     }
-    async function openRec(id) {
+    async function openRec(id, from) {
         const r = await get(id).catch(() => null); if (!r) return showToast('Máy này không có bản ghi đó. Ghi âm ở máy nào thì nghe lại ở máy đó.', 'info');
+        if (from && !document.contains(from)) return finished(r);   // vừa xong thì Sếp mở ô khác: chỉ báo, không nhảy đè lên
         if (r.doc) return review(r);
         const u = U(), box = u.sheet(r.title); view = { id, box };
         box.insertAdjacentHTML('beforeend', `<p data-rec="${escapeHTML(id)}" aria-live="polite" style="font-weight:700"></p><p>${r.dur ? `Dài ${Math.max(1, Math.round(r.dur / 60))} phút. ` : ''}Sếp cứ đóng bảng này làm việc khác, xong em báo. Giữ app mở thì nhanh hơn; lỡ tắt, lần mở sau em làm tiếp.</p>`); paint(r);

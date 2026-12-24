@@ -92,7 +92,7 @@
 
     function isPushTarget(coll, rec) {
         if (rec.gext) return false;
-        if (coll === 'events') return !!(rec.date && rec.time);
+        if (coll === 'events') return !!(rec.date && (rec.time || rec.allDay));
         if (coll === 'tasks') return !!rec.dueDate && rec.status !== 'done';
         if (coll === 'delegations') return settings.gcalDelegations !== false && !!rec.dueDate && rec.status !== 'done';
         return false;
@@ -351,6 +351,16 @@
             extendedProperties: { private: { thukyId: key, app: 'thuky' } },
             reminders: { useDefault: false, overrides: [] }
         };
+        if (coll === 'events' && rec.allDay) {   // Google tính ngày kết thúc là ngày hôm sau; nhắc 20:00 tối hôm trước
+            const [y, m, d] = Core.lastDay(rec).split('-').map(Number), end = new Date(y, m - 1, d + 1);
+            return {
+                ...common,
+                summary: t3 ? (alias || `Lịch #${shortId(rec.id)}`) : rec.title,
+                location: t3 ? '' : (rec.location || ''),
+                start: { date: rec.date }, end: { date: `${end.getFullYear()}-${pad2(end.getMonth() + 1)}-${pad2(end.getDate())}` },
+                reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 240 }] }
+            };
+        }
         if (coll === 'events') {
             const dur = Math.max(15, parseInt(rec.duration, 10) || 60);
             return {
