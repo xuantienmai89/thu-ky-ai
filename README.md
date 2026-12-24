@@ -4,6 +4,12 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.6
+- **Hỏi đáp với tài liệu, kiểu NotebookLM** (`js/doctalk.js`): mở một tài liệu trong 📚 Kho, bật **Cho AI đọc tài liệu này**. Từ đó hỏi trong khung chat thì AI đọc các đoạn sát nhất rồi trả lời bằng lời, mỗi ý kèm số nguồn; bấm vào nguồn thì mở đúng đoạn. Hỏi nối tiếp được ("thế còn cá nhân thì sao").
+- Trong khung tài liệu có ô **Hỏi tài liệu này** và nút **Tóm tắt** kèm ba câu gợi ý. Tài liệu ngắn (khoảng 20 trang) thì AI đọc cả bài, nên hỏi khác chữ vẫn ra.
+- **Máy soi lại câu trả lời**: nguồn không có thật thì bỏ, con số không thấy trong đoạn trích thì cảnh báo. AI thấy không đủ căn cứ, AI bận hoặc mất mạng thì hiện nguyên văn như trước.
+- **Mặc định tắt cho từng tài liệu.** Chưa bật thì tài liệu không rời máy. Đã bật thì các đoạn liên quan gửi tới AI đang dùng; với khóa Gemini miễn phí, Google có thể dùng nội dung đó để cải thiện dịch vụ, nên đừng bật với văn bản nội bộ. Câu hỏi có tên khách hàng hoặc số tiền lớn thì không tự gửi.
+
 ## Có gì mới ở v8.5
 - **Kho tri thức hiểu cách nói thường ngày** (`js/know.js`), không cần hỏi đúng chữ trong văn bản. Có hai lớp:
   - Trên máy, không cần mạng: bảng khoảng 35 nhóm cách nói cùng ý, như "để lại bao nhiêu tiền" là ký quỹ, "trả sớm" là trả nợ trước hạn, "ai ký" là thẩm quyền.

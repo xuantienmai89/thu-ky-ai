@@ -161,7 +161,7 @@
     // ---------- Đọc thành tiếng ----------
     function speakable(text) {
         return String(text || '')
-            .replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/https?:\/\/\S+/g, '')
+            .replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/\s*\[\d{1,2}\]/g, '').replace(/\*\*Nguồn trong kho:[^\n]*/g, '')
             .replace(/\p{Extended_Pictographic}|\uFE0F/gu, '').replace(/→/g, ' chuyển sang ')
             .replace(/^\s*(?:[-•]|\d+[.)])\s+/gm, '').replace(/[*#_`>|“”"]/g, '')
             .replace(/(?<!\d)(\d{1,2}):(\d{2})(?!\d)/g, (m, h, p) => `${+h} giờ${+p ? ' ' + +p : ''}`)

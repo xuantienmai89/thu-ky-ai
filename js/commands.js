@@ -397,7 +397,9 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         }
         const u = Local.understand(text, localCtx()), r = u && runLocal(u, text);
         if (!r) {   // không phải lệnh: hỏi trong phạm vi kho tri thức thì lấy ở đó, khỏi gọi AI
+            const nx = !u && ThuKyDocTalk.next(text); if (nx) { say(text); return nx(); }
             const k = !u && ThuKyKnow.answer(text); if (!k) return false;
+            if (k.digest) { say(text); return k.digest(); }
             if (k.ask) expect(k.ask); say(text); appendChatMessage('ai', k.reply, [], true, null, { local: true, ask: k.ask, priv: k.priv }); return true;
         }
         say(text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask, redo: text });
