@@ -14,7 +14,7 @@
     const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])', rx = (s, f = 'iu') => new RegExp(s, f), ME = '(?:anh|tôi|mình|sếp)', up = s => s.charAt(0).toUpperCase() + s.slice(1);
     const plus = (ctx, n) => { const t = mins(ctx.now) + n; return { date: Local.addDays(ctx.today, Math.floor(t / 1440)), time: hhmm(t % 1440) }; };
     const CALL = rx(`^(?:(?:em|orion|thư ký)(?: ơi)?,? )+`), END = rx(`(?:,? (?:nhé|nha|đi|giúp ${ME}|cho ${ME}|em|với|ạ|nữa))+$`);
-    const THIS = /^(?:(?:cai |viec |cuoc |lich )?(?:nay|do|day|ay)|no|viec|lai|sau|anh|toi|minh|sep|cho anh|nua| )*$/;
+    const THIS = /^(?:(?:cai |viec |cuoc |lich )?(?:nay|do|day|ay)|no|di|viec|lai|sau|anh|toi|minh|sep|cho anh|nua| )*$/;
     const PART = { sáng: '08:30', trưa: '12:00', chiều: '14:00', tối: '20:00' };
 
     /** Lúc nhắc lại, từ phần câu còn lại. {date, time, rest}; null = không hiểu */
@@ -30,7 +30,7 @@
     const clean = s => nfc(s).replace(/^(?:để|thì|là|về|cho|việc|vụ|chuyện|cái|vào|lúc|,|hãy|nhớ)+ /iu, '').replace(rx(`^(?:cho )?${ME} `), '').replace(rx(`^(?:để|thì|là|về|việc|vụ|chuyện|cái|phải) `), '').replace(END, '').replace(/^[ ,]+|[ ,]+$/g, '').trim();
     /** ctx.recent: vừa có lời nhắc, nên "10 phút nữa" hay "để chiều" là trả lời cho lời nhắc đó */
     function snoozeAsk(text, ctx) {
-        let s = Local.digits(nfc(text)).replace(CALL, '').replace(/[.!]+$/, '').replace(rx(`(?:,? (?:nhé|nha|ạ|giúp ${ME}|em))+$`), ''), m = s.match(rx(`^(?:(.+?),? )?(?:nhắc|báo|kêu|gọi)(?: ${ME})? lại(?: (?:cho )?${ME})?(?: (.+))?$`)), sure = !!m;
+        let s = Local.digits(nfc(text)).replace(CALL, '').replace(/[.!]+$/, '').replace(rx(`^(?:để )?(?:lát|tí|chút|xíu)(?: nữa)?(?=,? (?:thì )?(?:nhắc|báo|gọi))`), 'lát nữa').replace(rx(`(?:,? (?:nhé|nha|ạ|giúp ${ME}|em))+$`), ''), m = s.match(rx(`^(?:(.+?),? )?(?:nhắc|báo|kêu|gọi)(?: ${ME})? lại(?: (?:cho )?${ME})?(?: (.+))?$`)), sure = !!m;
         if (m) s = `${m[1] || ''} ${m[2] || ''}`; else if (ctx.recent && (m = s.match(rx(`^(?:nhắc(?: ${ME})? sau|để (?:sau|lát|tí|chút)(?: nữa)?|lát nữa|chưa|bận rồi|đang bận)(?: (?:đi|nhé|em|ạ))*$`)))) return { do: 'snooze', ...plus(ctx, 10), what: '' };
         else if (ctx.recent && (m = s.match(rx(`^(?:hoãn|lùi|để|thêm)(?: lại)?(?: (?:đến|tới|sang))? (.+)$`)) || ctx.recent && rx(`^\\d{1,3} (?:phút|tiếng)(?: rưỡi)?(?: nữa)?$`).test(s))) s = Array.isArray(m) ? m[1] : s; else return null;
         s = nfc(s).replace(rx(`(\\d{1,3} (?:phút|tiếng)(?: rưỡi)?)(?: sau)?(?! nữa)${E}`), '$1 nữa').replace(/sau (\d)/iu, '$1'); const w = moment(s, ctx); if (!w) return null;
@@ -57,7 +57,7 @@
     }
     /** "thứ sáu nhắc Lan nộp báo cáo": ngày hẹn hỏi lại người khác */
     function followAsk(text, ctx) {
-        const s = nfc(text).replace(CALL, '').replace(/[.!?]+$/, ''), m = s.match(rx(`^(?:(.+?),? )?(?:em )?(?:nhớ )?nhắc (?:anh nhắc |tôi nhắc )?((?!${ME} )\\S.*)$`)); if (!m) return null;
+        const s = nfc(text).replace(CALL, '').replace(/[.!?]+$/, ''), m = s.match(rx(`^(?:(.+?),? )?(?:em )?(?:nhớ )?(?:nhắc (?:${ME} (?:nhắc|hỏi(?: lại)?|giục) )?|hỏi lại )((?!${ME} )\\S.*)$`)); if (!m) return null;
         const p = whoAt(m[2], ctx.people || []); if (!p || !p.rest) return null; if (rx(`^(?:tuổi|số|quê|địa chỉ|rồi|chưa)${E}`).test(p.rest)) return null;
         const w = Local.when(`${m[1] || ''} ${p.rest}`, ctx); if (w.bad || !w.date && !w.time || m[1] && Local.when(m[1], ctx).rest || w.dur) return null; const what = clean(w.rest); if (fold(what).split(' ').length < 2) return null;
         const time = w.time || PART[w.part] || '08:30', date = w.date || (time > ctx.now ? ctx.today : Local.addDays(ctx.today, 1)); return date === ctx.today && time <= ctx.now ? null : { do: 'follow', who: p.name, what, date, time };
@@ -66,24 +66,38 @@
     const doneAsk = (text, ctx) => ctx.recent && /^(?:da |roi |ok |u |vang |anh |toi )*(?:lam |da )*(?:xong|lam|goi|nop|gui|ky|uong|roi)(?: (?:roi|xong|em|nhe|a|do|day))*$/.test(fold(text)) && fold(text) !== 'lam' ? { do: 'done' } : null;
     /** "việc nào sắp đến hạn", "tuần này có hạn gì", "mai có gì gấp" */
     function dueAsk(text, ctx) {
-        const f = ` ${fold(text)} `, hot = / (?:gap|khan|can ke)(?: nhat| nhut)? /.test(f), han = / (?:den|toi|sap|gan|het) han | han (?:chot |cuoi )?(?:gi|nao|la gi) | (?:co|nhung|cac) han /.test(f); if (!hot && !han || !/ (?:nao|gi|khong|nhung|cac|xem|liet ke) /.test(f) || / qua han | (?:nhac|dat|ghi|them|giao|khach|vay|no|hop dong|thu tuc) /.test(f)) return null;
+        const f = ` ${fold(text)} `, hot = / (?:gap|khan|can ke|(?:can|dang) (?:chu y|de y|luu y)|quan trong)(?: nhat| nhut)? /.test(f), han = / (?:den|toi|sap|gan|het) han | han (?:chot |cuoi )?(?:gi|nao|la gi) | (?:co|nhung|cac) han | viec (?:gi|nao)(?: con)?(?: chua (?:xong|lam)| con lai) | con (?:nhung )?viec (?:gi|nao) (?:hom nay|phai lam) | viec (?:gi|nao) (?:phai|can) (?:xong|nop|hoan thanh) /.test(f); if (!hot && !han || !/ (?:nao|gi|khong|nhung|cac|xem|liet ke) /.test(f) || / qua han | hop | (?:nhac|dat|ghi|them|giao|khach|vay|no(?! viec)|hop dong|thu tuc|tin|tin tuc|bao|thi truong|bien ban|tai lieu|file) /.test(f)) return null;
         const wd = new Date(ctx.today + 'T12:00:00').getDay() || 7, A = Local.addDays; let from = ctx.today, to = A(ctx.today, 7), name = '7 ngày tới';
         if (/ tuan nay /.test(f)) { to = A(ctx.today, 7 - wd); name = 'tuần này'; } else if (/ tuan (?:sau|toi) /.test(f)) { from = A(ctx.today, 8 - wd); to = A(ctx.today, 14 - wd); name = 'tuần sau'; }
         else { const w = Local.when(nfc(text).replace(/[?.!]+$/, '').replace(/(?:khi|lúc|hôm|ngày) nào/giu, ' '), ctx); if (w.bad || w.time) return null; if (w.date) { from = to = w.date; name = ''; } else if (hot) { to = A(ctx.today, 2); name = 'mấy ngày tới'; } }
         return { do: 'due', from, to, name, hot };
     }
+    /** "nhắc anh trước hạn 3 ngày việc nộp báo cáo" */
+    function beforeAsk(text) {
+        const s = Local.digits(nfc(text)).replace(CALL, '').replace(/[.!]+$/, ''); if (!rx(`${B}nhắc${E}`).test(s)) return null;
+        const m = s.match(rx(`${B}trước(?: khi (?:đến|tới))?(?: hạn)? (\\d{1,2}) (ngày|tiếng|giờ|phút|tuần)${E}`)) || s.match(rx(`${B}trước(?: khi (?:đến|tới))? hạn(?=.*?(\\d{1,2}) (ngày|tiếng|giờ|phút|tuần)${E})`)); if (!m || !rx(`${B}hạn${E}`).test(s)) return null;
+        const u = m[2].toLowerCase(), n = +m[1] * { ngày: 1440, tuần: 10080, tiếng: 60, giờ: 60, phút: 1 }[u]; if (!n || n > 43200) return null;
+        const what = clean(s.replace(m[0], ' ').replace(rx(`${B}(\\d{1,2}) (ngày|tiếng|giờ|phút|tuần)${E}`), ' ').replace(rx(`${B}(?:nhắc(?: (?:cho )?${ME})?|hạn(?: chót)?|của)${E}`, 'giu'), ' ')); return { do: 'before', lead: n, what: THIS.test(fold(what) + ' ') ? '' : what };
+    }
+    /** "nhắc Lan nộp báo cáo" (không hẹn giờ): soạn tin ngay. "báo anh khi Lan nộp báo cáo": app không tự biết được */
+    function askOther(text, ctx) {
+        const s = nfc(text).replace(CALL, '').replace(/[.!?]+$/, '').replace(END, ''), w = s.match(rx(`^(?:nhắc|báo|nói)(?: (?:cho )?${ME})? (?:khi|lúc|nếu)(?: nào)? (.+)$`)); let p;
+        if (w) { p = whoAt(w[1], ctx.people || []); return p?.rest && !Local.when(p.rest, ctx).time ? { do: 'watch', who: p.name, what: clean(p.rest.replace(rx(`^(?:(?:đã|mà|đến|có) )+`), '').replace(/ (?:xong|rồi|xong rồi)$/iu, '')) } : null; }
+        const m = s.match(rx(`^(?:em )?(?:nhắc|giục|đôn đốc) (?!${ME} )(\\S.*)$`)); if (!m || !(p = whoAt(m[1], ctx.people || [])) || !p.rest) return null; const q = Local.when(p.rest, ctx);
+        return q.bad || q.date || q.time || rx(`^(?:tuổi|số|quê|địa chỉ|rồi|chưa|lại|về)${E}`).test(p.rest) || fold(p.rest).split(' ').length < 2 ? null : { do: 'urge', who: p.name, what: clean(p.rest) };
+    }
     const listAsk = (text, ctx) => {
         const f = ` ${fold(text)} `; if (!/ nhac (?:anh |toi |minh |sep )?(?:nhung |cac )?(?:gi|viec gi|cai gi|viec nao|luc nao|may gio|nhung gi) | (?:co|con) (?:gi |nhung )?(?:loi )?nhac (?:nao|gi|khong) /.test(f) || / (?:da|vua|lai) nhac | nhac lai /.test(f)) return null;
         const w = Local.when(nfc(text).replace(/[?.!]+$/, '').replace(rx(`${B}(?:khi|lúc|hôm) nào${E}`, 'giu'), ' '), ctx); return w.bad || w.time ? null : { do: 'list', date: w.date || ctx.today };
     };
-    const understand = (text, ctx) => nfc(text).split(' ').length > 26 ? null : loopAsk(text, ctx) || stopAsk(text) || snoozeAsk(text, ctx) || doneAsk(text, ctx) || followAsk(text, ctx) || listAsk(text, ctx) || dueAsk(text, ctx);
+    const understand = (text, ctx) => nfc(text).split(' ').length > 26 ? null : loopAsk(text, ctx) || stopAsk(text) || beforeAsk(text) || snoozeAsk(text, ctx) || doneAsk(text, ctx) || followAsk(text, ctx) || askOther(text, ctx) || listAsk(text, ctx) || dueAsk(text, ctx);
     const SKIP = new Set('viec cuoc lich buoi cai vu chuyen cho anh toi minh sep nay do ay nhe em di va'.split(' '));
     /** Các mục khớp mọi chữ trong lời nói */
     function match(what, { tasks = [], delegations = [], events = [], now }) {
         const ws = fold(what).split(' ').filter(w => w && !SKIP.has(w)); if (!ws.length) return []; const has = r => { const h = ` ${fold(`${r.title} ${r.assignee || ''} ${r.promisedTo || ''}`)} `; return ws.every(w => h.includes(` ${w} `)); };
         return [...tasks.filter(t => t.status !== 'done' && has(t)).map(r => ({ k: 'T', r })), ...delegations.filter(d => d.status !== 'done' && has(d)).map(r => ({ k: 'D', r })), ...events.filter(e => !e.gext && !e.allDay && e.time && `${e.date}T${e.time}` > now && has(e)).map(r => ({ k: 'E', r }))];
     }
-    const calc = { snoozeAsk, loopAsk, stopAsk, followAsk, doneAsk, dueAsk, listAsk, understand, match, moment };
+    const calc = { snoozeAsk, loopAsk, stopAsk, followAsk, doneAsk, dueAsk, listAsk, beforeAsk, askOther, understand, match, moment };
     if (node) { module.exports = calc; return; }
 
     // ---------- Từ đây dùng dữ liệu và giao diện của app ----------
@@ -132,6 +146,21 @@
         if (d) return { ...does(() => { d.snooze = `${a.date}T${a.time}`; return [`🔔 ${when}: hỏi lại @${d.assignee} "${title(d)}"`]; }, `Dạ, ${when} em nhắc Sếp hỏi ${a.who} về "${title(d)}" ạ.${far()}`), tools: [now] };
         const r = C().apply([{ type: 'create_task', title: `Nhắc ${a.who} ${a.what}`, dueDate: a.date, deadline: a.time, category: 'Nội bộ', priority: 'medium' }], '', {}); return { reply: `Dạ, ${when} em nhắc Sếp để nhắc ${a.who} ${a.what} ạ.${far()}`, badges: r.badges, txId: r.txId };
     }
+    /** Việc đang chờ người này, khớp lời nói */
+    const waiting = (who, what) => { const ws = fold(nfc(what).replace(rx(`^(?:(?:nộp|gửi|làm|hoàn thành|hoàn thiện|trình|trả|soạn|gọi|xong|cho|${ME}|lại) )+`), '')).split(' ').filter(Boolean), l = delegations.filter(d => d.status !== 'done' && d.assignee === who && ws.length && ws.every(w => ` ${fold(d.title)} `.includes(` ${w} `))); return l.length === 1 ? l[0] : null; };
+    function urge(a) {
+        if (waiting(a.who, a.what)) { root.ThuKyVoice.end(); P().chase(a.who); return { opened: true }; } const c = contacts.find(x => x.name === a.who) || {}, you = c.callAs || a.who, me = c.callMe || 'mình';
+        root.ThuKySched.letter(`Nhắc ${a.who}`, `Chào ${you}, ${me} nhắc ${you} ${a.what} nhé. Khi nào xong ${you} báo ${me} một tiếng.`, c.phone); return { opened: true };
+    }
+    function watch(a) {
+        const d = waiting(a.who, a.what), at = d && d.dueDate > todayISO ? { date: d.dueDate, time: '08:30' } : nowHM() < '16:00' ? { date: todayISO, time: '16:30' } : { date: Local.addDays(todayISO, 1), time: '08:30' }, when = `${at.time} ${day(at.date)}`;
+        return { reply: `Dạ, em không tự biết lúc ${a.who} ${a.what}${d ? '' : ', và em cũng chưa thấy việc này trong sổ giao việc'}. Em nhắc Sếp hỏi ${a.who} lúc ${when} nhé?`, ask: { voice: true, say: '', options: [{ label: `Nhắc lúc ${when}`, yes: true, run: () => { const r = follow({ ...a, ...at }); post(r.reply, r); } }, { label: `Soạn tin hỏi ${a.who} ngay`, run: () => urge(a) }] } };
+    }
+    function before(x, lead) {
+        const r = find(x), t = Core.timeInText(r.deadline || ''), day1 = lead % 1440 === 0; if (!r.dueDate) return { reply: `Dạ, "${title(r)}" chưa có hạn. Sếp nói hạn ngày nào để em nhắc trước ạ?` };
+        const d = new Date(Date.parse(`${r.dueDate}T${day1 ? '08:30' : t || '17:00'}:00`) - lead * 6e4), at = { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
+        if (d <= Date.now()) return { reply: `Dạ, "${title(r)}" hạn ${day(r.dueDate)}, mốc nhắc trước đó đã qua rồi. Sếp muốn em nhắc lúc nào ạ?` }; return snooze(x, at);
+    }
     function due(a) {
         const open = r => r.status !== 'done' && r.dueDate, inIt = r => r.dueDate >= a.from && r.dueDate <= a.to || a.from === todayISO && r.dueDate < todayISO || a.hot && r.priority === 'high' && r.dueDate <= Local.addDays(a.to, 3), by = (x, y) => x.dueDate.localeCompare(y.dueDate), t = tasks.filter(r => open(r) && inIt(r)).sort(by), d = delegations.filter(r => open(r) && inIt(r)).sort(by), name = a.name || day(a.from);
         const line = r => `${r.dueDate < todayISO ? `quá hạn từ ${fmtDateVN(r.dueDate)}` : `hạn ${day(r.dueDate)}`}${Core.timeInText(r.deadline || '') ? ' ' + Core.timeInText(r.deadline) : ''}`; if (!t.length && !d.length) return { reply: `Dạ ${name} không có việc nào ${a.hot ? 'gấp' : 'đến hạn'} ạ.` };
@@ -141,7 +170,7 @@
         const from = a.date === todayISO ? Date.now() : Date.parse(a.date + 'T00:00:00'), l = Rem.upcoming({ events: meetings(), tasks, delegations, from, to: Date.parse(a.date + 'T23:59:59'), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: Rem.nagAfter(settings.nagMin) });
         if (!l.length) return { reply: `Dạ ${day(a.date)} em không còn lời nhắc nào ạ.` }; return { reply: `${up(day(a.date))} em sẽ nhắc Sếp:\n${l.slice(0, 14).map(x => `- ${x.time} ${x.text}`).join('\n')}${l.length > 14 ? `\n- và ${l.length - 14} lần nữa` : ''}` };
     }
-    const run = a => a && ({ snooze: () => pick(a.what, ['T', 'D', 'E'], x => snooze(x, a), 'Sếp muốn em nhắc lại'), loop: () => loop(a), stop: () => stop(a), done: () => done(recent()), follow: () => follow(a), due: () => due(a), list: () => list(a) })[a.do]();
+    const run = a => a && ({ snooze: () => pick(a.what, ['T', 'D', 'E'], x => snooze(x, a), 'Sếp muốn em nhắc lại'), loop: () => loop(a), stop: () => stop(a), done: () => done(recent()), follow: () => follow(a), due: () => due(a), urge: () => urge(a), watch: () => watch(a), before: () => pick(a.what, ['T', 'D'], x => before(x, a.lead), 'Sếp muốn em nhắc trước hạn'), list: () => list(a) })[a.do]();
     const handleLocal = (f, text) => run(understand(text, ctxNow()));
     /** AI hiểu câu và gọi tool */
     function fromAI(t) {

@@ -4,6 +4,26 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.7
+Ba phần dưới đây hiểu câu nói và chạy ngay trên máy, không gọi AI, mất mạng vẫn dùng được. Câu lạ thì vẫn chuyển cho AI như trước.
+- **Xếp lịch** (`js/sched.js`)
+  - *Tìm giờ trống nhiều ngày*: "tìm 3 khung giờ tuần sau gặp Minh 1 tiếng", bấm số để đặt, hoặc soạn luôn tin gửi các khung giờ cho người ta chọn.
+  - *Xếp việc vào lịch*: "xếp việc vào lịch tuần này". Việc gần hạn xếp trước, chen quanh cuộc họp. Có họp mới chèn vào thì ô làm việc tự dời và báo; việc xong thì ô tự bỏ.
+  - *Dời, hủy cả loạt*: "lùi hết lịch chiều nay 30 phút", "chuyển hết họp ngày mai sang thứ hai". Luôn hỏi trước khi làm, có Hoàn tác.
+  - *Giữ giờ*: "giữ chiều thứ sáu không họp", "thêm 15 phút nghỉ giữa các cuộc họp". Đặt vào giờ đã giữ thì báo, không chặn. "Tuần này anh họp bao nhiêu tiếng" để xem tải.
+- **Nhắc việc** (`js/nudge.js`)
+  - Nút và câu **nhắc lại sau** ("lát nhắc lại", "3 giờ chiều nhắc lại"); **nhắc tới khi xong** ("cứ 30 phút nhắc anh ký hồ sơ tới khi xong"); **nhắc trước hạn** ("nhắc trước hạn 3 ngày"). Nói "xong rồi" là đóng việc vừa nhắc.
+  - *Đôn đốc người khác*: "chiều mai hỏi lại Minh vụ hồ sơ", "nhắc Lan nộp báo cáo" (mở tin soạn sẵn). App không tự biết người kia đã xong chưa nên nói thật và hẹn giờ hỏi.
+  - Mở app thì báo bù những lần nhắc bị lỡ. Đã nối Google Calendar thì các mốc này có trên lịch Google; app đóng vẫn báo qua Google.
+- **Họp và biên bản** (`js/minutes.js`)
+  - **Ghi nhanh trong họp**: "ghi vào biên bản: chốt …", hoặc mở sổ họp, chọn Ý chính, Chốt, Giao việc, Còn treo. Họp xong bấm **Lập biên bản**: máy tự chia mục, nhận ra ai làm gì, hạn ngày nào.
+  - **📄 Xuất Word**: quốc hiệu, thành phần, kết luận, bảng phân công, chỗ ký; khổ A4, chữ Times New Roman 13. Trình bày theo cách ghi của Nghị định 30/2020, điền sẵn từ lịch và danh bạ, chỗ chưa biết để dòng chấm. Đơn vị, chủ trì, thư ký nhớ cho lần sau.
+  - **📨 Gửi kết quả họp**: tin chung cho cả nhóm, tin riêng cho từng người chỉ có việc của họ.
+  - **Hỏi lại cuộc họp**: "họp hôm qua giao Lan việc gì", "tháng này họp chốt những gì", "Lan nói gì về hạn mức" (có nút nghe đúng đoạn nếu họp có ghi âm).
+  - **Trước họp**: "soạn chương trình họp giao ban" tự lấy việc và vấn đề còn treo kỳ trước; "mời Lan và Minh họp 9 giờ sáng mai" vừa đặt lịch vừa soạn lời mời.
+- Ô giữ giờ làm việc không còn bị đếm là cuộc họp trong bản tin sáng và báo cáo.
+- Không làm được: app web bị đóng thì không tự nhắc (cần Google Calendar); tin nhắn chỉ soạn sẵn, Sếp bấm gửi; biên bản cần người soát trước khi ký.
+
 ## Có gì mới ở v8.6
 - **Hỏi đáp với tài liệu, kiểu NotebookLM** (`js/doctalk.js`): mở một tài liệu trong 📚 Kho, bật **Cho AI đọc tài liệu này**. Từ đó hỏi trong khung chat thì AI đọc các đoạn sát nhất rồi trả lời bằng lời, mỗi ý kèm số nguồn; bấm vào nguồn thì mở đúng đoạn. Hỏi nối tiếp được ("thế còn cá nhân thì sao").
 - Trong khung tài liệu có ô **Hỏi tài liệu này** và nút **Tóm tắt** kèm ba câu gợi ý. Tài liệu ngắn (khoảng 20 trang) thì AI đọc cả bài, nên hỏi khác chữ vẫn ra.

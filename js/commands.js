@@ -336,7 +336,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const del = delegations.filter(d => d.status !== 'done' && (d.dueDate === day || (!offset && d.dueDate < todayISO)));
         const out = [], all = ThuKyDayCal.line(day), look = lookOn(day);
         if (all) out.push(`**Cả ngày:** ${all}`);
-        if (ev.length) out.push(`**${ev.length} lịch họp**`, ...ev.map(e => `- ${e.time} ${title(e)}`));
+        const own = ev.filter(e => e.work), met = ev.filter(e => !e.work); if (met.length) out.push(`**${met.length} lịch họp**`, ...met.map(e => `- ${e.time} ${title(e)}`)); if (own.length) out.push('**Giờ đã giữ để làm việc**', ...own.map(e => `- ${e.time} ${title(e).replace(/^Làm: /, '')}`));
         if (news.length) out.push('**Tin cần theo dõi**', ...news.map(e => `- ${e.time} ${title(e)}`));
         if (late.length) out.push(`**${late.length} việc quá hạn**`, ...late.slice(0, 5).map(t => `- ${title(t)}`));
         if (due.length) out.push(`**${due.length} việc đến hạn**`, ...due.map(t => `- ${title(t)}`));

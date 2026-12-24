@@ -19,7 +19,7 @@ test('hỏi hạn, hỏi việc gấp, hỏi còn nhắc gì', () => {
     assert.deepEqual(d('hôm nay còn nhắc gì nữa').slice(0, 2), ['list', '2026-12-23']); assert.deepEqual(d('mai em nhắc anh những gì').slice(0, 2), ['list', '2026-12-24']);
 });
 test('không giành câu của phần khác', () => {
-    for (const t of ['nhắc anh 3 giờ gọi Lan', 'nhắc Lan', 'nhắc lại nội dung họp hôm qua', 'nhắc anh trước 10 phút', 'mai 9h họp với Lan', 'việc nào quá hạn', '10 phút nữa nhắc anh tắt bếp', 'mỗi sáng thứ hai nhắc anh gửi báo cáo tuần', 'giao Lan làm báo cáo thứ sáu nộp', 'khách hàng nào nợ đến hạn tháng này', 'em nhắc lại giúp anh câu vừa rồi', 'nhắc Lan nộp báo cáo', 'lùi họp 30 phút', 'để chiều họp với Lan', 'hạn mức tín dụng của khách A là gì', 'soạn tin nhắc Lan nộp báo cáo thứ sáu']) assert.equal(u(t), null, t);
+    for (const t of ['nhắc anh 3 giờ gọi Lan', 'nhắc Lan', 'nhắc lại nội dung họp hôm qua', 'nhắc anh trước 10 phút', 'mai 9h họp với Lan', 'việc nào quá hạn', '10 phút nữa nhắc anh tắt bếp', 'mỗi sáng thứ hai nhắc anh gửi báo cáo tuần', 'giao Lan làm báo cáo thứ sáu nộp', 'khách hàng nào nợ đến hạn tháng này', 'em nhắc lại giúp anh câu vừa rồi', 'lùi họp 30 phút', 'để chiều họp với Lan', 'hạn mức tín dụng của khách A là gì', 'soạn tin nhắc Lan nộp báo cáo thứ sáu']) assert.equal(u(t), null, t);
 });
 test('từ chỉ buổi quen dùng ở công sở', () => {
     const l = t => { const a = L.understand(t, c)?.act; return a && `${(a.dueDate || a.date).slice(8)} ${a.deadline || a.time || ''}`.trim() + ' ' + a.title; };
@@ -47,4 +47,8 @@ test('danh sách sẽ nhắc trong ngày: đúng thứ tự, có cả việc gia
 test('tìm việc theo tên: đủ mọi chữ, bỏ việc xong và lịch đã qua', () => {
     const d = { tasks: [{ id: 1, title: 'Gọi khách Hải Phát', status: 'todo' }, { id: 2, title: 'Gọi khách', status: 'done' }], delegations: [{ id: 3, title: 'Tờ trình Hải Phát', assignee: 'Lan', status: 'waiting' }], events: [{ id: 4, title: 'Họp Hải Phát', date: '2026-12-22', time: '09:00' }], now: '2026-12-23T09:10' };
     assert.deepEqual(N.match('gọi khách', d).map(x => x.r.id), [1]); assert.deepEqual(N.match('hải phát', d).map(x => x.r.id), [1, 3]); assert.deepEqual(N.match('việc này', d), []);
+});
+test('nhắc trước hạn, nhắc người khác, báo khi họ xong', () => {
+    assert.deepEqual(u('nhắc anh trước hạn 3 ngày việc nộp báo cáo'), { do: 'before', lead: 4320, what: 'nộp báo cáo' }); assert.deepEqual(u('nhắc trước hạn nộp báo cáo 1 tuần'), { do: 'before', lead: 10080, what: 'nộp báo cáo' }); assert.equal(u('nhắc Lan nộp báo cáo').do, 'urge'); assert.equal(u('nhắc anh khi nào Lan nộp báo cáo').do, 'watch'); assert.equal(u('chiều mai hỏi lại Lan vụ khách mới').do, 'follow');
+    for (const t of ['nhắc anh gọi Lan trước 5 giờ', 'trước hạn 3 ngày thì làm gì', 'nhắc Lan', 'có tin gì quan trọng không', 'nên nhắc nợ khách thế nào cho khéo']) assert.equal(u(t), null, t);
 });

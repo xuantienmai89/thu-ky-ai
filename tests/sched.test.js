@@ -43,3 +43,10 @@ test('trễ giờ: lùi dây chuyền vừa đủ, chỗ hở thì thôi', () =>
     const l = [E('a', '2026-12-23', '10:00', 60), E('b', '2026-12-23', '11:00', 30), E('c', '2026-12-23', '15:00', 60)], r = S.shiftBy(l, 30, true); assert.deepEqual(r.map(x => [x.e.id, x.time]), [['a', '10:30'], ['b', '11:30']]);
     assert.deepEqual(S.shiftBy(l, 30, false).map(x => x.time), ['10:30', '11:30', '15:30'], 'nói "lùi tất cả" thì lùi cả cuộc 15:00');
 });
+test('nghỉ giữa hai cuộc họp, giữ giờ hằng tuần, câu hỏi gần đây', () => {
+    const S = require('../js/sched.js'), c = { today: '2026-12-23', now: '09:10', people: ['Lan', 'Minh'] }, q = t => S.understand(t, c);
+    assert.deepEqual(q('thêm 15 phút nghỉ giữa các cuộc họp'), { do: 'rest', minutes: 15 }); assert.deepEqual(q('không cần nghỉ giữa các cuộc họp'), { do: 'rest', minutes: 0 });
+    for (const t of ['chiều thứ sáu hàng tuần không họp', 'thứ sáu hàng tuần đừng xếp họp buổi chiều']) assert.deepEqual([q(t).rule.wd, q(t).rule.from, q(t).rule.text], [5, '12:00', 'mọi chiều thứ Sáu'], t);
+    assert.equal(q('thứ hai tuần sau đừng để ai hẹn anh buổi sáng').rule.date, '2026-12-28'); assert.equal(q('ngày nào tuần sau rảnh cả ngày').most, 'free'); assert.equal(q('mai anh có thể gặp Minh lúc mấy giờ').do, 'find'); assert.equal(q('mai anh có mấy cuộc họp').do, 'stats');
+    for (const t of ['thứ sáu này anh không họp với Lan', 'mỗi thứ hai không họp giao ban nữa', 'mai anh họp với Lan lúc mấy giờ']) assert.equal(q(t), null, t);
+});

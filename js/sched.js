@@ -152,7 +152,7 @@
     function scope(text, ctx) {
         let s = Local.digits(nfc(text)).replace(HALF, '30 phút'), r = { from: '', to: '', part: '', minutes: 0, time: '', named: false, wide: false, bad: false }, m; const w = wdOf(ctx.today) || 7, drop = x => { s = nfc(s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length)); };
         if ((m = s.match(DUR))) { r.minutes = m[2] === 'phút' ? +m[1] : +m[1] * 60 + (m[3] ? 30 : 0); drop(m); if (r.minutes < 5 || r.minutes > 600) r.bad = true; }
-        s = nfc(s.replace(rx(`${B}(?:vào )?(?:lúc|khi|giờ|hôm|ngày|buổi) nào${E}`, 'giu'), ' '));   // "lúc nào": js/local.js coi là ngày giờ chưa rõ
+        s = nfc(s.replace(rx(`${B}(?:vào )?(?:(?:lúc|khi|giờ|hôm|ngày|buổi) nào|(?:lúc |vào )?mấy giờ)${E}`, 'giu'), ' '));   // "lúc nào": js/local.js coi là ngày giờ chưa rõ
         if (!rx(`${B}(?:thứ (?:hai|ba|tư|năm|sáu|bảy|[2-7])|chủ nhật) tuần (?:sau|tới|này)${E}`).test(s)) for (const [re, fn] of SPANS) if ((m = s.match(re))) { [r.from, r.to] = fn(m, ctx.today, w); r.named = r.wide = true; drop(m); break; }
         const till = s.match(rx(`${B}(?:từ (?:nay|giờ|hôm nay) )?(?:trước|đến hết|đến|tới)(?: ngày)? (?=(?:thứ|chủ nhật|\\d{1,2} ?(?:/|tháng)|ngày|mai|cuối)${''})`)), q = Local.when(s, ctx);
         if (!q.bad && q.date && !r.named) { r.from = till ? ctx.today : q.date; r.to = q.date; r.named = true; r.wide = !!till && q.date > ctx.today; r.part = q.part; r.time = q.time; s = q.rest; if (!r.minutes) r.minutes = q.dur; }
@@ -168,9 +168,9 @@
     /** "tìm 3 khung giờ tuần sau gặp Minh 1 tiếng", "tuần sau lúc nào rảnh 1 tiếng để họp với Lan", "xếp buổi họp với Minh trong tuần sau" */
     function findAsk(text, ctx) {
         const s = Local.digits(nfc(text)).replace(/[?.!]+$/, ''), f = ` ${fold(s)} `;
-        const seek = / (?:khung gio|khoang trong|gio trong|lich trong|gio ranh|lich ranh|thoi gian (?:ranh|trong)|cho trong|slot) /.test(f) && / (?:tim|kiem|goi y|de xuat|chon|cho|xem|kiem tra|con|may|nao) /.test(f), when = / (?:luc|khi|gio|hom|ngay|buoi) nao /.test(f) && / (?:ranh|trong|tien) /.test(f) || / ranh /.test(f) && / (?:nao|khong) /.test(f);
+        const seek = / (?:khung gio|khoang trong|gio trong|lich trong|gio ranh|lich ranh|thoi gian (?:ranh|trong)|cho trong|slot) /.test(f) && / (?:tim|kiem|goi y|de xuat|chon|cho|xem|kiem tra|con|may|nao) /.test(f), when = / (?:luc|khi|gio|hom|ngay|buoi) nao /.test(f) && / (?:ranh|trong|tien) /.test(f) || / ranh /.test(f) && / (?:nao|khong) /.test(f) || / (?:co the|nen) (?:hop|gap|hen) .*(?:(?:luc|gio|hom|ngay|buoi|khi) nao|may gio) /.test(f), quiet = !/ (?:nhac|bao) /.test(f) && / (?:tim|kiem) (?:cho |giup )?(?:anh |toi |minh |sep )?(?:lay )?(?:khoang |tam |chung )?\d+ (?:tieng|phut) /.test(f);
         const book = s.match(rx(`^(?:.*?${B}(?:ơi|em|giúp|hãy),? )?(?:sắp xếp|xếp|sắp|đặt|lên|hẹn|bố trí|thu xếp|tìm giờ|chọn giờ)(?: (?:giúp|cho|hộ))?(?: (?:anh|tôi|mình|sếp))? (?:lịch |giờ |một |1 |buổi |cuộc )*(${MEET}${E}.*)$`));
-        if (!seek && !when && !book) return null; if (/ (?:em|ai|ho|no|lan|minh kia) (?:co )?ranh /.test(f) && !/ (?:anh|toi|minh|sep) /.test(f)) return null;
+        if (!seek && !when && !book && !quiet) return null; if (/ (?:em|ai|ho|no|lan|minh kia) (?:co )?ranh /.test(f) && !/ (?:anh|toi|minh|sep) /.test(f)) return null;
         let n = 3; const c = s.match(rx(`${B}(\\d|một|hai|ba|bốn|năm) (?:khung giờ|khoảng|giờ trống|giờ rảnh|lựa chọn|phương án|chỗ trống|slot)${E}`)); if (c) n = Math.max(1, Math.min(6, /\d/.test(c[1]) ? +c[1] : ['', 'một', 'hai', 'ba', 'bốn', 'năm'].indexOf(c[1].toLowerCase())));
         const r = scope(c ? s.replace(c[0], ' giờ trống ') : s, ctx); if (r.bad || r.time) return null;
         const p = r.rest.match(rx(`${B}(${MEET}${E}.*)$`)); let title = p ? p[1].replace(rx(`${B}(?:lúc|khi|giờ|hôm|ngày|buổi) nào.*$`), '').replace(rx(`${B}(?:anh |tôi |mình )?(?:có )?(?:rảnh|trống)${E}.*$`), '').replace(/ (?:trong|vào|cho|được|thì|để|nhé|đi|giúp|với|nha|ạ|là)$/iu, '').trim() : '';
@@ -178,13 +178,13 @@
         if (!book && !title && !r.minutes && !r.wide && !c && !/ (?:tim|kiem|goi y|de xuat|chon) /.test(f)) return null;   // "mai anh rảnh lúc nào": câu hỏi thường, js/local.js trả lời
         if (book && !r.wide && !(r.named && (seek || when))) return null;   // "đặt lịch họp với Minh mai": chỉ thiếu giờ, để app hỏi như trước
         if (!r.from) { r.from = ctx.today; r.to = addDays(ctx.today, 7); }
-        const said = !title && !p && !when && !seek; return said ? null : { do: 'find', n, from: r.from, to: r.to, part: r.part, minutes: r.minutes || 60, title: title ? up(title) : '', sure: !!r.minutes };
+        const said = !title && !p && !when && !seek && !quiet; return said ? null : { do: 'find', n, from: r.from, to: r.to, part: r.part, minutes: r.minutes || 60, title: title ? up(title) : '', sure: !!r.minutes };
     }
     /** "xếp việc tuần này vào lịch", "lên kế hoạch tuần sau", "sắp xếp lại ngày hôm nay" */
     function planAsk(text, ctx) {
-        const f = ` ${fold(text)} `; if (!/ (?:xep|sap|len ke hoach|len lich|chia|phan bo|toi uu) /.test(f) || / (?:hop|gap|hen) /.test(f)) return null;
+        const f = ` ${fold(text)} `.replace(/ hop ly /, ' '); if (!/ (?:xep|sap|len ke hoach|len lich|chia|phan bo|toi uu) /.test(f) || / (?:hop|gap|hen) /.test(f)) return null;
         const r = scope(text, ctx); if (r.bad || r.time || r.minutes) return null;
-        if (bare(r.rest, TALK + ' xep sap lai len ke hoach lich viec cong lam chia phan bo toi uu vao cac nhung het tat ca con dang mo ngay hom tuan trong hop ly khoa hoc gon can phai viec')) return null;
+        if (bare(r.rest, TALK + ' xep sap lai len ke hoach lich viec cong lam chia phan bo toi uu vao cac may nhung het tat ca con dang mo ngay hom tuan trong hop ly khoa hoc gon can phai viec cho')) return null;
         const again = / (?:lai|toi uu) /.test(f); if (!r.named && !/ viec /.test(f) && !/ (?:ke hoach|lich lam) /.test(f)) return null;
         const wd = wdOf(ctx.today) || 7; if (!r.from) { r.from = ctx.today; r.to = wd >= 4 ? addDays(ctx.today, 12 - wd) : addDays(ctx.today, 5 - wd); }
         return { do: 'plan', from: r.from, to: r.to, again };
@@ -194,8 +194,8 @@
     function shiftAsk(text, ctx) {
         const s = Local.digits(nfc(text)).replace(/[.!]+$/, '').replace(HALF, '30 phút').replace(rx(`^(?:(?:em|orion|thư ký)(?: ơi)?,? )?(?:giúp (?:anh|tôi) |cho (?:anh|tôi) )?`), ''); let m;
         const AFTER = '(?:còn lại|sau|sau đó|tiếp theo|phía sau|kế tiếp)';
-        if ((m = s.match(rx(`^(?:chắc |hôm nay )?(?:anh|tôi|mình|sếp) (?:(?:bị|sẽ|đang|phải|đến|tới|kẹt xe|họp) )*(?:trễ|muộn|chậm|kẹt|lố giờ)(?: thêm| khoảng| chừng| tầm)* (\\d{1,3}) (phút|tiếng)( rưỡi)?(?:,? (?:thì |nên |em )*(?:dời|lùi|đẩy|chuyển|hoãn)(?: ${ALL})?(?: ${EVN})?(?: ${AFTER})?(?: (?:lùi|lại|xuống|theo|đi|giúp|anh|nhé))*)?$`)))) return { do: 'shift', from: ctx.today, part: '', by: m[2] === 'phút' ? +m[1] : +m[1] * 60 + (m[3] ? 30 : 0), ripple: true, rest: true };
-        if (!(m = s.match(rx(`^(dời|lùi|đẩy|chuyển|hoãn|đổi|hủy|huỷ|xóa|xoá|bỏ) ${ALL}(?: ${ALL})* ${EVN}(?: (.*))?$`)))) return null;
+        if ((m = s.match(rx(`^(?:chắc |hôm nay )?(?:anh|tôi|mình|sếp) (?:(?:bị|sẽ|đang|phải|đến|tới|đi|vào|kẹt xe|họp) )*(?:trễ|muộn|chậm|kẹt|lố giờ)(?: thêm| khoảng| chừng| tầm)* (\\d{1,3}) (phút|tiếng)( rưỡi)?(?:,? (?:thì |nên |em )*(?:dời|lùi|đẩy|chuyển|hoãn)(?: ${ALL})?(?: ${EVN})?(?: ${AFTER})?(?: (?:lùi|lại|xuống|theo|đi|giúp|anh|nhé))*)?$`)))) return { do: 'shift', from: ctx.today, part: '', by: m[2] === 'phút' ? +m[1] : +m[1] * 60 + (m[3] ? 30 : 0), ripple: true, rest: true };
+        if (!(m = s.match(rx(`^(dời|dồn|lùi|đẩy|chuyển|hoãn|đổi|hủy|huỷ|xóa|xoá|bỏ) ${ALL}(?: ${ALL})* ${EVN}(?: (.*))?$`)))) return null;
         const kill = /^(?:hủy|huỷ|xóa|xoá|bỏ)$/iu.test(m[1]); let body = ` ${m[2] || ''} `, by = 0, to = '', week = false, x;
         if ((x = body.match(rx(`^(.*?)(?: (?:lùi|lại|thêm|xuống|muộn|chậm|trễ|sớm)(?: hơn| lại| thêm)?)* (\\d{1,3}) (phút|tiếng)( rưỡi)?(?: (?:sau|nữa|lại|nhé|đi))* $`)))) { by = (x[3] === 'phút' ? +x[2] : +x[2] * 60 + (x[4] ? 30 : 0)) * (/ sớm /iu.test(body) ? -1 : 1); body = x[1] + ' '; }
         else if ((x = body.match(rx(`^(.*?) (?:sang|qua|đến|tới|vào) (.+?)(?: (?:nhé|đi|giúp anh))* $`)))) { if (/^tuần (?:sau|tới)$/iu.test(x[2])) week = true; else { const q = Local.when(x[2], ctx); if (q.bad || !q.date || q.time || q.rest) return null; to = q.date; } body = x[1] + ' '; }
@@ -210,6 +210,9 @@
         if ((m = s.match(rx(`^(?:bỏ|thôi|hủy|huỷ|mở|ngừng) (?:giữ|chặn|khóa)(?: giờ| lịch| không họp)? (.+)$`))) || (m = s.match(rx(`^cho (?:họp|xếp họp|đặt họp) lại (.+)$`)))) { body = m[1]; off = true; }
         else if ((m = s.match(rx(`^(?:(?:hãy|nhớ|giúp anh|cho anh) )*(?:giữ|chừa|để trống|để|dành|chặn|khóa)(?: trống| riêng)? (.+?)(?: trống)?,? (?:không|đừng|khỏi)(?: (?:có|xếp|đặt|nhận|cho))*(?: lịch)? họp(?: gì| hành)*(?: (?:nhé|nha|em|hết|cả|đâu))*$`)))) body = m[1];
         else if ((m = s.match(rx(`^(?:đừng|không|khỏi|hạn chế)(?: (?:có|xếp|đặt|nhận|cho|để))*(?: lịch)? họp (?:cho (?:anh|tôi) )?(.+?)(?: (?:nhé|nha|em|nữa))*$`)))) body = m[1];
+        else if ((m = s.match(rx(`^((?:(?:buổi )?(?:sáng|trưa|chiều|tối) )?(?:thứ (?:hai|ba|tư|năm|sáu|bảy|\\d)|chủ nhật)(?: .+?)?|(?:mỗi|hằng|hàng|mọi) .+?|(?:sau|trước) \\d.+?),? (?:thì )?(?:đừng|không|khỏi)(?: (?:có|xếp|đặt|nhận|cho|để))*(?: lịch)? họp((?: buổi)?(?: (?:sáng|trưa|chiều|tối))?)(?: (?:nhé|nha|em|nữa))*$`))) && rx(`${B}(?:mỗi|hằng|hàng|mọi)${E}`).test(m[1])) body = `${m[2]} ${m[1]}`;
+        else if ((m = s.match(rx(`^(.+?),? (?:anh|tôi|mình|sếp) bận,? (?:thì )?(?:đừng|không|khỏi) (?:có |cho )?(?:xếp|đặt|nhận)(?: (?:gì|lịch|họp|cả|hết|vào|đó|nhé|nha|em))*$`)))) body = m[1];
+        else if ((m = s.match(rx(`^(.+?),? (?:thì )?(?:đừng|không|khỏi) (?:để|cho) ai (?:đặt lịch|xếp lịch|đặt|xếp|hẹn|họp|gặp)(?: (?:họp|gặp|lịch))*(?: (?:với |cho )?(?:anh|tôi|mình|sếp))?( .+?)?(?: (?:nhé|nha|em|nữa))*$`)))) body = `${m[2] || ''} ${m[1]}`;
         else if ((m = s.match(rx(`^(?:anh |tôi |mình )(?:không|chẳng)(?: muốn)? họp (.+?)(?: (?:nhé|nha|em|đâu|nữa))*$`))) && rx(`${B}(?:sau|trước|mỗi|hằng|hàng|mọi)${E}`).test(m[1])) body = m[1];
         else return null;
         const every = rx(`${B}(?:mỗi|hằng|hàng|mọi|các)(?: (?:tuần|ngày|thứ(?= (?:hai|ba|tư|năm|sáu|bảy|\\d)))| (?=sáng|trưa|chiều|tối|buổi))?|${B}(?:luôn|cố định|từ nay)${E}`, 'giu'), all = every.test(body); body = nfc(body.replace(every, x => /thứ$/iu.test(x) ? ' thứ ' : ' ')).replace(/\bcủa\b/giu, ' ');
@@ -227,12 +230,12 @@
     function blockAsk(text, ctx) {
         const s = Local.digits(nfc(text)).replace(/[.!]+$/, '').replace(HALF, '30 phút').replace(/^(?:em|orion)(?: ơi)?,? /iu, ''), m = s.match(rx(`^(?:chặn|giữ chỗ|giữ|dành|để riêng|để|khóa)(?: ra| riêng)?(?: (?:giúp|cho) (?:anh|tôi|mình))? (?=.*\\d{1,3} (?:phút|tiếng))(.+)$`)); if (!m || /(?<!\p{L})(?:không|đừng) (?:xếp |đặt )?họp/iu.test(s)) return null;
         const r = scope(m[1], ctx); if (r.bad || !r.minutes || r.wide && !r.rest) return null; let t = r.rest; for (let i = 0; i < 4; i++) t = t.replace(/^(?:để|cho|mà|vào|việc|anh|tôi|mình|làm(?= (?!việc))) /iu, ''); t = t.replace(/ (?:nhé|nha|đi|em|giúp anh|cho anh)$/iu, '').trim(); if (/^(?:để|cho|làm|làm việc)$/iu.test(t)) t = t === 'làm việc' ? t : '';
-        if (!t || t.split(' ').length > 12) return null; return { do: 'block', from: r.from || ctx.today, to: r.to || r.from || ctx.today, part: r.part, time: r.time, minutes: r.minutes, title: up(t), day: r.named };
+        if (!t || t.split(' ').length > 12) return null; return { do: 'block', make: rx(`(?:^| )làm (?!việc)`).test(` ${r.rest}`), from: r.from || ctx.today, to: r.to || r.from || ctx.today, part: r.part, time: r.time, minutes: r.minutes, title: up(t), day: r.named };
     }
     /** "tuần này anh họp bao nhiêu tiếng", "tuần sau hôm nào bận nhất", "mai có trùng lịch không" */
     function askStats(text, ctx) {
-        const f = ` ${fold(text)} `, load = / hop (?:bao nhieu|may|tong cong|het|mat) /.test(f) && / (?:tieng|gio|cuoc|buoi|nhieu) /.test(f), most = f.match(/ (?:hom|ngay|buoi) nao (?:la |thi |anh |sep |minh )*(ban|kin|nang|ranh|nhe|thoang|trong)(?: nhat| hon)? /) || f.match(/ (ban|kin|nang|ranh|nhe|thoang) nhat (?:la |vao )*(?:hom|ngay) nao /), clash = / (?:trung|chong|dung|can|de|vuong)(?: (?:gio|lich|nhau|len nhau|cheo))+ /.test(f) && / (?:co|nao|khong|kiem tra|xem|bi) /.test(f);
-        if (!load && !most && !clash || most && !/ nhat /.test(f) && !load) return null; const r = scope(text, ctx); if (r.bad || r.time) return null;
+        const f = ` ${fold(text)} `, load = / hop (?:bao nhieu|may|tong cong|het|mat) /.test(f) && / (?:tieng|gio|cuoc|buoi|nhieu) /.test(f) || / (?:bao nhieu|may) (?:cuoc|buoi) (?:hop|hen|gap) /.test(f) || / (?:kin|day) lich (?:chua|khong|roi|nhi)|lich (?:da )?(?:kin|day) (?:chua|khong) /.test(f), most = f.match(/ (?:hom|ngay|buoi) nao (?:trong )?(?:tuan (?:nay |sau |toi )?)?(?:la |thi |anh |sep |minh )*(ban|kin|nang|ranh|nhe|thoang|trong)(?: nhat| hon)? /) || f.match(/ (ban|kin|nang|ranh|nhe|thoang) nhat (?:la |vao )*(?:hom|ngay) nao /), clash = / (?:trung|chong|dung|can|de|vuong)(?: (?:gio|lich|nhau|len nhau|cheo))+ /.test(f) && / (?:co|nao|khong|kiem tra|xem|bi) /.test(f);
+        if (!load && !most && !clash || most && !/ nhat | ca ngay /.test(f) && !load) return null; const r = scope(nfc(text).replace(/ (?:trọn |nguyên |cả )ngày/giu, ''), ctx); if (r.bad || r.time) return null;
         if (clash && bare(r.rest, TALK + ' lich gio hop cuoc buoi bi trung chong dung can de vuong nhau len cheo co khong kiem tra xem ngay hom con')) return null;
         const w = wdOf(ctx.today) || 7; if (!r.from) [r.from, r.to] = clash ? [ctx.today, addDays(ctx.today, 14)] : [addDays(ctx.today, 1 - w), addDays(ctx.today, 7 - w)]; else if (!clash && r.wide && r.from === ctx.today && / tuan (?:nay )?/.test(f) && !/ tuan (?:sau|toi) /.test(f)) r.from = addDays(ctx.today, 1 - w);
         return { do: clash ? 'clash' : 'stats', from: r.from, to: r.to, ...(most ? { most: /ban|kin|nang/.test(most[1]) ? 'busy' : 'free' } : {}) };
@@ -244,7 +247,12 @@
         if (r.bad || r.time || !free && m[2] && !/^(?:xếp lại|sắp xếp lại)/iu.test(s.replace(/^(?:em|orion)(?: ơi)?,? /iu, '')) || bare(r.rest, TALK + ' khac nao vao trong hon')) return null;
         return { do: 'refind', q: m[1].replace(/^(?:giờ|lịch|cuộc|buổi) /iu, ''), from: r.from || ctx.today, to: r.to || addDays(ctx.today, 7), part: r.part };
     }
-    const understand = (text, ctx) => nfc(text).split(' ').length > 28 ? null : shiftAsk(text, ctx) || guardAsk(text, ctx) || blockAsk(text, ctx) || reAsk(text, ctx) || askStats(text, ctx) || planAsk(text, ctx) || findAsk(text, ctx);
+    /** "để 15 phút nghỉ giữa các cuộc họp", "không cần nghỉ giữa hai cuộc họp" */
+    function restAsk(text) {
+        const f = ` ${fold(Local.digits(nfc(text)))} `; if (!/ (?:nghi|trong|cach|gian|dem) .*giua (?:cac |hai |2 |nhung )?(?:cuoc |buoi )?hop /.test(f) && !/ (?:cac|hai|2) (?:cuoc |buoi )?hop (?:phai |nen )?cach nhau /.test(f)) return null;
+        const m = f.match(/ (\d{1,2}) phut /); return m && +m[1] <= 60 ? { do: 'rest', minutes: +m[1] } : / (?:khong|khoi|bo) /.test(f) ? { do: 'rest', minutes: 0 } : null;
+    }
+    const understand = (text, ctx) => nfc(text).split(' ').length > 28 ? null : restAsk(text) || shiftAsk(text, ctx) || guardAsk(text, ctx) || blockAsk(text, ctx) || reAsk(text, ctx) || askStats(text, ctx) || planAsk(text, ctx) || findAsk(text, ctx);
 
     // ---------- Lời văn ----------
     const nameDay = (d, today) => d === today ? 'hôm nay' : d === addDays(today, 1) ? `ngày mai ${dm(d)}` : `${DAY[wdOf(d)]} ${dm(d)}`;
@@ -256,12 +264,14 @@
     }
     const noticeText = list => `Xin thông báo thay đổi lịch:\n${list.map(x => `- ${x.title}: ${x.gone ? 'hủy' : `từ ${x.was} chuyển sang ${x.now}`}`).join('\n')}\nMong mọi người sắp xếp giúp. Xin cảm ơn!`;
 
-    const calc = { gaps, openSlots, pickSlots, place, reseat, crowded, shiftBy, moveTo, stats, pairs, scope, findAsk, planAsk, shiftAsk, guardAsk, blockAsk, askStats, reAsk, understand, inviteText, noticeText, guardAt, guess, long };
+    const calc = { gaps, openSlots, pickSlots, place, reseat, crowded, shiftBy, moveTo, stats, pairs, scope, findAsk, planAsk, shiftAsk, guardAsk, blockAsk, askStats, reAsk, restAsk, understand, inviteText, noticeText, guardAt, guess, long };
     if (node) { module.exports = calc; return; }
 
     // ---------- Từ đây dùng dữ liệu và giao diện của app ----------
     const U = () => root.ThuKyPlanner.ui, C = () => root.ThuKyCommands;
     const nowHM = () => new Date().toTimeString().slice(0, 5), nowAt = () => ({ date: todayISO, time: nowHM() }), ctxNow = () => ({ today: todayISO, now: nowHM(), people: [...new Set([...contacts.map(c => c.name), ...delegations.map(d => d.assignee)])].filter(Boolean) });
+    /** Số phút nghỉ giữa hai cuộc họp, Sếp chỉnh được bằng lời */
+    const rest = () => Number.isFinite(settings.meetPad) ? settings.meetPad : 15;
     const guards = () => (Array.isArray(settings.guard) ? settings.guard : []).filter(g => !g.date || g.date >= todayISO);
     /** Ngày Sếp đi công tác, nghỉ phép: không xếp họp. Ngày lễ trong lịch Google cũng vậy */
     const OFF = /(?:^| )(?:nghi|cong tac|du lich|ve que|tet|quoc khanh|gio to)(?: |$)/, away = d => root.ThuKyDayCal.on(d).some(x => !x.look && (x.mine && OFF.test(fold(x.title)) || x.fest && /(?:nghi|tet|quoc khanh|gio to|giai phong|lao dong)/.test(fold(x.title)) || !x.fest && OFF.test(fold(x.title))));
@@ -281,7 +291,7 @@
     const whoIn = t => U().findPerson(t || ''), card = n => contacts.find(c => c.name === n) || {};
 
     function find(a) {
-        const minutes = Math.min(480, Math.max(15, +a.minutes || 60)), from = a.from < todayISO ? todayISO : a.from, base = { events: meetings(), guards: guards(), away, from, to: a.to < from ? from : a.to, minutes, part: PARTS[a.part] ? a.part : '', now: nowAt() }, name = a.title || 'Cuộc hẹn';
+        const minutes = Math.min(480, Math.max(15, +a.minutes || 60)), from = a.from < todayISO ? todayISO : a.from, base = { events: meetings(), guards: guards(), away, from, to: a.to < from ? from : a.to, minutes, part: PARTS[a.part] ? a.part : '', now: nowAt(), pad: rest() }, name = a.title || 'Cuộc hẹn';
         let list = pickSlots(openSlots(base), a.n || 3), tail = ''; const where = rangeName(base.from, base.to, todayISO);
         if (!list.length) { list = pickSlots(openSlots({ ...base, part: '', from: base.from, to: addDays(base.to, 7), pad: 0 }), a.n || 3); if (!list.length) return out(`Dạ ${where} và tuần kế tiếp em không thấy chỗ nào trống đủ ${long(minutes)} ạ.`); tail = `${up(where)}${base.part ? ` buổi ${base.part}` : ''} không còn chỗ trống đủ ${long(minutes)}. Gần nhất thì có:`; }
         const p = whoIn(name), lines = list.map((s, i) => `${i + 1}. ${up(day(s.date))}, ${s.time} đến ${hhmm(mins(s.time) + minutes)}`).join('\n');
@@ -291,7 +301,7 @@
     }
     function refind(a) {
         const f = fold(a.q), who = whoIn(a.q), l = events.filter(e => !e.gext && !e.allDay && e.time && (e.date > todayISO || e.date === todayISO && e.time > nowHM()) && (who ? ` ${fold(e.title)} `.includes(` ${fold(who)} `) : f && ` ${fold(e.title)} `.includes(` ${f} `))).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)), e = l[0];
-        if (!e) return null; const list = pickSlots(openSlots({ events: meetings().filter(x => x.id !== e.id), guards: guards(), away, from: a.from, to: a.to, minutes: lenOf(e), part: a.part, now: nowAt() }), 3);
+        if (!e) return null; const list = pickSlots(openSlots({ events: meetings(), guards: guards(), away, from: a.from, to: a.to, minutes: lenOf(e), part: a.part, now: nowAt(), pad: rest() }), 3);   // giờ cũ vẫn tính là bận, để không gợi ý lại đúng giờ đó
         if (!list.length) return out(`Dạ ${rangeName(a.from, a.to, todayISO)} em không thấy chỗ trống nào đủ ${long(lenOf(e))} cho "${title(e)}" ạ.`);
         return out(`Dạ, "${title(e)}" đang ở ${e.time} ${day(e.date)}. Em thấy trống:\n${list.map((s, i) => `${i + 1}. ${up(day(s.date))}, ${s.time}`).join('\n')}\nSếp chọn số mấy để em dời ạ?`, list.map((s, i) => ({ label: `${i + 1}. Dời sang ${s.time} ${day(s.date)}`, run: () => { C().edit([{ id: e.id, patch: { date: s.date, time: s.time } }], () => `Dạ, em dời "${title(e)}" sang ${s.time} ${day(s.date)} ạ.`); } })), () => post('Dạ, em giữ nguyên ạ.'));
     }
@@ -363,7 +373,7 @@
     function block(a) {
         const ws = fold(a.title).split(' ').filter(w => w.length > 2), t = tasks.find(x => x.status !== 'done' && ws.length && ws.every(w => ` ${fold(x.title)} `.includes(` ${w} `))), base = { events: meetings(), away: () => false, from: a.from, to: a.to, minutes: a.minutes, part: a.part, now: nowAt(), pad: 0 };
         const put = s => { events.push({ id: uid('e'), title: 'Làm: ' + (t ? t.title : a.title), date: s.date, time: s.time, duration: a.minutes, location: '', isConfidential: !!t?.isConfidential, work: t ? t.id : true, ...(a.time ? { pin: true } : {}) }); return [`📅 ${s.time} ${fmtDateVN(s.date)}: Làm "${t?.isConfidential ? 'một việc Mật' : t ? t.title : a.title}", ${long(a.minutes)}`]; };
-        const say = s => `Dạ, em giữ ${s.time} đến ${hhmm(mins(s.time) + a.minutes)} ${day(s.date)} để ${low(t && !t.isConfidential ? t.title : a.title)} ạ.`;
+        const say = s => `Dạ, em giữ ${s.time} đến ${hhmm(mins(s.time) + a.minutes)} ${day(s.date)} để ${low(t && !t.isConfidential ? t.title : `${a.make ? 'làm ' : ''}${low(a.title)}`)} ạ.`;
         if (a.time) { const o = onDay(meetings(), a.from).find(e => hit(span(e), [mins(a.time), mins(a.time) + a.minutes])), s = { date: a.from, time: a.time }, r = C().transact(() => put(s)); return { reply: say(s) + (o ? ` Lưu ý giờ đó đang có "${title(o)}" lúc ${o.time}.` : ''), badges: r.badges, txId: r.txId }; }
         const l = openSlots(base).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)), s = l[0]; if (s) { const r = C().transact(() => put(s)); return { reply: say(s), badges: r.badges, txId: r.txId }; }
         const next = pickSlots(openSlots({ ...base, part: '', to: addDays(a.to, 7) }), 3); if (!next.length) return out(`Dạ, em không thấy chỗ trống nào đủ ${long(a.minutes)} trong tuần tới ạ.`);
@@ -382,7 +392,11 @@
         return out(`Có ${l.length} chỗ trùng giờ:\n${l.slice(0, 6).map(([p, q]) => `- ${up(day(p.date))}: ${title(p)} (${p.time}, ${long(lenOf(p))}) và ${title(q)} (${q.time})`).join('\n')}${opt.length ? '\nSếp muốn em dời cái nào ạ?' : ''}`, opt);
     }
 
-    const DO = { find, refind, plan, shift: many, cancel: many, guard, unguard, guards: guardList, block, stats: statsSay, clash: clashSay };
+    function restSet(a) {
+        settings.meetPad = a.minutes; saveAllData(); const l = meetings().filter(e => !e.work && e.time && e.date >= todayISO && e.date <= addDays(todayISO, 7)).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)), tight = l.filter((e, i) => i && l[i - 1].date === e.date && span(e)[0] - span(l[i - 1])[1] < a.minutes);
+        return out(`${a.minutes ? `Dạ, từ giờ em chừa ${a.minutes} phút giữa hai cuộc họp khi tìm giờ ạ.` : 'Dạ, từ giờ em xếp họp liền nhau được ạ.'}${tight.length ? ` Lịch đã đặt em giữ nguyên, 7 ngày tới có ${tight.length} chỗ sát nhau: ${tight.slice(0, 3).map(e => `${title(e)} ${e.time} ${day(e.date)}`).join('; ')}.` : ''}`);
+    }
+    const DO = { rest: restSet, find, refind, plan, shift: many, cancel: many, guard, unguard, guards: guardList, block, stats: statsSay, clash: clashSay };
     const run = a => a && DO[a.do] ? DO[a.do](a) : null;
     const handleLocal = (f, text) => run(understand(text, ctxNow()));
     /** AI hiểu câu và điền tool, app tính. Ngày giờ sai khuôn thì bỏ qua */

@@ -129,6 +129,19 @@
         return [`Kết quả cuộc họp ${at}`, f.decisions.length && `Đã chốt:\n${f.decisions.map(x => '- ' + x).join('\n')}`, by.size && `Phân công:\n${[...by].map(([k, l]) => l.length === 1 ? `- ${k}: ${l[0]}` : `- ${k}:\n${l.map(x => '  + ' + x).join('\n')}`).join('\n')}`, f.open.length && `Còn để ngỏ:\n${f.open.map(x => '- ' + x).join('\n')}`, 'Mọi người xem lại phần của mình, có gì chưa đúng thì báo ngay nhé.'].filter(Boolean).join('\n\n');
     }
 
+    const WD = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'], longDay = d => `${WD[new Date(d + 'T12:00:00').getDay()]}, ngày ${dmy(d)}`;
+    /** Lời mời họp, gửi Zalo hoặc email */
+    function inviteMeet(ev, { you = '', me = 'mình' } = {}) {
+        const what = nfc(ev.title).replace(/^(?:họp|cuộc họp|buổi họp)\s*/iu, '').replace(rx(`^(?:với|cùng)(?: .+?)?(?= về |$)`), '').replace(/^\s*(?:về|bàn về)?\s*/iu, '').trim();
+        return `${you ? `Chào ${you}, ${me} mời ${you}` : 'Kính mời anh/chị'} dự ${/^(?:hội nghị|gặp)/iu.test(what) ? what.charAt(0).toLowerCase() + what.slice(1) : /^giao ban/iu.test(what) ? 'cuộc họp ' + what.charAt(0).toLowerCase() + what.slice(1) : 'cuộc họp'}:\n${what && !/^(?:giao ban|hội nghị|gặp)/iu.test(what) ? `- Nội dung: ${what}\n` : ''}- Thời gian: ${hour(ev.time)}, ${longDay(ev.date)}${ev.duration ? `, khoảng ${ev.duration % 60 ? ev.duration + ' phút' : ev.duration / 60 + ' tiếng'}` : ''}\n- Địa điểm: ${ev.location?.trim() || '……'}\n${you ? `${up(you)} xác nhận giúp ${me} nhé. Cảm ơn ${you}!` : 'Anh/chị vui lòng xác nhận tham dự. Trân trọng!'}`;
+    }
+    /** Chương trình họp: rà việc kỳ trước, việc đang chờ, vấn đề còn ngỏ, nội dung mới, kết luận */
+    function agendaText(ev, { left = [], owe = [], open = [], prev = '', today = '' } = {}) {
+        const line = r => `   - ${r.assignee ? r.assignee + ': ' : ''}${r.title}${r.dueDate ? `, hạn ${dm(r.dueDate)}${r.dueDate < today ? ' (trễ)' : ''}` : ''}`, out = []; let n = 0; const H = t => out.push(`${++n}. ${t}`);
+        if (left.length) { H(`Rà soát việc từ cuộc họp ${prev ? 'ngày ' + dm(prev) : 'trước'}`); out.push(...left.slice(0, 10).map(line)); } if (owe.length) { H('Tiến độ việc đang chờ'); out.push(...owe.slice(0, 8).map(line)); } if (open.length) { H('Vấn đề còn để ngỏ lần trước'); out.push(...open.slice(0, 6).map(x => '   - ' + x)); }
+        H('Nội dung mới'); out.push('   - ……', '   - ……'); H('Kết luận và phân công'); return `CHƯƠNG TRÌNH HỌP\n${up(ev.title)}\nThời gian: ${hour(ev.time)}, ${longDay(ev.date)}${ev.location?.trim() ? `\nĐịa điểm: ${ev.location.trim()}` : ''}\n\n${out.join('\n')}`;
+    }
+
     // ---------- Hỏi lại cuộc họp ----------
     const STOPW = new Set('co khong gi nao sao the nhi vay a em anh oi nhe ve den toi trong cuoc buoi hop hom qua nay truoc tuan thu hai ba tu nam sau bay ngay la da thi ma va cua noi nhac lai bai viec van de chuyen nguoi duoc giao ban sang chieu toi xem tim cho giup minh sep'.split(' '));
     const topicWords = t => [...new Set(fold(t).split(' ').filter(w => w.length > 1 && !STOPW.has(w)))];
@@ -142,6 +155,7 @@
         const best = hits.sort((a, b) => b.s - a.s || (b.rec.date || '').localeCompare(a.rec.date || '')).slice(0, max); return best.sort((a, b) => (b.rec.date || '').localeCompare(a.rec.date || '') || a.turn.t - b.turn.t);
     }
     const MEET = '(?:(?:cuộc |buổi )?(?:họp|giao ban|hội nghị)|cuộc|buổi|biên bản|ghi âm)', CALL = rx(`^(?:(?:em|orion|thư ký)(?: ơi)?,? )+`), TAIL = rx(`(?:,? (?:nhé|nha|đi|giúp ${ME}|cho ${ME}|em|với|ạ|vậy|thế|nhỉ))+$`);
+    const ALL = /^(?:tất cả )?(?:mọi người|cả (?:nhóm|phòng|đội|tổ)|anh em|các (?:phòng|bạn|anh chị|em)|toàn thể(?: .+)?)?$/iu;
     const LATEST = / (?:gan nhat|moi nhat|vua roi|vua xong|vua hop|lan truoc|hom truoc) /;
     /** Khoảng ngày của cuộc họp được hỏi: một ngày, tuần này, tuần trước, tháng này… */
     function range(text, today) {
@@ -149,30 +163,40 @@
         if (/ thang nay /.test(f)) return { from: today.slice(0, 8) + '01', to: today, name: 'tháng này' }; if (/ thang truoc /.test(f)) { const d = A(today.slice(0, 8) + '01', -1); return { from: d.slice(0, 8) + '01', to: d, name: 'tháng trước' }; }
         const d = Office().pastDate(text, today); return d ? { from: d, to: d, name: d === today ? 'hôm nay' : `ngày ${dm(d)}` } : LATEST.test(f) ? { last: true, name: 'gần nhất' } : null;
     }
+    /** Người được nhắc tên trong câu. So cả dấu, để "lần trước" không thành Lan */
+    const named = (s, people) => people.find(p => rx(`${B}${nfc(p).replace(/[^\p{L}\p{N} ]/gu, '.')}${E}`).test(s)) || people.find(p => { const l = nfc(p).split(' ').at(-1); return l !== p && people.filter(q => nfc(q).split(' ').at(-1) === l).length === 1 && rx(`${B}${l}${E}`, 'u').test(s); }) || '';
     function understand(text, { today, people = [] } = {}) {
         const s = one(text).replace(CALL, '').replace(/[?.!]+$/, '').replace(TAIL, ''), f = ` ${fold(s)} `; let m; if (s.split(' ').length > 40) return null;
         if ((m = s.match(rx(`^(?:thêm|ghi|lưu|note|chép)(?: (?:lại|thêm|nhanh|giúp ${ME}))*(?: vào| cho)? (?:biên bản|cuộc họp|sổ họp|họp)(?: (?:này|là|rằng))*(\\s*[:,]\\s*|\\s+)(.+)$`)))) {
             const into = rx(`^(?:thêm|ghi|lưu|note|chép).{0,20} (?:vào|cho) `).test(s) || /:/.test(m[1]) || /^(?:note|thêm)/iu.test(s); if (into && m[2].split(' ').length > 1 && !rx(`^(?:họp|hôm|ngày|tuần|cuộc|của|với|gần|mới|từ|bằng)${E}`).test(m[2])) return { do: 'jot', text: m[2] };
         }
-        if (/^ (?:mo |vao )?(?:ghi nhanh(?: (?:cuoc )?hop)?|so hop|ghi chep (?:cuoc )?hop|ghi (?:cuoc )?hop(?: nay)?|bat dau ghi (?:cuoc )?hop) $/.test(f) || /^ (?:anh |toi )?dang (?:trong |o )?(?:cuoc )?hop /.test(f) && / ghi /.test(f)) return { do: 'desk' };
+        if (/^ (?:mo |vao )?(?:ghi nhanh(?: (?:cuoc )?hop)?|so hop|ghi chep (?:cuoc )?hop|ghi (?:cuoc )?hop(?: nay)?|bat dau ghi (?:cuoc )?hop|bat dau (?:cuoc )?hop|(?:em )?bat dau ghi bien ban) $/.test(f) || /^ (?:anh |toi )?dang (?:trong |o )?(?:cuoc )?hop /.test(f) && / ghi /.test(f)) return { do: 'desk' };
+        if ((m = s.match(rx(`^(?:soạn|lập|làm|viết|lên|chuẩn bị)(?: (?:giúp|cho) ${ME})? (?:chương trình|nội dung|nghị trình|agenda)(?: cho)? (?:(?:cuộc|buổi) )?(họp|giao ban|gặp|hội nghị)(.*)$`)))) return { do: 'agenda', q: one(`${m[1]}${m[2]}`) };
+        // "soạn thư mời họp thứ sáu 9 giờ": chỉ soạn. "mời Lan và Minh họp 9 giờ sáng mai": đặt lịch rồi soạn
+        if ((m = s.match(rx(`^(?:soạn|viết|làm|lập|gửi)(?: (?:giúp|cho) ${ME})? (?:thư|giấy|tin|lời) mời (.*?)(?:dự |tham dự |tham gia )?((?:họp|giao ban|gặp|hội nghị)${E}.*)$`)))) return { do: 'invite', who: one(m[1]), q: one(m[2]) };
+        if ((m = s.match(rx(`^mời (.+?) (?:đến |tới |dự |tham dự |tham gia |vào )*((?:họp|giao ban|gặp)${E}.*)$`))) && (ALL.test(m[1]) || people.some(p => ` ${fold(m[1])} `.includes(` ${fold(p)} `) || fold(p).endsWith(' ' + fold(m[1]))))) return { do: 'invite', who: one(m[1]), q: one(m[2]), book: true };
         const when = range(s, today); if (s.split(' ').length > 26) return null;
         if (/ bien ban | ket qua hop | hop /.test(f)) {
             if (/ (?:word|docx|dung (?:mau|the thuc|chuan)|chinh thuc|theo mau|ky ten|the thuc) /.test(f) && / (?:xuat|lam|tao|lap|in|soan|viet|chuyen|tai|cho|dua) /.test(f) && / bien ban /.test(f)) return { do: 'word', when, q: s };
-            if (/^ (?:soan (?:tin |thu )?|gui |nhan )/.test(f) && / (?:bien ban|ket qua (?:cuoc )?hop|ket luan (?:cuoc )?hop|viec sau hop|noi dung (?:cuoc )?hop) /.test(f)) { const who = people.find(p => f.includes(` ${fold(p)} `)) || ''; return { do: 'send', when, who, q: s }; }
+            if (/^ (?:soan (?:tin |thu )?|gui |nhan |bao |thong bao )/.test(f) && / (?:bien ban|ket qua (?:cuoc )?hop|ket luan (?:cuoc )?hop|viec (?:\S+ )*sau (?:cuoc |buoi )?hop|noi dung (?:cuoc )?hop) /.test(f)) { const who = named(s, people); return { do: 'send', when, who, q: s }; }
             if (when && / bien ban /.test(f) && /^ (?:em )?(?:mo|xem|doc|cho|tim|lay)? ?(?:lai |anh |toi |xem |giup )*bien ban /.test(f) && !/ (?:ve|chot|noi) /.test(f)) return { do: 'open', when, q: s };
-            if (when && when.from !== when.to && / (?:chot|ket luan|hop) /.test(f) && / (?:chot|ket luan|hop) (?:duoc )?(?:nhung )?(?:gi|the nao|viec gi) | tong hop | tom tat /.test(f) && !/ (?:lich|bao nhieu|may) /.test(f)) return { do: 'digest', ...when };
-            if ((when || / (?:cuoc|buoi) hop /.test(f)) && (/ (?:ai|nhung ai) (?:duoc giao|phai lam|chua (?:lam|xong)|con no|lam gi) | giao (?:viec )?(?:gi |nhung gi |viec gi |cho ai |ai )| viec (?:sau hop|sinh ra) /.test(f))) return { do: 'jobs', when, open: / chua | con no /.test(f), q: s };
+            if (/ (?:tom tat|tom luoc|noi lai|nhac lai|diem lai) /.test(f) && / (?:cuoc|buoi|hop|bien ban) /.test(f) && (when && (!when.from || when.from === when.to) || !when && / (?:cuoc|buoi|bien ban) /.test(f)) && !/ (?:file|ghi am|tai lieu|cac|nhung) /.test(f)) return { do: 'sum', when, q: s };
+            if ((/ hop (?:voi|cung) /.test(f) || when && when.from === when.to && / (?:hop|giao ban)(?: hom qua| hom nay| sang nay| chieu qua)? (?:da )?(?:ban|noi|trao doi) /.test(f)) && / (?:noi|ban|trao doi)(?: duoc| ve| nhung)* (?:gi|the nao|viec gi|chuyen gi) $/.test(f) && (when || / lan (?:truoc|gan nhat) /.test(f))) return { do: 'sum', when: when || { last: true, name: 'gần nhất' }, q: s };
+            if (when && when.from === when.to && / (?:doc|nhac|xem) lai (?:phan )?ket luan /.test(f)) return { do: 'sum', when, q: s };
+            if (when && when.from !== when.to && / (?:chot|ket luan|hop) /.test(f) && / (?:chot|ket luan|quyet|quyet dinh|thong nhat|hop) (?:duoc )?(?:nhung )?(?:gi|the nao|viec gi) | tong hop | tom tat | liet ke (?:\S+ ){0,2}(?:quyet dinh|ket luan) /.test(f) && !/ (?:lich|bao nhieu|may) /.test(f)) return { do: 'digest', ...when, q: s };
+            if ((when || / (?:cuoc|buoi|tu|sau) hop /.test(f)) && (/ (?:ai|nhung ai) (?:duoc giao|phai lam|chua (?:lam|xong)|con no|lam gi) | giao (?:viec )?(?:gi |nhung gi |viec gi |cho ai |ai )| giao (?:\S+ ){1,4}(?:viec )?(?:gi|nhung gi) $| viec (?:nao |gi )?(?:sau|sinh ra|tu) (?:\S+ ){0,2}hop /.test(f))) return { do: 'jobs', when, open: / chua | con no /.test(f), who: / giao (?:cho )?(?!ban )/.test(f) ? named(s, people) : '', q: s };
         }
         // "Lan nói gì về hạn mức trong cuộc họp hôm qua", "cuộc họp nào bàn về nợ xấu", "ai nói về lãi suất"
         if (rx(`${B}(?:nói|phát biểu|nhắc|đề cập|bàn|ý kiến|trao đổi|hứa)${E}`).test(s) && / (?:gi|sao|the nao|ai|nao|khong|luc nao|doan nao|bao nhieu) /.test(f) && !/^ (?:em |orion |nhac )/.test(f)) {
             const meet = rx(`${B}${MEET}${E}`).test(s), t = s.match(rx(`${B}(?:về|đến|tới)(?: (?:việc|chuyện|vấn đề|vụ))? (.+)$`)), w = s.match(rx(`(?:^|${MEET}[^,]*?,? )((?:\\p{L}+ ){1,4}?)(?:có |đã |sẽ )*(?:nói|phát biểu|nhắc|đề cập|bàn|ý kiến|trao đổi|hứa)${E}`)); let topic = t ? t[1] : '';
-            topic = topic.replace(rx(`(?:^| )(?:trong|ở|tại|hồi|của)? ?${MEET}(?: .*)?$`), '').replace(rx(`${B}(?:hôm (?:qua|nay|kia|trước)|sáng nay|chiều nay|(?:tuần|tháng) (?:này|trước|rồi)|thứ (?:hai|ba|tư|năm|sáu|bảy|[2-7])|ngày \\d{1,2}(?:/\\d{1,2})?|gì|không|thế nào|ra sao|như thế nào)${E}`, 'giu'), ' ').replace(rx(`(?: (?:trong|ở|tại|hồi))+\\s*$`), ''); topic = one(topic);
+            topic = topic.replace(rx(`(?:^| )(?:trong|ở|tại|hồi|của)? ?${MEET}(?: .*)?$`), '').replace(rx(`${B}(?:hôm (?:qua|nay|kia|trước)|sáng nay|chiều nay|(?:tuần|tháng) (?:này|trước|rồi)|thứ (?:hai|ba|tư|năm|sáu|bảy|[2-7])|ngày \\d{1,2}(?:/\\d{1,2})?|gì|không|thế nào|ra sao|như thế nào)${E}`, 'giu'), ' ').replace(rx(`(?: (?:trong|ở|tại|hồi))+\\s*$`), ''); topic = one(topic).replace(/^(?:cái|những|các|điều|nội dung|việc|chuyện)$/iu, '');
+            if (!topic && t && meet && when && (when.last || when.from === when.to) && /(?:họp|giao ban|gần nhất|vừa rồi|hôm qua|hôm nay|sáng nay) (?:đã )?(?:nói|bàn|trao đổi)/iu.test(s)) return { do: 'sum', when, q: s };   // "cuộc họp gần nhất nói về cái gì"
             const cand = w ? one(w[1]).replace(rx(`^(?:trong|ở|tại|hôm|qua|nay|sáng|chiều|cuộc|buổi|họp|giao ban) `, 'giu'), '') : '', tail = cand.split(' ').map((_, i, a) => a.slice(i).join(' ')), who = tail.map(x => people.find(p => fold(p) === fold(x)) || (x && people.filter(p => fold(p).endsWith(' ' + fold(x))).length === 1 && x)).find(Boolean) || '';
             if ((meet || who && topic) && (topic || who) && (meet || when)) return { do: 'said', who, topic, when, q: s };
         }
         return null;
     }
-    const calc = { split, structure, toText, workOf, formOf, blocks, plain, docx, zip, crc32, recap, searchTurns, topicWords, range, understand, readJob };
+    const calc = { split, structure, toText, workOf, formOf, blocks, plain, docx, zip, crc32, recap, searchTurns, topicWords, range, understand, readJob, inviteMeet, agendaText };
     if (node) { module.exports = calc; return; }
 
     // ---------- Từ đây dùng dữ liệu và giao diện của app ----------
@@ -215,6 +239,23 @@
     function local(name, raw, meeting, secret) { const p = structure(raw, ctxNow(meeting.date)); P().review(name, raw, toText({ ...p, items: [] }), p.items, meeting, { secret: secret ?? guarded(`${name} ${raw}`) }); }
     /** Chạy ngay trong lúc lưu biên bản: ghi nhanh của cùng cuộc họp đã nằm trong biên bản thì bỏ */
     function absorb(note) { const i = notes.findIndex(n => n.jot && n !== note && (n.meeting?.eventId ? n.meeting.eventId === note.meeting?.eventId : n.meeting?.date === note.meeting?.date && fold(n.meeting?.title) === fold(note.meeting?.title))); if (i < 0) return; if (!note.originalContent) note.originalContent = notes[i].content; else if (!nfc(note.originalContent).includes(nfc(notes[i].content).split('\n')[0].replace(/^- \[\d\d:\d\d\] /, ''))) note.originalContent += `\n\nGhi nhanh trong họp:\n${notes[i].content}`; notes.splice(i, 1); }
+    /** Chương trình họp gợi ý từ việc còn treo của kỳ trước. Mục Mật không ghi */
+    function agendaNow(a) {
+        const over = e => notes.some(n => !n.jot && n.meeting?.eventId === e.id && metOn(n) === e.date);   // cuộc đã có biên bản thì soạn cho kỳ sau
+        const l = meetings().filter(e => !e.work && !e.isConfidential && !over(e) && (e.date > todayISO || e.date === todayISO && mins(e.time) + (+e.duration || 60) > mins(nowHM()))).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)), w = Local.when(a.q, ctxNow()), ks = tokens(w.bad ? a.q : w.rest || ''), day_ = w.bad ? '' : w.date;
+        const pool = l.filter(e => !day_ || e.date === day_), ev = ks.length ? pool.find(e => ks.every(k => ` ${fold(e.title)} `.includes(` ${k} `))) || pool.find(e => { const hit = ks.filter(k => ` ${fold(e.title)} `.includes(` ${k} `)); return hit.length * 2 >= ks.length || hit.some(k => names().some(n => fold(n).split(' ').at(-1) === k)); }) : pool[0]; if (!ev && ks.length && !day_) return null; if (!ev) return { reply: `Dạ, em chưa thấy cuộc họp nào ${day_ || ks.length ? 'khớp ' : ''}sắp tới trong lịch ạ. Sếp đặt lịch họp trước, em soạn chương trình theo cuộc đó.` };
+        const b = O().meetingBrief(ev, { events: meetings(), tasks, delegations, notes: notes.filter(n => !n.jot), contacts, date: todayISO }), text = agendaText(ev, { left: b.left.map(x => x.r).filter(r => !r.isConfidential), owe: b.owe.filter(r => !r.isConfidential), open: b.prev && !b.prev.isConfidential ? split(b.prev.content).open : [], prev: b.prev ? metOn(b.prev) : '', today: todayISO });
+        return leave(() => root.ThuKySched.letter('Chương trình họp', text));
+    }
+    function invite(a) {
+        const p = Local.understand('đặt lịch ' + a.q + (a.book && !ALL.test(a.who) ? ` với ${a.who}` : ''), ctxNow()), act = p?.do === 'add' && p.act?.type === 'create_event' ? p.act : null, w = act ? { date: act.date, time: act.time } : Local.when(a.q, ctxNow()), who = ALL.test(a.who) ? '' : a.who;
+        const ks = tokens(w.rest || a.q), ev = meetings().filter(e => !e.work && !e.isConfidential && e.date >= todayISO && (!w.date || e.date === w.date) && (!w.time || e.time === w.time)).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)).find(e => w.time || ks.length && ks.every(k => ` ${fold(e.title)} `.includes(` ${k} `)) || !ks.length && w.date);
+        const card = contacts.find(c => who && fold(c.name) === fold(who)) || {}, open_ = e => root.ThuKySched.letter(who ? `Mời ${who} họp` : 'Thư mời họp', inviteMeet(e, { you: card.callAs || who, me: card.callMe || 'mình' }), card.phone);
+        if (ev && !a.book) return leave(() => open_(ev)); if (!act) return w.date && !w.time ? { reply: `Dạ, mời họp ${dayWord(w.date)} lúc mấy giờ ạ?${root.ThuKySched.hint(w.date, w.part || '')} Sếp nói lại cả câu kèm giờ giúp em.` } : null; if (!a.book) return leave(() => open_({ location: '', ...act }));
+        const same = ev && ev.time === act.time && who && a.who.split(/,| và | với /u).every(x => ` ${fold(ev.title)} `.includes(` ${fold(x)} `)); if (same) return leave(() => open_(ev));
+        const r = C().apply([act], '', {}), at = { location: '', ...act }; return { reply: `Dạ, em đặt "${act.title}" lúc ${act.time} ${dayWord(act.date)} ạ. Sếp bấm để em soạn lời mời.`, badges: r.badges, txId: r.txId, ask: r.ask, tools: [{ label: `Soạn lời mời ${a.who}`, run: () => leave(() => open_(at)) }] };
+    }
+    const dayWord = d => d === todayISO ? 'hôm nay' : d === Local.addDays(todayISO, 1) ? 'ngày mai' : `${WD[new Date(d + 'T12:00:00').getDay()]} ${dm(d)}`;
     const jotText = ev => { const n = jotOf(ev); return n ? n.content.replace(/^- /gm, '') : ''; };
     /** Phần ngữ cảnh gửi kèm cho AI viết biên bản: ghi nhanh của Sếp và việc còn treo từ lần trước. Mục Mật không gửi */
     function context(m) {
@@ -251,24 +292,33 @@
     const after = id => [{ label: '📄 Xuất Word', run: () => leave(() => formal(id)) }, { label: '📨 Gửi kết quả họp', run: () => leave(() => send(id)) }];
 
     // ---------- Trả lời câu hỏi về cuộc họp ----------
-    const byDate = (a, b) => metOn(b).localeCompare(metOn(a)) || (b.jot ? 0 : 1) - (a.jot ? 0 : 1), KEYLESS = new Set('bien ban hop cuoc buoi word docx dung mau the thuc chuan chinh thuc xuat lam tao lap in soan viet chuyen tai cho dua ra theo ky ten file gui tin ket qua luan noi dung moi nguoi nhom ca xem mo doc lai giup anh toi sep minh hom qua nay kia truoc tuan thang gan nhat moi vua roi xong lan thu hai ba tu nam sau bay chu nhat ngay ai duoc giao phai lam gi chua con no viec nhung nao da den sang chieu trong o tai va co cua'.split(' '));
+    const byDate = (a, b) => metOn(b).localeCompare(metOn(a)) || (b.jot ? 0 : 1) - (a.jot ? 0 : 1), KEYLESS = new Set('bien ban hop cuoc buoi word docx dung mau the thuc chuan chinh thuc xuat lam tao lap in soan viet chuyen tai cho dua ra theo ky ten file gui tin ket qua luan noi dung moi nguoi nhom ca xem mo doc lai giup anh toi sep minh hom qua nay kia truoc tuan thang gan nhat moi vua roi xong lan thu hai ba tu nam sau bay chu nhat ngay ai duoc giao phai lam gi chua con no viec nhung nao da den voi cung ve noi ban tom tat luoc nhac diem trao doi viec chuyen gio thu moi chuong trinh ay sinh cac quyet chot tong thong dinh liet ke nhanh ngan gon y chinh het tat duoc bao nhieu hien phan thanh cai con nhe nha em voi vay day the do khi luc thi ma la bi tung moi dang se can nen muon rat qua xin sang chieu trong o tai va co cua'.split(' '));
+    /** Chữ có nghĩa trong tên cuộc họp. "Lan" là tên người thì giữ, "lần" thì bỏ */
+    const tokens = t => { const own = new Set(names().map(n => nfc(n).toLowerCase().split(' ').at(-1))); return nfc(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).map(w => [w, fold(w)]).filter(([w, x]) => x.length > 1 && !/^\d+$/.test(x) && (own.has(w) || !KEYLESS.has(x))).map(([, x]) => x).concat(/(?<!\p{L})giao ban(?!\p{L})/u.test(nfc(t).toLowerCase()) ? ['giao ban'] : []); };   // từng chữ "giao", "ban" quá chung, cả cụm mới là tên cuộc họp
+    /** Câu nhắc một tên không có trong sổ họp, lịch hay danh bạ: "họp Fed tuần này". Chuyện bên ngoài, để AI trả lời */
+    const outside = (q, skip = '') => { const known = new Set(fold([...names(), skip].join(' ')).split(' ')), ks = tokens(q).filter(k => !known.has(k)), in_ = [...notes.filter(isMinutes).map(n => `${n.title} ${n.meeting?.title || ''}`), ...recs.map(r => r.title), ...events.map(e => e.title)].map(t => ` ${fold(t)} `); return ks.length > 0 && !ks.some(k => in_.some(t => t.includes(` ${k} `))); };
     /** Các biên bản khớp thời gian và tên cuộc họp */
     function which(a, l = notes.filter(n => isMinutes(n) && metOn(n) && metOn(n) <= todayISO).sort(byDate)) {
-        const w = a.when; if (w?.from) l = l.filter(n => metOn(n) >= w.from && metOn(n) <= w.to); const people = new Set(fold(a.who || '').split(' ')), ks = fold(a.q || '').split(' ').filter(x => x.length > 1 && !KEYLESS.has(x) && !people.has(x) && !/^\d+$/.test(x));
+        const w = a.when; if (w?.from) l = l.filter(n => metOn(n) >= w.from && metOn(n) <= w.to); const people = new Set(fold(a.who || '').split(' ')), ks = tokens(a.q || '').filter(x => !people.has(x));
         if (ks.length) { const s = l.map(n => ({ n, s: ks.filter(k => ` ${fold(`${n.title} ${n.meeting?.title || ''}`)} `.includes(` ${k} `)).length })), top = Math.max(0, ...s.map(x => x.s)); if (top) l = s.filter(x => x.s === top).map(x => x.n); else if (!w) return []; }
         return w?.last || !w ? l.slice(0, 1) : l;
     }
     function choose(a, run) {
-        const l = which(a).slice(0, 5); if (!l.length) return a.when ? { reply: `Dạ, em chưa có biên bản nào ${a.when.last ? 'cả' : a.when.name} ạ.` } : null; if (l.length === 1) return run(l[0]);
+        if (outside(a.q || '', a.who)) return null; const l = which(a).slice(0, 5); if (!l.length) return a.when ? { reply: `Dạ, em chưa có biên bản nào ${a.when.last ? 'cả' : a.when.name} ạ.` } : null; if (l.length === 1) return run(l[0]);
         return { reply: `Có ${l.length} cuộc họp ${a.when?.name || ''}: Sếp chọn cuộc nào ạ?\n${l.map((n, i) => `${i + 1}. ${title(n)}, ${dm(metOn(n))}`).join('\n')}`, ask: { voice: true, say: '', options: l.map((n, i) => ({ label: `${i + 1}. ${title(n)}, ${dm(metOn(n))}`, run: () => { const r = run(n); if (r && !r.opened) appendChatMessage('ai', r.reply, [], true, null, { local: true, ...r }); } })) } };
     }
     function jobs(a, n) {
-        const p = O().progress(n, tasks, delegations, todayISO), l = (a.open ? p.left : p.items), head = `${up(title(n))}, ngày ${dm(metOn(n))}`; if (!p.total) { const w = split(n.content).work; return { reply: n.isConfidential || !w.length ? `${head}: em chưa thấy việc nào gắn với cuộc họp này ạ.` : `${head} có ghi:\n${w.map(x => '- ' + x).join('\n')}`, priv: true }; }
-        if (!l.length) return { reply: `${head}: ${p.total} việc đều đã xong ạ.` }; const nm = r => r.isConfidential ? 'một việc Mật' : r.title;
+        const p = O().progress(n, tasks, delegations, todayISO), l = (a.open ? p.left : p.items).filter(x => !a.who || x.k === 'D' && fold(x.r.assignee) === fold(a.who)), head = `${up(title(n))}, ngày ${dm(metOn(n))}`; if (!p.total) { const w = split(n.content).work; return { reply: n.isConfidential || !w.length ? `${head}: em chưa thấy việc nào gắn với cuộc họp này ạ.` : `${head} có ghi:\n${w.map(x => '- ' + x).join('\n')}`, priv: true }; }
+        if (!l.length) return { reply: a.who ? `${head}: em không thấy việc nào giao cho ${a.who} ạ.` : `${head}: ${p.total} việc đều đã xong ạ.` }; const nm = r => r.isConfidential ? 'một việc Mật' : r.title;
         return { reply: `${head}: ${a.open ? `còn ${l.length}/${p.total} việc chưa xong` : `giao ${p.total} việc, xong ${p.done}`}:\n${l.map(x => `- ${x.k === 'D' ? x.r.assignee : 'Sếp'}: ${nm(x.r)}${x.r.dueDate ? `, hạn ${dm(x.r.dueDate)}` : ''}${x.r.status === 'done' ? ' (xong)' : p.late.includes(x) ? ' (trễ)' : ''}`).join('\n')}`, tools: after(n.id).slice(1) };
     }
+    /** "tóm tắt cuộc họp vừa rồi", "lần trước họp với Minh nói gì" */
+    function sum(a, n) {
+        if (n.isConfidential) return leave(() => O().minutesSheet(n.id)); const p = split(n.content), g = O().progress(n, tasks, delegations, todayISO), part = (h, l, k) => l.length ? `\n${h}:\n${l.slice(0, k).map(x => '- ' + short(x, 160)).join('\n')}${l.length > k ? `\n- và ${l.length - k} ý nữa` : ''}` : '';
+        return { reply: `${up(title(n))}, ngày ${dm(metOn(n))}.${part('Đã chốt', p.decisions, 5)}${part('Nội dung chính', p.points, 5)}${part('Còn để ngỏ', p.open, 3)}${g.total ? `\nViệc sau họp: xong ${g.done}/${g.total}${g.late.length ? `, trễ ${g.late.length}` : ''}.` : ''}`, priv: true, tools: [{ label: 'Mở biên bản', run: () => leave(() => O().minutesSheet(n.id)) }, after(n.id)[0]] };
+    }
     function digest(a) {
-        const l = which({ when: a }).filter(n => !n.jot).reverse(); if (!l.length) return { reply: `Dạ, ${a.name} em chưa có biên bản nào ạ.` };
+        if (outside(a.q)) return null; const l = which({ when: a, q: a.q }).filter(n => !n.jot).reverse(); if (!l.length) return { reply: `Dạ, ${a.name} em chưa có biên bản nào ạ.` };
         const one_ = n => { const p = O().progress(n, tasks, delegations, todayISO), c = n.isConfidential ? ['biên bản đánh dấu Mật'] : split(n.content).decisions.slice(0, 3); return `${title(n)}, ${dm(metOn(n))}:\n${(c.length ? c : ['chưa có phần kết luận']).map(x => '- ' + short(x, 140)).join('\n')}${p.total ? `\n- Việc: xong ${p.done}/${p.total}${p.late.length ? `, trễ ${p.late.length}` : ''}` : ''}`; };
         return { reply: `${up(a.name)} có ${l.length} cuộc họp có biên bản.\n\n${l.slice(0, 8).map(one_).join('\n\n')}`, priv: true };
     }
@@ -280,12 +330,12 @@
             const by = new Map(); hits.forEach(h => by.set(h.rec, [...(by.get(h.rec) || []), h]));
             return { reply: [...by].map(([r, l]) => `Trong "${r.title}" ngày ${dm(r.date)}${a.who ? `, ${a.who} nói${about}` : ''}:\n${l.map(h => `- [${root.ThuKyMeet.clock(h.turn.t)}] ${a.who ? '' : (h.who || 'Người ' + String.fromCharCode(65 + h.turn.s)) + ': '}“${cut(h.turn.x)}”`).join('\n')}`).join('\n\n'), priv: true, tools: hits.slice(0, 3).map(h => ({ label: `▶ Nghe ${root.ThuKyMeet.clock(h.turn.t)}`, run: () => leave(() => root.ThuKyMeet.openRec(h.rec.id, null, h.turn.t)) })) };
         }
-        const ws = topicWords(a.topic), lines = a.who && !ws.length ? [] : notes.filter(n => isMinutes(n) && !n.isConfidential && metOn(n) && inTime(metOn(n))).sort(byDate).flatMap(n => nfc(n.content).split('\n').map(bare).filter(x => { const f = ` ${fold(x)} `; return x.length > 8 && ws.length && ws.every(w => f.includes(` ${w} `)) && (!a.who || f.includes(` ${fold(a.who)} `)); }).slice(0, 3).map(x => ({ n, x }))).slice(0, 6);
+        const ws = topicWords(a.topic), lines = notes.filter(n => isMinutes(n) && !n.isConfidential && metOn(n) && inTime(metOn(n))).sort(byDate).flatMap(n => nfc(n.content).split('\n').map(bare).filter(x => { const f = ` ${fold(x)} `; return x.length > 8 && (ws.length || a.who) && ws.every(w => f.includes(` ${w} `)) && (!a.who || f.includes(` ${fold(a.who)} `)); }).slice(0, 3).map(x => ({ n, x }))).slice(0, 6);
         if (lines.length) return { reply: `Biên bản có ghi${about}:\n${lines.map(l => `- ${title(l.n)}, ${dm(metOn(l.n))}: ${cut(l.x)}`).join('\n')}`, priv: true };
-        if (!recs.length && !notes.some(isMinutes)) return { reply: 'Dạ, em chưa có biên bản hay bản ghi âm cuộc họp nào để tra ạ.' };
+        if (outside(a.q, `${a.who} ${a.topic}`)) return null; if (!recs.length && !notes.some(isMinutes)) return { reply: 'Dạ, em chưa có biên bản hay bản ghi âm cuộc họp nào để tra ạ.' };
         return { reply: `Dạ, trong ${a.when ? `các cuộc họp ${a.when.name}` : 'các biên bản và bản ghi âm trên máy'} em không thấy chỗ nào ${a.who ? a.who + ' ' : ''}nói${about} ạ.` };
     }
-    const run_ = a => a && ({ jot: () => jot(a), desk: () => leave(() => desk()), word: () => choose(a, n => leave(() => formal(n.id))), send: () => choose(a, n => leave(() => send(n.id, a.who))), open: () => choose(a, n => leave(() => O().minutesSheet(n.id))), jobs: () => choose(a, n => jobs(a, n)), digest: () => digest(a), said: () => said(a) })[a.do]();
+    const run_ = a => a && ({ jot: () => jot(a), desk: () => leave(() => desk()), word: () => choose(a, n => leave(() => formal(n.id))), send: () => choose(a, n => leave(() => send(n.id, a.who))), open: () => choose(a, n => leave(() => O().minutesSheet(n.id))), jobs: () => choose(a, n => jobs(a, n)), sum: () => choose(a, n => sum(a, n)), agenda: () => agendaNow(a), invite: () => invite(a), digest: () => digest(a), said: () => said(a) })[a.do]();
     const ask = t => understand(t, { today: todayISO, people: [...new Set([...names(), ...recs.flatMap(r => Object.values(r.names))])] });
     async function init() { await refresh(); }
     root.ThuKyMinutes = { ...calc, handleLocal: (f, text) => run_(ask(text)), knows: t => !!ask(t), desk, formal, send, after, local, absorb, context, jotText, current, init, refresh };
