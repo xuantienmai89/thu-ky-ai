@@ -4,6 +4,14 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.1
+Bản rà soát toàn bộ, chỉ sửa lỗi:
+- **Đồng bộ Google Calendar bền hơn** (`js/gcal-sync.js`, `js/glink.js`): Google lỗi đúng lúc hỏi danh sách lịch thì không còn tạo thêm lịch "Thư Ký" thứ hai (nguyên nhân bị nhắc đôi); mạng treo thì tự bỏ chờ rồi gửi lại; một mục hỏng không chặn các mục khác; việc lỗi đã đánh dấu xong thì hết báo lỗi; lỡ xóa lịch "Thư Ký" trên Google thì app tự tạo lại; kết nối trục trặc thoáng qua thì tự nối lại. Lịch mới chỉ gửi một lần; trước đây lần lưu sau lại đóng giờ sửa mới, nên khi dùng hai máy, bản cũ có thể đè bản vừa sửa ở máy kia.
+- **Đang có hai lịch "Thư Ký" bị nhắc đôi**: thẻ Hôm nay hiện nút **Dọn luôn**, chỉ xóa mục trùng ở lịch cũ.
+- **Lịch lặp lại** (`js/planner.js`, `js/commands.js`): xóa thì hỏi "buổi này" hay "cả các buổi sau", bằng nút hoặc bằng lời. Trước đây xóa buổi cuối là cả chuỗi lặng lẽ dừng, dời buổi cuối là cả chuỗi bị kéo theo.
+- **Hiểu đúng thêm**: "ngày mốt" (trước hiểu thành ngày 1 tháng sau), "14h họp thử" không nói ngày thì đặt hôm nay, "nhờ Hương in tài liệu sáng mai" giữ chữ "sáng", "ghi chú vào họp thử…" không còn tạo nhầm ghi chú mới.
+- Nút **Đăng nhập** ở đầu trang không còn chết khi mạng chặn máy chủ ngoài; mở app nhẹ hơn vì bỏ tải bộ Firebase không dùng tới. Sao lưu Drive và xem thời tiết không còn treo mãi khi mạng đứng. Dán link họp dài vào tên hay địa điểm không còn làm trang tràn ngang trên iPhone.
+
 ## Có gì mới ở v8.0
 - **Sửa lỗi "Lỗi đồng bộ lịch" khi dùng Kết nối vĩnh viễn** (`js/glink.js`, `js/gcal-sync.js`): đoạn mã Google Script cũ chỉ được Google cho quyền *xem* lịch, nên lịch đặt trong app không lên Google và điện thoại không nhắc khi app đóng. Google xin quyền theo các lệnh có trong mã, mà mã cũ chỉ nhắc tên lệnh đọc.
 - App tự nhận ra trường hợp này: không bỏ mục nào, xin đăng nhập Google một lần để lịch lên ngay. Mục đã báo lỗi ở bản cũ tự đẩy lại.

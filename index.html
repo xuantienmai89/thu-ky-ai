@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=a81f5c7e"></script>
+    <script src="js/core.js?v=e1e4cca1"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -77,6 +77,9 @@
             .no-scrollbar::-webkit-scrollbar{display:none}
         }
         html{-webkit-tap-highlight-color:transparent}
+        /* Tên hay địa điểm là đường link dài (Zoom, Meet): xuống dòng trong ô, không kéo cả trang tràn ngang */
+        section[id^="workspace-"], #toast-container { overflow-wrap: anywhere; }
+        section[id^="workspace-"] :is(button, select, .flex-shrink-0) { overflow-wrap: normal; }
     </style>
 </head>
 <body class="overflow-x-hidden bg-[#F8FAFC] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-emerald-200 selection:text-emerald-950 transition-colors duration-200 pb-24 lg:pb-10">
@@ -1107,7 +1110,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.0</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v8.1</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -2762,7 +2765,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             renderSchedule();
         }
 
-        function deleteEvent(id) { if (events.find(e => e.id === id)?.gext) return ThuKyScout.editEvent(id); removeWithUndo(() => events, id, 'Đã xóa sự kiện.', renderSchedule); }
+        function deleteEvent(id) { if (events.find(e => e.id === id)?.gext) return ThuKyScout.editEvent(id); if (ThuKyPlanner.dropSeries(id)) return; removeWithUndo(() => events, id, 'Đã xóa sự kiện.', renderSchedule); }
 
         function eventStartDate(ev) {
             const [y, m, d] = ev.date.split('-').map(Number);
@@ -3304,7 +3307,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             if (VN_CITIES[k]) return { lat: VN_CITIES[k][0], lon: VN_CITIES[k][1], name: VN_CITIES[k][2] };
             for (const name of [place, k]) {
                 try {
-                    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=vi&format=json`);
+                    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=vi&format=json`, ThuKyCore.within(12000));
                     if (!r.ok) continue;
                     const list = (await r.json()).results || [];
                     const hit = list.find(x => x.country_code === 'VN') || list[0];
@@ -3317,7 +3320,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const geo = await geocodePlace(place || settings.userLocation || 'Hà Nội');
             if (!geo) throw new Error(`không tìm thấy địa điểm "${place}"`);
             const url = `https://api.open-meteo.com/v1/forecast?latitude=${geo.lat}&longitude=${geo.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset&timezone=Asia%2FHo_Chi_Minh&forecast_days=4`;
-            const r = await fetch(url);
+            const r = await fetch(url, ThuKyCore.within(15000));
             if (!r.ok) throw new Error(`dịch vụ thời tiết lỗi ${r.status}`);
             const d = await r.json();
             const c = d.current || {}, dl = d.daily || {}, hr = d.hourly || {};
@@ -3450,7 +3453,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             try {
                 try { // tải danh sách model tài khoản được dùng
                     if (p === 'gemini') {
-                        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+                        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, ...ThuKyCore.within(20000) });
                         if (r.ok) {
                             const names = ((await r.json()).models || [])
                                 .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
@@ -3459,7 +3462,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                             if (names.length) fillModelDatalist(names);
                         }
                     } else {
-                        const r = await fetch(`${AI_PROVIDERS[p].base}/models`, { headers: { 'Authorization': `Bearer ${key}` } });
+                        const r = await fetch(`${AI_PROVIDERS[p].base}/models`, { headers: { 'Authorization': `Bearer ${key}` }, ...ThuKyCore.within(20000) });
                         if (r.ok) {
                             let names = ((await r.json()).data || []).map(m => m.id).filter(Boolean);
                             if (p === 'openai') names = names.filter(n => /^(gpt|o\d|chat)/i.test(n) && !/audio|realtime|image|tts|transcribe|search|embedding/i.test(n));
@@ -5480,20 +5483,20 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/glink.js?v=2497d2a1"></script>
+    <script src="js/glink.js?v=43674316"></script>
     <script src="js/daycal.js?v=d3998194"></script>
-    <script src="js/gcal-sync.js?v=436b99dc"></script>
+    <script src="js/gcal-sync.js?v=a50ba5f8"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=23a03928"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
     <script src="js/voice.js?v=83712927"></script>
-    <script src="js/local.js?v=04fe7e13"></script>
-    <script src="js/commands.js?v=b04e96c2"></script>
-    <script src="js/vault.js?v=ee6090c7"></script>
-    <script src="js/planner.js?v=d0c13877"></script>
+    <script src="js/local.js?v=7034c887"></script>
+    <script src="js/commands.js?v=c9e4bd55"></script>
+    <script src="js/vault.js?v=d195afdf"></script>
+    <script src="js/planner.js?v=54cf72b2"></script>
     <script src="js/office.js?v=b1544973"></script>
-    <script src="js/scout.js?v=534e9b29"></script>
+    <script src="js/scout.js?v=c9067d3f"></script>
     <script src="js/meet.js?v=221fd7d1"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
     <script src="js/inbox.js?v=f2d62186"></script>
@@ -5509,12 +5512,12 @@ ${pending || 'Trống'}
     <!-- FIREBASE CLOUD SYNC ENGINE (ĐỒNG BỘ CẢ DELEGATIONS & CONTACTS)        -->
     <!-- ===================================================================== -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import {
-            getAuth, signInAnonymously, signInWithCustomToken,
-            GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        // Chỉ tải Firebase khi có cấu hình (chạy trong Canvas). Trang thường không dùng tới: khỏi tải thừa, và nút Đăng nhập không chết khi mạng chặn
+        let initializeApp, getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, getFirestore, doc, setDoc, onSnapshot;
+        async function loadFirebase() {
+            const at = 'https://www.gstatic.com/firebasejs/11.6.1/firebase-', [a, b, c] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(`${at}${n}.js`)));
+            ({ initializeApp } = a); ({ getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } = b); ({ getFirestore, doc, setDoc, onSnapshot } = c);
+        }
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'thuky-assistant-app';
         let db = null, auth = null, currentUser = null, unsubscribeSnapshot = null, isApplyingRemoteUpdate = false;
@@ -5616,6 +5619,7 @@ ${pending || 'Trống'}
         async function initCloudEngine() {
             if (typeof __firebase_config === 'undefined' || !__firebase_config) return updateSyncUI('local');
             try {
+                await loadFirebase();
                 const app = initializeApp(JSON.parse(__firebase_config));
                 db = getFirestore(app);
                 auth = getAuth(app);

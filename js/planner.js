@@ -89,11 +89,33 @@
                 const n = { ...cur, id: nextId(cur.seriesId || cur.id, d, events, 'e'), date: d, ...(cur.allDay ? { to: addDays(d, Math.round((parse(Core.lastDay(cur)) - parse(cur.date)) / 864e5)) } : {}), seriesId: cur.seriesId || cur.id, repeatDay: cur.repeatDay || +cur.date.slice(8) };
                 ['gcal', 'gcalPending', 'gcalError', 'modifiedAt', 'createdAt'].forEach(k => delete n[k]);
                 cur.seriesId = n.seriesId; cur.repeatShown = cur.repeat; n.repeatShown = cur.repeat; delete cur.repeat;
-                if (!events.some(x => x.seriesId === n.seriesId && x.date === d)) { events.push(n); added++; }
-                cur = n;
+                const had = events.find(x => x.seriesId === n.seriesId && x.date === d);   // buổi đó có sẵn (máy kia sinh trước): giao quy tắc cho nó, đừng để chuỗi đứt
+                if (!had) { events.push(n); added++; } else if (!had.repeat) { had.repeat = n.repeat; had.repeatDay = n.repeatDay; }
+                cur = had || n;
             }
         });
         return added;
+    }
+    /** Buổi giữ quy tắc lặp sắp bị dời hoặc xóa: giao quy tắc cho buổi kế, để chuỗi không bị kéo theo hoặc đứt */
+    function handOver(cur) {
+        if (!cur.repeat) return null; const day = cur.repeatDay || +cur.date.slice(8), nd = nextDate(cur.date, cur.repeat, day); if (!nd) return null;
+        const k = { ...cur, id: nextId(cur.seriesId || cur.id, nd, events, 'e'), date: nd, ...(cur.allDay ? { to: addDays(nd, Math.round((parse(Core.lastDay(cur)) - parse(cur.date)) / 864e5)) } : {}), seriesId: cur.seriesId || cur.id, repeatDay: day };
+        ['gcal', 'gcalPending', 'gcalError', 'modifiedAt', 'createdAt'].forEach(x => delete k[x]);
+        cur.seriesId = k.seriesId; cur.repeatShown = k.repeatShown = cur.repeat; delete cur.repeat; events.push(k); return k;
+    }
+    const inSeries = ev => !!ev && (!!ev.repeat || !!ev.seriesId && events.some(e => e.seriesId === ev.seriesId && e.date > ev.date));
+    /** Xóa một buổi của lịch lặp: hỏi xóa buổi này hay cả các buổi sau. false = lịch thường */
+    function dropSeries(id) {
+        const ev = events.find(e => e.id === id); if (!inSeries(ev)) return false;
+        const go = all => { closeSheet(); const r = ThuKyCommands.transact(() => cut(id, all)); showToast(r.badges[0].replace(/^\S+ /, ''), 'info', { label: 'Hoàn tác', fn: () => ThuKyCommands.undo(r.txId) }); };
+        const box = sheet('Xóa lịch lặp lại'); row(box, ev.title, `${fmtDateVN(ev.date)}${ev.time ? ' ' + ev.time : ''}`);
+        acts(box, btn('Chỉ xóa buổi này', () => go(false), 'p'), btn('Xóa cả các buổi sau', () => go(true)), btn('Thôi', closeSheet)); return true;
+    }
+    /** all: bỏ luôn các buổi sau. Trả về dòng kết quả */
+    function cut(id, all) {
+        const ev = events.find(e => e.id === id); if (!ev) return ['Lịch này không còn nữa']; const more = inSeries(ev); let n = 0;
+        if (all) n = stopSeries(ev); else handOver(ev); events.splice(events.indexOf(ev), 1); sortEvents();
+        return [`🗑 Đã xóa lịch "${ev.title}"${all ? n ? ` và ${n} buổi sau` : '' : more ? ` ${fmtDateVN(ev.date)}, các buổi sau vẫn giữ` : ''}`];
     }
     function stopSeries(ev) {   // giữ buổi này, bỏ các buổi sau
         const id = ev.seriesId || ev.id, gone = events.filter(e => e.seriesId === id && e.date > ev.date);
@@ -152,6 +174,7 @@
         const fresh = held.length && !held[0].tries;
         if (held.length) row(bd, fresh ? `🎙 ${held.length} câu nhắn qua Siri` : `⏳ ${held.length} câu chưa gửi được cho AI`, held[0].old ? `"${held[0].text}" đã lâu, Sếp còn cần không?` : fresh ? 'Em đang làm' : 'Có mạng là em làm tiếp', btn('Làm ngay', () => ThuKyOutbox.retry()), ...(held[0].old ? [btn('Bỏ', () => ThuKyOutbox.remove(held[0].id))] : []));
         root.ThuKyInbox?.card(bd);
+        if (root.ThuKySync?.twins) row(bd, 'Google đang có hai lịch Thư Ký nên bị nhắc đôi', `Em xóa ${ThuKySync.twins} mục trùng ở lịch cũ. Lịch đang dùng giữ nguyên`, btn('Dọn luôn', () => { ThuKySync.tidyTwins(); renderCard(); }), btn('Để sau', () => { settings.twinsAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         if (root.ThuKySync?.askMain) row(bd, 'Cho em đọc lịch Google của Sếp?', 'Để em báo trùng giờ và nhắc chuẩn bị họp. Em chỉ xem, không sửa', btn('Cho phép', () => { ThuKySync.toggleMain(true); renderCard(); }), btn('Để sau', () => { settings.mainAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         if (root.ThuKyTwin?.ask) row(bd, 'Đồng bộ điện thoại với máy tính?', 'Ghi ở máy này thì máy kia cũng có. Cần cập nhật mã một lần, khoảng 2 phút trên máy tính', btn('Làm luôn', () => ThuKyTwin.open()), btn('Để sau', () => { settings.twinAsk = Date.now() + 7 * 864e5; saveAllData(); renderCard(); }));
         const bk = root.ThuKyVault?.needBackup(), later = btn('Tuần sau', () => { settings.backupSnooze = Date.now() + 7 * 864e5; saveAllData(); renderCard(); });
@@ -344,5 +367,5 @@
         return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`, w && `${w} lịch nên xem lại`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
     }
     function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) saveAllData(); } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }
-    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handleLocal, digest, chaseText, closeSheet, ui: { drawItems, save, ITEM_SCHEMA, onClose: f => { sheetClose = f; }, sheet, btn, acts, head, row, change, done, findPerson, related } };
+    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handOver, inSeries, dropSeries, cut, handleLocal, digest, chaseText, closeSheet, ui: { drawItems, save, ITEM_SCHEMA, onClose: f => { sheetClose = f; }, sheet, btn, acts, head, row, change, done, findPerson, related } };
 })(typeof window !== 'undefined' ? window : globalThis);

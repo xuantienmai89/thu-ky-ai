@@ -166,11 +166,13 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const { k, id } = op.target, list = COLL[k].get(), r = list.find(x => x.id === id);
         if (!r) return `❓ Mục "${op.target.rec.title}" không còn nữa.`;
         const icon = { T: '✅', E: '📅', D: '🤝', N: '📝' }[k];
+        if (op.type === 'delete' && k === 'E') return ThuKyPlanner.cut(id, op.all)[0];
         if (op.type === 'delete') { list.splice(list.indexOf(r), 1); return `🗑 Đã xóa ${COLL[k].label} "${r.title}"`; }
         if (op.type === 'complete') { r.status = 'done'; r.completedAt = new Date().toISOString(); const n = k === 'T' && ThuKyPlanner.onTaskDone(r); return `✅ Đã xong: "${r.title}"${k === 'D' ? ` (@${r.assignee})` : ''}${n ? `, kỳ sau ${fmtDateVN(n.dueDate)}` : ''}`; }
         if (op.type === 'reopen') { r.status = k === 'D' ? 'waiting' : 'todo'; r.completedAt = ''; if (k === 'T') ThuKyPlanner.onTaskReopen(r); return `↺ Đã mở lại: "${r.title}"`; }
         const old = clone(r), p = { ...op.patch }, rule = p.repeat; delete p.repeat;
         if (k === 'T' && p.dueDate && r.dueDate && p.dueDate > r.dueDate) r.rescheduleCount = (r.rescheduleCount || 0) + 1;
+        if (k === 'E' && p.date && p.date !== r.date && !rule) ThuKyPlanner.handOver(r);   // dời một buổi thì các buổi khác giữ nguyên
         if (p.assignee || p.promisedTo) ensureContactExists(p.assignee || p.promisedTo);
         Object.assign(r, p);
         if (k === 'N') r.updatedAt = nowLabel();
@@ -205,7 +207,9 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     function apply(actions, text, { allowEdits = true, before: first = null, chat = false, fill = chat, reply = '' } = {}) {
         const before = snapshot(), badges = first ? first() : [], problems = [], held = [];
         let choice = null;
-        actions = (Array.isArray(actions) ? actions.filter(Boolean) : []).map(a => a.title ? { ...a, title: Local.cleanTitle(a.title), said: a.title } : a);
+        // AI dự phòng có khi trả sai khuôn: chữ mà là cả một khối thì coi như không có
+        const plainText = a => { for (const f of ['title', 'content', 'assignee', 'promisedTo', 'location', 'date', 'time', 'dueDate', 'deadline', 'endDate', 'to', 'repeat', 'ref', 'category', 'priority']) if (a[f] !== null && typeof a[f] === 'object' || typeof a[f] === 'boolean') { a = { ...a }; delete a[f]; } return a; };
+        actions = (Array.isArray(actions) ? actions.filter(a => a && typeof a === 'object').map(plainText) : []).map(a => a.title ? { ...a, title: Local.cleanTitle(a.title), said: a.title } : a);
         actions = actions.map(a => ownRemind(a, chat ? text : '', fill && actions.length === 1));
         const ready = [], made = actions.filter(a => !EDIT.has(a.type)); let slot = null;
         if (chat) made.forEach((a, i) => {
@@ -292,8 +296,9 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     function cancel() { pending = null; appendChatMessage('ai', 'Dạ, em giữ nguyên ạ.', [], true, null, { local: true }); }
     function askConfirm(ops) {
         const list = ops.map(o => `${{ delete: 'Xóa', complete: 'Hoàn thành', reopen: 'Mở lại', update: 'Sửa' }[o.type]} ${describe(o.target.k, o.target.rec)}`);
-        pending = { kind: 'confirm', at: Date.now(), ops };
-        return { voice: true, say: `Em xác nhận lại: ${list.join('; ')}. Sếp đồng ý không ạ?`, options: [{ label: 'Đồng ý', run: () => commitHeld(ops) }, { label: 'Thôi, giữ nguyên', run: cancel }] };
+        const series = ops.length === 1 && ops[0].type === 'delete' && ops[0].target.k === 'E' && ThuKyPlanner.inSeries(ops[0].target.rec), every = () => commitHeld(ops.map(o => ({ ...o, all: true })));
+        pending = { kind: 'confirm', at: Date.now(), ops, ...(series ? { every } : {}) };
+        return { voice: true, say: `Em xác nhận lại: ${list.join('; ')}. ${series ? 'Lịch này lặp lại: Sếp xóa buổi này hay cả các buổi sau ạ?' : 'Sếp đồng ý không ạ?'}`, options: [{ label: series ? 'Chỉ xóa buổi này' : 'Đồng ý', run: () => commitHeld(ops) }, ...(series ? [{ label: 'Xóa cả các buổi sau', run: every }] : []), { label: 'Thôi, giữ nguyên', run: cancel }] };
     }
     function askChoice({ op, options }) {
         const pickOne = rec => {
@@ -332,7 +337,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     /** Câu đang nằm trong hàng chờ: hôm nay nói mà máy tự hiểu được thì làm luôn, khỏi chờ AI. Giờ tính từ lúc nói (at), không phải lúc làm */
     function replayLocal(text, at) {
         const said = at ? new Date(at).toTimeString().slice(0, 5) : nowHM();
-        if (pending) return false; const u = Local.understand(text, { ...localCtx(), now: said }); if (u?.do !== 'add') return false;
+        if (pending && Date.now() - pending.at < 180e3) return false; const u = Local.understand(text, { ...localCtx(), now: said }); if (u?.do !== 'add') return false;
         const r = runLocal(u, text); if (!r) return false;
         const day = u.act.date || u.act.dueDate, hm = u.act.time || u.act.deadline; if (day === todayISO && hm > said && hm <= nowHM()) r.reply += `\n⚠️ Sếp nhắn lúc ${said}, giờ mới tới em nên ${hm} đã qua rồi ạ. Cần dời thì Sếp bảo em.`;
         appendChatMessage('user', '↻ ' + text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask, redo: text }); return true;
@@ -343,7 +348,8 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (pending && Date.now() - pending.at < 180e3) {
             const p = pending;
             if (NO.test(f)) { say(text); if (p.no) { pending = null; return p.no() || true; } cancel(); return true; }
-            if (p.kind === 'confirm' && YES.test(f)) { say(text); commitHeld(p.ops); return true; }
+            if (p.every && /^(?:da |vang |em )*(?:xoa |bo |huy )?(?:ca|het|tat ca|toan bo)(?: (?:chuoi|cac|nhung|buoi|sau|luon|di|em|nhe|nha|het|a|lich))*$/.test(f)) { say(text); p.every(); return true; }
+            if (p.kind === 'confirm' && (YES.test(f) || p.every && /^(?:chi )?(?:xoa |bo |huy )?(?:chi |mot |moi )?buoi (?:nay|do|dau)(?: (?:thoi|em|nhe|nha|di|a))*$/.test(f))) { say(text); commitHeld(p.ops); return true; }
             if (p.kind === 'choice') {
                 const m = f.match(/^(?:cai |muc |so |chon |lay |thu |cuoc |viec |lich )*(nhat|dau tien|dau|mot|hai|nhi|ba|tu|bon|nam|\d)(?: (?:nhe|em|di|nha))*$/);
                 let i = m ? ORD.findIndex(o => o.includes(m[1])) : -1;

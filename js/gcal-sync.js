@@ -74,7 +74,9 @@
     function enabled() { return !!settings.gcalPush && !!clientId(); }
     const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
     const lsPut = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { /* bộ nhớ bị khóa */ } };
-    let link = null, linkBad = '';                      // kết nối vĩnh viễn; linkBad: lý do cầu nối hỏng, tới khi mở lại app
+    let link = null, linkBad = '', linkBadAt = 0;       // kết nối vĩnh viễn; linkBad: lý do cầu nối hỏng, 10 phút sau tự thử lại
+    const breakLink = why => { linkBad = why; linkBadAt = Date.now(); };
+    const inTime = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {};   // mạng treo (iPhone vừa ngủ dậy) thì bỏ, đừng chờ mãi
     const linked = () => !!link && !linkBad;
     let lookOnly = 0;                                   // lúc phát hiện đoạn mã chỉ được XEM lịch; khi đó ghi bằng phiên đăng nhập, đọc vẫn qua đoạn mã
     const NO_WRITE = /insufficient (authentication )?(scope|permission)|ACCESS_TOKEN_SCOPE/i;
@@ -155,7 +157,7 @@
                 if (!imported) { rec.modifiedAt = hybridNow(); rec.deviceId = meta.deviceId; }
                 if (!rec.createdAt) rec.createdAt = rec.modifiedAt;
                 if (coll === 'tasks' || coll === 'events' || coll === 'delegations') rec.gcalPending = true;
-                baseline.set(key, h);
+                baseline.set(key, stableHash(rec));   // tính lại sau khi thêm giờ tạo, kẻo lần lưu sau tưởng mục này vừa bị sửa
                 // Bản ghi "sống lại" (Hoàn tác) → hủy lệnh xóa đang chờ
                 meta.tombstones = meta.tombstones.filter(t => t.key !== key);
                 changed = true;
@@ -239,7 +241,7 @@
     function onToken(resp) {
         const quiet = autoAsk; autoAsk = false;
         if (!resp || resp.error) {
-            showToast('Đăng nhập Google thất bại: ' + (resp?.error_description || resp?.error || 'không rõ'), 'error');
+            if (!quiet) showToast('Đăng nhập Google thất bại: ' + (resp?.error_description || resp?.error || 'không rõ'), 'error');
             setState(pendingCount() ? 'needs_auth' : 'off');
             return;
         }
@@ -297,17 +299,17 @@
         let res; const viaLink = linked() && (read || !lookOnly);
         if (viaLink) {
             try { const r = await window.ThuKyGLink.call(link, method, path, body); res = { ok: r.status < 400, status: r.status, json: async () => JSON.parse(r.text) }; }
-            catch (e) { if (e.link) { linkBad = window.ThuKyGLink.explain(e); renderSettingsStatus(); } throw e; }
+            catch (e) { if (e.link) { breakLink(window.ThuKyGLink.explain(e)); renderSettingsStatus(); } throw e; }
         } else try {
             res = await fetch(API + path, {
                 method,
                 headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-                body: body ? JSON.stringify(body) : undefined
+                body: body ? JSON.stringify(body) : undefined, ...inTime(30e3)
             });
         } catch (e) {
             throw Object.assign(new Error('Mất kết nối mạng'), { code: 0 });
         }
-        if (res.status === 401) { if (viaLink) linkBad = 'Google không nhận quyền của đoạn mã.'; else dropToken(); throw Object.assign(new Error('Phiên đăng nhập Google đã hết hạn'), { code: 401 }); }
+        if (res.status === 401) { if (viaLink) breakLink('Google không nhận quyền của đoạn mã.'); else dropToken(); throw Object.assign(new Error('Phiên đăng nhập Google đã hết hạn'), { code: 401 }); }
         if (!res.ok && !allow.includes(res.status)) {
             let msg = '', reason = '';
             try { const err = (await res.json())?.error; msg = err?.message || ''; reason = err?.errors?.[0]?.reason || ''; } catch (e) { /* bỏ qua */ }
@@ -320,18 +322,21 @@
             throw Object.assign(new Error(msg || 'HTTP ' + res.status), { code: res.status, rateLimited });
         }
         let data = null;
-        if (res.status !== 204) { try { data = await res.json(); } catch (e) { /* rỗng */ } }
+        if (res.status !== 204) { try { data = await res.json(); } catch (e) { if (/^(Abort|Timeout)Error$/.test(e?.name)) throw Object.assign(new Error('Mất kết nối mạng'), { code: 0 }); /* còn lại: rỗng */ } }
         return { status: res.status, data };
     }
 
+    /** Kết nối vĩnh viễn đang hỏng thì không biết chắc lịch còn hay mất: chờ nối lại, đừng tạo lịch mới kẻo thành hai lịch */
+    const notBlind = () => { if (link && linkBad) throw Object.assign(new Error('Kết nối vĩnh viễn đang trục trặc, em chờ nối lại rồi ghi tiếp'), { code: 0 }); };
     async function ensureCalendar() {
-        if (meta.calendarId) return meta.calendarId;
+        if (meta.calendarId) return meta.calendarId; notBlind();
         // Máy thứ hai: tìm lại lịch "Thư Ký" đã tạo trước đó (nếu Google cho liệt kê)
         try {
             const r = await gapi('GET', '/users/me/calendarList?minAccessRole=owner&maxResults=250', null, [403], true);
             const found = (r.data?.items || []).find(c => c.summary === CAL_NAME);
             if (found) { meta.calendarId = found.id; saveMeta(); return found.id; }
-        } catch (e) { if (e.code === 401 || e.code === 0) throw e; }
+            if (r.status !== 403 && !r.data) throw Object.assign(new Error('Google chưa trả danh sách lịch'), { code: 503 });
+        } catch (e) { if (e.code !== 400 && e.code !== 404) throw e; }   // chưa hỏi được thì chờ, đừng tạo thêm một lịch Thư Ký nữa
         const r = await gapi('POST', '/calendars', {
             summary: CAL_NAME,
             description: 'Lịch do app Thư Ký tạo: lịch họp và hạn chót công việc (để điện thoại nhắc cả khi app đóng).',
@@ -430,8 +435,9 @@
     }
 
     // Lịch "Thư Ký" có thật sự đã bị xóa trên Google không? (tránh tạo lịch trùng khi chỉ một sự kiện bị thiếu)
+    // Phiên đăng nhập chỉ thấy lịch do chính nó tạo, nên có kết nối vĩnh viễn thì phải hỏi qua đó mới chắc
     async function calendarGone(cid) {
-        const r = await gapi('GET', `/calendars/${encodeURIComponent(cid)}`, null, [403, 404, 410]);
+        notBlind(); const r = await gapi('GET', `/calendars/${encodeURIComponent(cid)}`, null, [403, 404, 410], true);
         return r.status === 404 || r.status === 410;
     }
 
@@ -458,6 +464,7 @@
             [events, tasks, delegations].forEach(arr => arr.forEach(x => { if (x.gcal && x.gcal.calendarId !== ncid) x.gcalPending = true; }));
             return upsert(coll, rec);
         }
+        if (r.status === 404 && link && !linkWrites()) throw Object.assign(new Error('Phiên đăng nhập này không ghi được vào lịch "Thư Ký". Sếp vào Cài đặt, Kết nối vĩnh viễn, Cấp quyền ghi lịch'), { code: 0 });   // lịch vẫn còn, chỉ là đường ghi không thấy: giữ mục lại
         if (r.status === 404 || r.status === 409) throw Object.assign(new Error('Google chưa nhận mục này'), { code: r.status });
         if (/^[^@\s]+@(?!group\.calendar)[^@\s]+$/.test(r.data?.creator?.email || '') && !linked()) lsPut(HINT_KEY, r.data.creator.email);
         const from = rec.gcal?.calendarId, again = known ? rec.gcal.again : r.status === 200 && fresh ? false : undefined;
@@ -491,7 +498,7 @@
     async function flush() {
         if (!meta || !enabled() || flushing) { renderChip(); return; }
         refreshReminders();
-        if (!pendingCount()) { settle(0); pullMain(); if (tokenValid()) pushDigest().catch(() => {}); return; }
+        if (!pendingCount()) { settle(0); pullMain(); if (tokenValid()) { pushDigest().catch(() => {}); lookAfter().catch(() => { /* lần sau xem lại */ }); } return; }
         if (!tokenValid()) {
             setState('needs_auth');
             window.ThuKyVoice?.needLogin?.(pendingCount(), connect);   // đang trò chuyện thì thông báo thường bị che mất
@@ -501,7 +508,7 @@
             }
             return;
         }
-        flushing = true;
+        flushing = true; clearTimeout(flushTimer);   // lượt này làm luôn, khỏi chờ lượt hẹn gửi lại
         calendarRecreated = false;
         setState('syncing');
         let fatal = null;
@@ -535,8 +542,12 @@
                 } finally { inFlight = ''; }
             }
             for (const t of meta.tombstones.filter(x => x.pending)) {
-                await removeRemote(t.key, t.cal || undefined);
-                t.pending = false;
+                try { await removeRemote(t.key, t.cal || undefined); }
+                catch (e) {   // riêng mục này Google không cho gỡ: thử 5 lần rồi thôi, không chặn các mục khác
+                    if (!(e.code >= 400 && e.code < 500) || e.code === 401 || e.rateLimited) throw e;
+                    t.tries = (t.tries || 0) + 1; if (t.tries < 5) continue;
+                }
+                t.pending = false; delete t.tries;
             }
             meta.lastSyncAt = nowISO();
         } catch (e) {
@@ -547,13 +558,14 @@
             persistLocal();
         }
         if (!fatal) {
-            retryDelay = 0; pullMain();
+            retryDelay = 0; pullMain(); lookAfter().catch(() => { /* lần sau xem lại */ });
             pushDigest().catch(() => {});   // nhắc 7h45: lỗi thì lần sau làm lại, không ảnh hưởng lịch họp
             const left = pendingCount();
             settle(left);
             if (left) scheduleFlush();   // có thay đổi mới trong lúc đang gửi → gửi tiếp
             return;
         }
+        if (fatal.code === 401 && tokenValid()) { setState('pending'); scheduleFlush(500); return; }   // cầu nối vừa hỏng nhưng còn phiên đăng nhập, hoặc ngược lại
         if (fatal.code === 401) {
             setState('needs_auth');
             window.ThuKyVoice?.needLogin?.(pendingCount(), connect);   // đang trò chuyện thì thông báo thường bị che mất
@@ -564,6 +576,48 @@
             retryDelay = Math.min(600e3, retryDelay ? retryDelay * 2 : 30e3);
             scheduleFlush(retryDelay);
         }
+    }
+
+    // ---------- Trông lịch "Thư Ký" trên Google ----------
+    /** Vài giờ một lần: lịch còn không (Sếp có thể lỡ xóa trên Google), và có bị hai lịch "Thư Ký" cùng nhắc không */
+    let looking = false;
+    async function lookAfter() {
+        const id = meta.calendarId; if (looking || !id || !tokenValid() || Date.now() - (meta.calAt || 0) < 4 * 3600e3) return;
+        looking = true;
+        try {
+            if (await calendarGone(id)) {
+                if (meta.calendarId !== id) return;
+                meta.calendarId = ''; meta.digest = {};
+                [events, tasks, delegations].forEach(arr => arr.forEach(x => { if (x.gcal) x.gcalPending = true; }));
+                persistLocal(); showToast('Lịch "Thư Ký" trên Google đã bị xóa, em đang tạo lại để còn nhắc Sếp.', 'info'); scheduleFlush(300);
+            } else await findTwins(id);
+            meta.calAt = Date.now(); saveMeta();
+        } finally { looking = false; }
+    }
+    /** Mã các mục do app ghi, từ hôm nay trở đi */
+    async function idsIn(cal) {
+        const out = new Set(), d = new Date(); let page = '';
+        for (let i = 0; i < 8; i++) {
+            const r = await gapi('GET', `/calendars/${encodeURIComponent(cal)}/events?` + new URLSearchParams({ maxResults: '250', timeMin: new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString(), fields: 'nextPageToken,items(id,status)', ...(page ? { pageToken: page } : {}) }), null, [403, 404, 410], true);
+            (r.data?.items || []).forEach(x => { if (x.status !== 'cancelled' && /^tk[0-9a-f]+$/.test(x.id)) out.add(x.id); }); page = r.data?.nextPageToken || ''; if (!page) break;
+        }
+        return out;
+    }
+    /** Các lịch "Thư Ký" thừa và những mục ở đó trùng với lịch đang dùng. Chỉ hỏi được danh sách lịch qua kết nối vĩnh viễn */
+    async function findTwins(id) {
+        delete meta.twins; if (!linked()) return;
+        const r = await gapi('GET', '/users/me/calendarList?minAccessRole=owner&maxResults=250', null, [400, 403, 404], true), more = (r.data?.items || []).filter(c => c.summary === CAL_NAME && c.id !== id && /@group\.calendar\.google\.com$/.test(c.id)); if (!more.length) return;
+        const mine = await idsIn(id), l = []; for (const c of more) for (const x of await idsIn(c.id)) if (mine.has(x)) l.push([c.id, x]);
+        if (l.length && meta.calendarId === id) { meta.twins = { id, l: l.slice(0, 400) }; window.ThuKyPlanner?.renderCard?.(); }
+    }
+    /** Sếp bấm Dọn: xóa mục trùng ở lịch thừa. Lịch đang dùng và mục chỉ có ở lịch thừa thì giữ nguyên */
+    async function tidyTwins() {
+        const t = meta.twins; if (!t || t.id !== meta.calendarId) { delete meta.twins; saveMeta(); return; }
+        if (!tokenValid()) return connect();
+        const l = t.l; let n = 0; delete meta.twins; saveMeta(); showToast('Em đang dọn các mục bị nhắc đôi…', 'info');
+        try { for (; n < l.length; n++) await gapi('DELETE', `/calendars/${encodeURIComponent(l[n][0])}/events/${l[n][1]}`, null, [404, 410]); showToast(`Đã xóa ${n} mục trùng ở lịch "Thư Ký" cũ. Từ nay mỗi việc chỉ nhắc một lần.`, 'success'); }
+        catch (e) { meta.twins = { ...t, l: l.slice(n) }; saveMeta(); showToast(`Mới dọn được ${n} trên ${l.length} mục: ${e.message}. Sếp bấm lại giúp em.`, 'error'); }
+        window.ThuKyPlanner?.renderCard?.();
     }
 
     // ---------- Đọc lịch chính ----------
@@ -672,7 +726,8 @@
         } finally { digesting = false; saveMeta(); }
     }
 
-    function failedRecords() { return [...events, ...tasks, ...delegations].filter(r => r.gcalError); }
+    /** Mục đã xong hoặc bỏ ngày thì không còn gì để đẩy: lỗi cũ của nó không tính */
+    function failedRecords() { return Object.entries({ events, tasks, delegations }).flatMap(([coll, arr]) => arr.filter(r => r.gcalError && (r.gcal || isPushTarget(coll, r)))); }
     function settle(left = pendingCount()) {
         const bad = failedRecords();
         lastError = bad.length ? `${bad.length} mục chưa lên được lịch: ${bad[0].gcalError}` : '';
@@ -743,6 +798,12 @@
         if (state === 'error' && lastError) showToast('Lỗi Google Calendar: ' + lastError, 'error');
         failedRecords().forEach(r => { r.gcalPending = true; });   // chạm vào chip = thử lại cả mục lỗi
         if (!tokenValid()) connect(); else flush();
+    }
+
+    /** Cầu nối hỏng hay thiếu quyền có thể chỉ là nhất thời, hoặc Sếp vừa sửa trên máy tính: 10 phút sau thử lại */
+    function heal() {
+        let y = false; if (lookOnly && Date.now() - lookOnly > 600e3) { lookOnly = 0; y = true; }
+        if (link && linkBad && Date.now() - linkBadAt > 600e3) { linkBad = ''; y = true; } return y;
     }
 
     // Đổi số phút nhắc → đẩy lại toàn bộ sự kiện đã có trên Google
@@ -822,9 +883,9 @@
         failedRecords().forEach(r => { if (NO_WRITE.test(r.gcalError)) { delete r.gcalError; r.gcalPending = true; } });
         if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
         if (clientId()) loadGIS().catch(() => {});
-        document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (Date.now() - lookOnly > 600e3) lookOnly = 0;   /* thử lại, có khi Sếp vừa cấp quyền trên máy tính */ flush(); if (mainStale()) armAutoReauth(); });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) return; heal(); flush(); if (mainStale()) armAutoReauth(); });
         if (mainStale()) armAutoReauth();
-        setInterval(() => { if (!document.hidden) pullMain(); }, 300e3);
+        setInterval(() => { if (document.hidden) return; if (heal() && pendingCount()) flush(); else pullMain(); }, 300e3);
         window.addEventListener('online', () => flush());
         setState(enabled() ? (pendingCount() ? (tokenValid() ? 'pending' : 'needs_auth') : 'ok') : 'off');
         if (enabled() && tokenValid()) scheduleFlush(1500);   // còn phiên hoặc kết nối vĩnh viễn: tự đẩy nốt, không hỏi
@@ -832,7 +893,9 @@
 
     window.ThuKySync = {
         init, onSave, connect, disconnect, flush, markAllPending, onChipClick, loadGIS,
-        renderSettingsStatus, pendingCount, isT3, toggleMain, pullMain, useLink, shareState, applyShared, adoptCalendar, keepGoogle,
+        renderSettingsStatus, pendingCount, isT3, toggleMain, pullMain, useLink, shareState, applyShared, adoptCalendar, keepGoogle, tidyTwins,
+        /** Số mục đang bị nhắc đôi vì có hai lịch "Thư Ký" */
+        get twins() { return enabled() && meta?.twins?.id === meta?.calendarId && !(settings.twinsAsk > Date.now()) ? meta.twins?.l.length || 0 : 0; },
         get linked() { return linked(); },
         get lookOnly() { return linked() && !!lookOnly; },
         /** Hỏi một lần trong thẻ Hôm nay: đã nối Google mà chưa trả lời chuyện đọc lịch chính */

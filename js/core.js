@@ -185,7 +185,9 @@
         return say(`Lỗi ${code}`, `${label} từ chối${d ? ': ' + d.slice(0, 160) : '.'}`);
     }
 
-    const api = { keyLooksWrong, explainAIError, VERSION: '4.3.0', newsKey, isNews, isLook, isWhole, lastDay, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
+    /** Thêm vào fetch để không chờ mãi khi mạng treo. Máy đời cũ không có thì thôi */
+    const within = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {};
+    const api = { within, keyLooksWrong, explainAIError, VERSION: '4.3.0', newsKey, isNews, isLook, isWhole, lastDay, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ThuKyCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

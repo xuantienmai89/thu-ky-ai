@@ -97,7 +97,7 @@
         const token = window.ThuKySync?.driveToken;
         if (!token) throw Object.assign(new Error('Cần đăng nhập Google'), { auth: true });
         let r;
-        try { r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.headers || {}) } }); } catch (e) { throw new Error('Mất kết nối mạng'); }
+        try { r = await fetch(url, { ...ThuKyCore.within(180000), ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.headers || {}) } }); } catch (e) { throw new Error('Mất kết nối mạng'); }
         if (r.status === 401) throw Object.assign(new Error('Phiên Google đã hết hạn'), { auth: true });
         if (!r.ok) {
             const msg = (await r.json().catch(() => null))?.error?.message || 'HTTP ' + r.status;

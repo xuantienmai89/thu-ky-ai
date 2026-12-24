@@ -232,3 +232,10 @@ test('mức nhắc riêng và giờ đi đường, nói bằng lời', () => {
     assert.deepEqual(add('nhắc anh trước 5 giờ nộp báo cáo'), ['Nộp báo cáo', '17:00', 0, 0]);
     for (const t of ['nhắc anh trước 5 giờ', 'nhắc anh trước 3h họp với Minh', 'nhắc Lan trước 30 phút', 'giao Lan nộp báo cáo mai, nhắc trước 1 ngày', 'gửi tin nhắc trước 1 ngày cho khách', 'hôm qua đi mất 40 phút', 'đi bộ 30 phút', 'đi Hà Nội mất 2 tiếng', 'nhắc trước 1 tiếng được không', 'sao em không nhắc trước 1 tiếng', 'thêm việc nộp hồ sơ thứ sáu, nhắc trước 1 tiếng', 'đi Hải Phòng từ 26 đến 28, nhắc trước 30 phút', 'xóa lịch họp với Minh, nhắc trước 1 tiếng']) assert.equal(u(t), null, t);
 });
+test('v8.1: ngày mốt, buổi khi giao việc, lịch hôm nay không nói ngày, ghi chú vào mục khác', () => {
+    const L = require('../js/local.js'), c = { today: '2026-12-24', now: '12:30', people: ['Hương', 'Lan'] }, a = t => L.understand(t, c)?.act;
+    for (const [t, d] of [['ngày mốt 10h phỏng vấn', '2026-12-26'], ['sáng mốt họp với Lan 9h', '2026-12-26']]) assert.equal(a(t)?.date, d, t);
+    assert.equal(a('nhờ Hương in tài liệu sáng mai').content, 'Buổi sáng');
+    for (const [t, h] of [['14h họp thử', '14:00'], ['14h00 họp thử', '14:00'], ['7h tối họp online', '19:00']]) assert.deepEqual([a(t)?.date, a(t)?.time], [c.today, h], t);
+    for (const t of ['7h họp online', '11h họp thử', 'thêm ghi chú vào họp thử mang theo hợp đồng', '14h họp thử được không']) assert.equal(L.understand(t, c), null, t);
+});
