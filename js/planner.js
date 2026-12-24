@@ -167,7 +167,7 @@
         const next = ev.find(e => mins(e.time) + (e.duration || 60) > mins(now));
         if (next) row(bd, `${next.time} ${next.title}`, next.location || 'Lịch họp kế tiếp', btn('Chuẩn bị', () => ThuKyOffice.prep(next)));
         if (news.length) row(bd, `📰 ${news[0].time} ${news[0].isConfidential ? 'một mục Mật' : news[0].title}`, `Tin cần theo dõi${news.length > 1 ? `, còn ${news.length - 1} tin nữa hôm nay` : ''}`, btn('Xem', () => switchWorkspaceTab('schedule')));
-        root.ThuKyScout?.card(bd);
+        root.ThuKyBell?.card(bd); root.ThuKyScout?.card(bd);
         late.slice(0, 3).forEach(t => row(bd, t.title, `${promise(t)}Quá hạn ${Math.abs(getDaysDiff(t.dueDate))} ngày`, btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         due.slice(0, 3).forEach(t => row(bd, t.title, promise(t) + 'Hạn hôm nay' + (t.deadline ? ' ' + t.deadline : ''), btn('Xong', () => done(t)), btn('Dời mai', () => move([t], addDays(todayISO, 1)))));
         [...new Set(chase.map(d => d.assignee))].slice(0, 3).forEach(n => row(bd, `${n}: ${chase.filter(d => d.assignee === n).length} việc cần đôn đốc`, '', btn('Nhắn nhắc', () => chaseSheet(n))));

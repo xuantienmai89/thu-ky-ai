@@ -4,6 +4,17 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.8
+**Chuông nhắc** (`js/bell.js`). Trước bản này, tới giờ app chỉ hiện một dòng nhỏ khoảng 10 giây, không có tiếng, và đang ở app khác thì không thấy gì.
+- **App đang mở**: khung nhắc giữ nguyên tới khi Sếp bấm, kèm chuông. Đúng giờ mà chưa bấm thì kêu thêm hai lần. Nút bấm ngay trên khung: Đã biết, Chuẩn bị hoặc Ghi nhanh, Đã xong, Nhắc lại sau. Mở app muộn thì báo cuộc họp đang diễn ra.
+- **Khóa máy hoặc đã đóng app**: máy vẫn kêu và hiện thông báo, trễ nhiều nhất khoảng một phút. Miễn phí, bật ở Cài đặt → **Chuông nhắc**. Có nút **Thử khi khóa máy**.
+  - Cần Kết nối vĩnh viễn và cập nhật đoạn mã Google một lần trên máy tính (khoảng 2 phút). Trên iPhone, app phải nằm ở Màn hình chính, iOS 16.4 trở lên.
+  - Đoạn mã trong tài khoản Google của chính Sếp canh giờ mỗi phút rồi gõ cửa máy. Gói gõ cửa rỗng, Apple và Google chỉ biết có tiếng gõ; lời nhắc do app tự tra trên máy. Mục Mật chỉ hiện "một lịch Mật".
+  - Hai máy đồng bộ thì cả hai cùng kêu, kể cả lịch vừa ghi ở máy kia.
+  - Báo cả lịch cả ngày (20:00 hôm trước) và việc đến hạn trong ngày mà không có giờ (8:30 sáng, gộp một lời).
+- Hỏi "sao không thấy nhắc", nói "thử chuông", "tắt chuông" là làm ngay trên máy.
+- Không làm được: máy tắt nguồn hoặc mất mạng thì báo khi có lại; iPhone gạt im lặng hoặc bật Tập trung thì chỉ hiện chữ; trên máy tính Chrome phải đang chạy; quá 14 ngày không mở app thì phải mở lại một lần để chuông chạy tiếp.
+
 ## Có gì mới ở v8.7
 Ba phần dưới đây hiểu câu nói và chạy ngay trên máy, không gọi AI, mất mạng vẫn dùng được. Câu lạ thì vẫn chuyển cho AI như trước.
 - **Xếp lịch** (`js/sched.js`)
@@ -212,7 +223,7 @@ Bản rà soát toàn bộ, chỉ sửa lỗi:
 - **Nhắc giờ khi app đang mở** (`js/remind.js`): theo đúng mức nhắc trong Cài đặt (trước đây luôn là 15 phút), nhắc thêm lúc tới giờ, và nhắc cả việc có giờ cụ thể. Đang trò chuyện thì Orion nói ra và hiện trong màn hình đó.
 - Thông báo hệ thống trên iPhone đi qua service worker (cách cũ iPhone không cho).
 - Hỏi "sao chưa nhắc" thì Orion trả lời đúng cách app nhắc, không đoán.
-- App đóng hoặc khóa màn hình: chỉ Google Calendar nhắc được.
+- App đóng hoặc khóa màn hình: Google Calendar nhắc; từ v8.8 có thêm Chuông nhắc của app (Cài đặt → Chuông nhắc).
 
 ## Có gì mới ở v5.2
 - **Chọn giọng đọc:** ⚙️ Cài đặt → Giọng đọc, bấm Nghe thử rồi Lưu. Danh sách là các giọng tiếng Việt có sẵn trên máy, nên mỗi máy một khác và lựa chọn chỉ lưu trên máy đó. Giọng ghi "đọc qua mạng" thì trình duyệt gửi lời đọc lên máy chủ của hãng.

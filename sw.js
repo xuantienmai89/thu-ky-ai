@@ -50,6 +50,43 @@ self.addEventListener('message', e => {
     if (e.data !== 'tai-ban-moi') return;
     e.waitUntil(fetch(ROOT, { cache: 'no-cache' }).then(r => r.ok ? keep(r) : null).catch(() => {}).then(() => e.ports[0]?.postMessage('xong')));
 });
+// ---------- Chuông nhắc khi khóa máy (js/bell.js) ----------
+// Gói gõ cửa rỗng, nên lời nhắc lấy ở đây: hai máy đồng bộ thì hỏi đoạn mã Google của Sếp trước (máy kia có thể vừa đổi lịch), không thì lấy bản app đã cất trên máy.
+const PHUT = 6e4;
+function ngan(put) {
+    return new Promise((ok, no) => {
+        const q = indexedDB.open('thuky_chuong', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onerror = () => no(q.error);
+        q.onsuccess = () => {
+            const d = q.result, t = d.transaction('kv', put ? 'readwrite' : 'readonly'), s = t.objectStore('kv'), out = {}; t.oncomplete = () => { d.close(); ok(out); }; t.onerror = t.onabort = () => { d.close(); no(t.error); };
+            if (put) Object.entries(put).forEach(([k, v]) => s.put(v, k)); else s.openCursor().onsuccess = e => { const c = e.target.result; if (c) { out[c.key] = c.value; c.continue(); } };
+        };
+    });
+}
+async function hoiGoogle(kv) {
+    const c = new AbortController(), h = setTimeout(() => c.abort(), 6000);
+    try {
+        const r = await fetch(kv.link.u, { method: 'POST', credentials: 'omit', signal: c.signal, body: JSON.stringify({ k: kv.link.k, x: 'bao', d: kv.d }) }), b = JSON.parse((await r.json()).d).b, raw = Uint8Array.from(atob(b.slice(1)), x => x.charCodeAt(0));
+        const s = b[0] === 'g' ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(raw); return JSON.parse(s).map(([t, k, x]) => ({ t: t * PHUT, k, x }));
+    } finally { clearTimeout(h); }
+}
+/** quiet: hiện lại lời vừa kêu, không kêu nữa. iPhone buộc mỗi lần gõ cửa phải hiện một thông báo, không thì thu quyền */
+function hien(x, quiet) {
+    const d = new Date(x.t || Date.now()), late = x.t && Date.now() - x.t > 3 * PHUT, two = n => String(n).padStart(2, '0');
+    return self.registration.showNotification('Orion nhắc Sếp', { body: (late ? `Lúc ${two(d.getHours())}:${two(d.getMinutes())}. ` : '') + x.x, tag: x.k, icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', data: { k: x.k }, requireInteraction: true, ...(quiet ? { silent: true } : { renotify: true, vibrate: [300, 150, 300, 150, 300] }) });
+}
+async function goCua() {
+    let kv = {}; try { kv = await ngan(); } catch (e) { /* kho trên máy chưa có */ }
+    const now = Date.now(), rung = kv.rung || [], had = new Set(rung.map(x => x.k)), from = Math.max(Math.min(kv.seen || 0, now - 3 * PHUT), now - 240 * PHUT);
+    if (kv.test > now - 2 * PHUT) { await ngan({ test: 0 }).catch(() => {}); return hien({ k: 'thu', x: 'Chuông chạy tốt. Từ giờ em báo được cả khi Sếp khóa máy.' }); }
+    /** Mỗi mục chỉ lấy lời mới nhất đã tới lượt, và chỉ khi lời đó chưa kêu */
+    const pick = l => { const m = new Map(); (l || []).filter(x => x.t <= now + 1.5 * PHUT && x.t > from).sort((a, b) => a.t - b.t).forEach(x => m.set(x.k.split('|').slice(0, 2).join('|'), x)); return [...m.values()].filter(x => !had.has(x.k)).slice(-3); };
+    let hit = []; if (kv.shared && kv.link) { try { hit = pick(await hoiGoogle(kv)); } catch (e) { hit = pick(kv.list); } if (!hit.length) hit = pick((kv.list || []).filter(x => x.k.startsWith('thu|'))); } else hit = pick(kv.list);
+    if (!/iPhone|iPad|Mac OS X/.test(self.navigator.userAgent) && (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).some(c => c.visibilityState === 'visible') && !hit.some(x => x.k.startsWith('thu|'))) return;   // app đang hiện trên máy tính: khung nhắc trong app đã lo
+    if (hit.length) { await ngan({ rung: [...rung, ...hit.map(x => ({ k: x.k, t: x.t, x: x.x, at: now }))].slice(-60) }).catch(() => {}); return Promise.all(hit.map(x => hien(x))); }
+    const last = rung[rung.length - 1]; return last && now - last.at < 15 * PHUT ? hien(last, true) : hien({ k: 'chung', x: 'Có lời nhắc tới giờ. Chạm để mở app xem.' });
+}
+self.addEventListener('push', e => e.waitUntil(goCua()));
+
 // Chạm vào thông báo nhắc giờ thì mở lại app
 self.addEventListener('notificationclick', e => {
     e.notification.close();

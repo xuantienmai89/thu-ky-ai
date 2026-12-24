@@ -167,7 +167,7 @@
         if (busyNow) { again = true; return; }
         if (st.u !== l.u) { st = { off: st.off, ex: st.ex, dead: st.dead, u: l.u }; ver = 0; }   // liên kết khác là kho khác
         busyNow = true; again = false; state = 'sync'; render();
-        try { await sync(l); if (on()) { st.at = Date.now(); delete st.old; } state = 'ok'; why = ''; }
+        try { await sync(l); if (on()) { st.at = Date.now(); delete st.old; } state = 'ok'; why = ''; if (on()) setTimeout(() => root.ThuKyBell?.touch(), 0); }
         catch (e) {
             if (e.old) { const news = !st.old; st.old = 1; oldAt = Date.now(); state = 'old'; if (news) root.ThuKyPlanner?.renderCard(); }
             else { state = 'err'; why = e.full ? 'Dữ liệu đã quá lớn cho kho chung. Sếp xóa bớt ghi chú dài đã cũ giúp em.' : e.broken ? 'Bản dữ liệu chung trên Google không đọc được.' : e.ahead ? 'Máy kia dùng bản app mới hơn. Sếp cập nhật app trên máy này.' : e.reach ? (navigator.onLine === false ? 'Máy đang mất mạng, có mạng là em làm tiếp.' : 'Chưa gọi được Google, em sẽ thử lại.') : e.code === 503 ? 'Google đang bận, em sẽ thử lại.' : G().explain(e); st.broken = !!e.broken; }
@@ -230,7 +230,7 @@
         render(); if (on()) later(1200);
     }
     root.ThuKyTwin = {
-        init, run, touch, open, join, leave, start, status, refresh: render, get on() { return on() && !!st.joined; },
+        init, run, touch, open, join, leave, start, status, refresh: render, get on() { return on() && !!st.joined; }, get at() { return st.at || 0; },
         /** Hỏi trong thẻ Hôm nay: đã nối vĩnh viễn nhưng Google còn chạy mã cũ */
         get ask() { return !!st.old && !st.off && !!link() && !(settings.twinAsk > Date.now()); },
         _: { merge, diff, sign, pack, unpack }

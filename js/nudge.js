@@ -110,7 +110,7 @@
     const title = r => r.isConfidential ? 'một mục Mật' : r.title, day = d => d === todayISO ? 'hôm nay' : d === Local.addDays(todayISO, 1) ? 'ngày mai' : `${['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'][new Date(d + 'T12:00:00').getDay()]} ${+d.slice(8)}/${+d.slice(5, 7)}`;
     const post = (t, x = {}) => appendChatMessage('ai', t, x.badges || [], true, null, { local: true, ...x });
     /** App đóng thì có nhắc được không: nói thật, một câu ngắn */
-    const far = () => { if (settings.gcalPush) return ''; const s = load(); if (s.far === todayISO) return ''; s.far = todayISO; store(s); return ' App đóng thì em không nhắc được, Sếp kết nối Google Calendar trong Cài đặt giúp em.'; };   // mỗi ngày nói một lần
+    const far = () => { if (settings.gcalPush || root.ThuKyBell?.state === 'on') return ''; const s = load(); if (s.far === todayISO) return ''; s.far = todayISO; store(s); return ' App đóng thì em chưa nhắc được, Sếp vào Cài đặt bật Chuông nhắc giúp em.'; };   // mỗi ngày nói một lần
     const does = (fn, reply) => { const r = C().transact(fn); P().renderCard(); return { reply, badges: r.badges, txId: r.txId }; };
 
     function snooze(x, at) {
@@ -131,7 +131,7 @@
     }
     function loop(a) {
         const say = Rem.span(a.every), set = r => { r.loop = a.every; delete r.quiet; delete r.snooze; if (!r.dueDate || !Core.timeInText(r.deadline) || `${r.dueDate}T${Core.timeInText(r.deadline)}` < `${todayISO}T${nowHM()}`) { const s = a.time ? { date: a.date, time: a.time } : plus(ctxNow(), a.every); if (!r.dueDate || r.dueDate <= s.date) { r.dueDate = s.date; r.deadline = s.time; } } };
-        const tell = r => `Dạ, em nhắc "${title(r)}" mỗi ${say}, lần đầu ${Core.timeInText(r.deadline)}${r.dueDate === todayISO ? '' : ' ' + day(r.dueDate)}, tới khi Sếp báo xong hoặc tới 22:00 ạ.${settings.gcalPush ? ' App đóng thì Google Calendar nhắc hộ lần đầu và 5 lần sau.' : far()}`;
+        const tell = r => `Dạ, em nhắc "${title(r)}" mỗi ${say}, lần đầu ${Core.timeInText(r.deadline)}${r.dueDate === todayISO ? '' : ' ' + day(r.dueDate)}, tới khi Sếp báo xong hoặc tới 22:00 ạ.${settings.gcalPush && root.ThuKyBell?.state !== 'on' ? ' App đóng thì Google Calendar nhắc hộ lần đầu và 5 lần sau.' : far()}`;
         const old = a.what ? match(a.what, { tasks, now: '' }) : []; if (!a.what || old.length) return pick(a.what, ['T'], x => { const r = find(x); let m = ''; const o = does(() => { set(r); m = tell(r); return [`🔁 "${title(r)}": nhắc mỗi ${say}`]; }, ''); return { ...o, reply: m }; }, 'Sếp muốn em nhắc lặp lại');
         let t; const o = does(() => { t = { id: uid('t'), title: up(a.what), category: 'Cá nhân', priority: 'medium', status: 'todo', deadline: '', dueDate: '', subtasks: [], createdAt: new Date().toISOString(), rescheduleCount: 0, isConfidential: false }; set(t); tasks.unshift(t); return [`🔁 Đã ghi việc "${t.title}", nhắc mỗi ${say}`]; }, ''); last = { k: 'T', id: t.id, at: Date.now() }; return { ...o, reply: tell(t) };
     }
@@ -189,6 +189,8 @@
         last = { k: x.kind, id: x.rec.id, at: Date.now() }; if (x.kind === 'E' || !x.now || root.ThuKyVoice.active) return; const s = load(), key = `${x.kind}|${x.rec.id}`; if (s.told[x.key]) return; s.told[x.key] = s.told[key] = Date.now(); store(s);
         P().collapse(); post('🔔 ' + x.text, { ask: { voice: true, say: '', options: buttons(last) } });
     }
+    /** Nút trên khung nhắc (js/bell.js): có số phút thì nhắc lại sau, không thì đánh dấu xong */
+    function quick(x, n) { const r = n ? snooze(x, plus(ctxNow(), n)) : done(x); if (r) post(r.reply, r); return !!r; }
     /** Gọi mỗi phút khi app đang mở. Vắng hơn 10 phút thì kể các việc đã tới giờ mà chưa xong */
     function beat() {
         const s = load(), now = Date.now(), from = Math.max(s.seen, now - 864e5), gap = s.seen && now - s.seen > 11 * 6e4; if (document.hidden) return; s.seen = now; store(s); if (!gap || root.ThuKyVoice.active) return;
@@ -201,5 +203,5 @@
     /** Dòng nhỏ dưới tên việc */
     const words = r => [r.loop && !r.quiet && `nhắc mỗi ${Rem.span(r.loop)} tới khi xong`, r.snooze > `${todayISO}T${nowHM()}` && `nhắc lại ${r.snooze.slice(11)}${r.snooze.slice(0, 10) === todayISO ? '' : ' ' + day(r.snooze.slice(0, 10))}`].filter(Boolean).join('; ');
     document.addEventListener('visibilitychange', () => { if (!document.hidden && root.ThuKyCommands) setTimeout(beat, 1500); });
-    root.ThuKyNudge = { ...calc, handleLocal, fromAI, fired, beat, words, knows: t => !!understand(t, ctxNow()) };
+    root.ThuKyNudge = { ...calc, handleLocal, fromAI, fired, beat, quick, words, knows: t => !!understand(t, ctxNow()) };
 })(typeof window !== 'undefined' ? window : globalThis);

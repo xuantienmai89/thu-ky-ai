@@ -424,7 +424,7 @@
 
     window.ThuKyVoice = {
         start, end, remind, listen, speakable, chunks, diaryText, voices, savedVoice, saveVoice,
-        get active() { return conv.on; }, get state() { return conv.state; },
+        get active() { return conv.on; }, get state() { return conv.state; }, get listening() { return !!session; },
         /** index.html gọi khi có câu trả lời hiện ra trong chat */
         /** Chữ này do bộ nghe trên máy chép ra? (không viết hoa, nên phải lọc chặt hơn) */
         wasHeard(t) { return !!heardText && String(t).includes(heardText); },

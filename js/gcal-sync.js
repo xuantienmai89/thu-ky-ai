@@ -277,6 +277,7 @@
     }
     /** Bật hoặc bỏ kết nối vĩnh viễn */
     function useLink(l) {
+        if (!l) window.ThuKyBell?.unlink();
         link = l || null; linkBad = ''; lookOnly = 0; window.ThuKyGLink?.save(link);
         if (!link) { setState(pendingCount() && !popupValid() ? 'needs_auth' : 'ok'); return showToast('Đã thôi kết nối vĩnh viễn. App quay lại cách đăng nhập Google.', 'info'); }
         turnOn(); authToastShown = false; retryDelay = 0;
@@ -286,7 +287,7 @@
 
     function disconnect() {
         try { if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token, () => {}); } catch (e) { /* bỏ qua */ }
-        dropToken(); lsPut(HINT_KEY, ''); link = null; linkBad = ''; lookOnly = 0; window.ThuKyGLink?.save(null);
+        window.ThuKyBell?.unlink(); dropToken(); lsPut(HINT_KEY, ''); link = null; linkBad = ''; lookOnly = 0; window.ThuKyGLink?.save(null);
         settings.gcalPush = false; settings.readMainCal = false; dropMain();
         persistLocal();
         setState('off');
