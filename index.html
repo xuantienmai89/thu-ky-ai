@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=e397eea9"></script>
+    <script src="js/core.js?v=a81f5c7e"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -568,6 +568,10 @@
                             <select id="event-duration-input" title="Thời lượng" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5"><option value="30">30 phút</option><option value="60" selected>1 giờ</option><option value="90">1,5 giờ</option><option value="120">2 giờ</option><option value="180">3 giờ</option><option value="240">Nửa ngày</option></select>
                             <input type="text" id="event-location-input" placeholder="Địa điểm / Link họp" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5">
                         </div>
+                        <div class="flex items-center gap-3 flex-wrap text-xs text-slate-600 dark:text-slate-300">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none"><input type="checkbox" id="event-allday-input" onchange="toggleAllDayForm()" class="rounded text-emerald-700"> Cả ngày</label>
+                            <label id="event-to-wrap" class="hidden">Đến hết ngày <input type="date" id="event-to-input" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5"></label>
+                        </div>
                     </form>
 
                     <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none"><input type="checkbox" onchange="toggleShowPastEvents(this)" class="rounded text-emerald-700"> Hiện cả lịch đã qua</label>
@@ -1103,7 +1107,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v7.7</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v7.8</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -2708,16 +2712,24 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const time = document.getElementById('event-time-input').value;
             const location = document.getElementById('event-location-input').value.trim();
             const duration = parseInt(document.getElementById('event-duration-input')?.value, 10) || 60;
-            if (!title || !date || !time) return;
-            addEventItem({ title, date, time, location, duration });
+            const allDay = document.getElementById('event-allday-input').checked, to = document.getElementById('event-to-input').value;
+            if (!title || !date || !time && !allDay) return;
+            if (allDay && to && to < date) return showToast('Ngày kết thúc đang trước ngày bắt đầu.', 'error');
+            addEventItem(allDay ? { title, date, to, location, allDay } : { title, date, time, location, duration });
+            document.getElementById('event-allday-input').checked = false; document.getElementById('event-to-input').value = ''; toggleAllDayForm();
             document.getElementById('event-title-input').value = '';
             document.getElementById('event-location-input').value = '';
-            showToast('Đã thêm lịch họp mới!', 'success');
+            showToast(allDay ? 'Đã thêm lịch cả ngày!' : 'Đã thêm lịch họp mới!', 'success');
+        }
+        /** Tick "Cả ngày": giấu ô giờ và thời lượng, hiện ô ngày kết thúc */
+        function toggleAllDayForm() {
+            const on = document.getElementById('event-allday-input').checked, time = document.getElementById('event-time-input');
+            time.classList.toggle('hidden', on); time.required = !on; document.getElementById('event-duration-input').classList.toggle('hidden', on); document.getElementById('event-to-wrap').classList.toggle('hidden', !on);
         }
 
         /** Lịch họp thật, không tính tin cần theo dõi đọc từ Google. Đếm họp, báo trùng, tìm giờ trống đều dùng danh sách này */
         function isNews(e) { return ThuKyCore.isNews(e, settings.newsKeys); }
-        function meetings() { return events.filter(e => !isNews(e)); }
+        function meetings() { return events.filter(e => !e.allDay && !isNews(e)); }
         function toggleNews(id) {
             const e = events.find(x => x.id === id); if (!e?.gext) return;
             const key = ThuKyCore.newsKey(e), on = !isNews(e), n = events.filter(x => x.gext && ThuKyCore.newsKey(x) === key).length;
@@ -2726,11 +2738,13 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         }
         function sortEvents() { events.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); }
 
-        function addEventItem({ title, date = todayISO, time = '09:00', location = 'Phòng họp / Trực tuyến', duration = 60, repeat = '' }) {
-            events.push({
+        function addEventItem({ title, date = todayISO, time = '09:00', location = 'Phòng họp / Trực tuyến', duration = 60, repeat = '', allDay = false, to = '' }) {
+            const day = normalizeISODate(date) || todayISO, end = normalizeISODate(to);
+            if (allDay) events.push({ id: uid('e'), title: String(title || '').trim() || 'Lịch cả ngày', date: day, to: end > day ? end : day, allDay: true, time: '', location: String(location || '').trim(), ...(ThuKyPlanner.RULES[repeat] ? { repeat } : {}) });
+            else events.push({
                 id: uid('e'),
                 title: String(title || '').trim() || 'Cuộc họp',
-                date: normalizeISODate(date) || todayISO,
+                date: day,
                 time: normalizeTime(time) || '09:00',
                 location: String(location || '').trim(),
                 duration: Math.max(15, parseInt(duration, 10) || 60),
@@ -2810,8 +2824,8 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 conflictBox.classList.add('hidden');
             }
 
-            const visible = showPastEvents ? events : events.filter(ev => ev.date >= todayISO);
-            const whole = ThuKyDayCal.days.filter(x => showPastEvents || x.to >= todayISO);
+            const visible = events.filter(ev => !ev.allDay && (showPastEvents || ev.date >= todayISO));
+            const whole = ThuKyDayCal.all.filter(x => showPastEvents || x.to >= todayISO);
             if (!visible.length && !whole.length) {
                 container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">${events.length ? 'Không có lịch sắp tới. Tick "Hiện cả lịch đã qua" để xem lịch cũ.' : 'Chưa có lịch họp nào.'}</div>`;
                 updateDashboardStats();
@@ -2832,9 +2846,10 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                             </div>
                             <div class="min-w-0">
                                 <p class="text-sm font-bold text-slate-800 dark:text-slate-100 sm:truncate">${escapeHTML(x.title)}</p>
-                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${x.to > at ? `Đến hết ${fmtDateVN(x.to)} • ` : ''}${x.fest ? 'Ngày lễ' : x.look ? `Lịch của ${escapeHTML(x.name || 'người khác')}` : x.name ? escapeHTML(x.name) : 'Lịch Google, chỉ xem'}</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${x.to > at ? `Đến hết ${fmtDateVN(x.to)} • ` : ''}${x.fest ? 'Ngày lễ' : x.look ? `Lịch của ${escapeHTML(x.name || 'người khác')}` : x.name ? escapeHTML(x.name) : x.mine ? 'Lịch của Sếp' : 'Lịch Google, chỉ xem'}</p>
                             </div>
                         </div>
+                        ${x.mine ? `<div class="flex items-center gap-1.5 flex-shrink-0"><button onclick="ThuKyScout.editEvent('${x.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition"><i data-lucide="pencil" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i> Sửa</button><button onclick="deleteEvent('${x.id}')" aria-label="Xóa lịch này" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>` : ''}
                         ${x.link ? `<a href="${escapeHTML(x.link)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-sky-50 dark:bg-sky-950/80 hover:bg-sky-100 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800 flex items-center gap-1 transition flex-shrink-0" aria-label="Mở trong Google Calendar"><i data-lucide="external-link" class="w-3 h-3"></i><span class="hidden sm:inline">Mở Google</span></a>` : ''}
                     </div>` };
             };
@@ -2894,6 +2909,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         function buildVEventBlock(ev) {
             const dur = ev.duration || 60;
             const dtStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+            if (ev.allDay) return ['BEGIN:VEVENT', `UID:${ev.id}@thuky-assistant`, `DTSTAMP:${dtStamp}`, `DTSTART;VALUE=DATE:${ev.date.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${ThuKyDayCal.shift(ThuKyCore.lastDay(ev), 1).replace(/-/g, '')}`, `SUMMARY:${escapeICS(ev.title)}`, ...(ev.location ? [`LOCATION:${escapeICS(ev.location)}`] : []), 'END:VEVENT'].join('\r\n');
             return [
                 'BEGIN:VEVENT',
                 `UID:${ev.id}@thuky-assistant`,
@@ -2932,7 +2948,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         }
 
         function exportAllEventsICS() {
-            const upcoming = events.filter(e => e.date >= todayISO && !ThuKyCore.isLook(e));
+            const upcoming = events.filter(e => ThuKyCore.lastDay(e) >= todayISO && !ThuKyCore.isLook(e));
             if (!upcoming.length) return showToast('Chưa có lịch họp sắp tới nào.', 'error');
             downloadICSFile(upcoming.map(buildVEventBlock), `ToanBoLich_ThuKy_${todayISO}.ics`);
             showToast(`Đã xuất ${upcoming.length} sự kiện sắp tới ra file .ics!`, 'success');
@@ -3641,6 +3657,11 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                     if (ThuKyPlanner.RULES[act.repeat] && !tasks[0].repeat) badges.push(`❓ "${act.title}" chưa lặp được vì chưa có ngày bắt đầu.`);
                 } else if (act.type === 'create_event') {
                     const date = normalizeISODate(act.date), time = normalizeTime(act.time);
+                    if (date && act.allDay === true && !time) {
+                        const to = normalizeISODate(act.to || act.endDate); addEventItem({ title: act.title, date, to, allDay: true, location: act.location, repeat: act.repeat });
+                        badges.push(`📅 Đã đặt lịch cả ngày: ${fmtDateVN(date)}${to > date ? ` đến ${fmtDateVN(to)}` : ''} — "${act.title}"${ThuKyPlanner.RULES[act.repeat] ? `, lặp ${ThuKyPlanner.RULES[act.repeat]}` : ''}`);
+                        return;
+                    }
                     if (!date || !time) {
                         badges.push(`❓ Chưa đặt lịch "${act.title}": em chưa rõ ${!date && !time ? 'ngày giờ' : (!date ? 'ngày' : 'giờ')}. ${settings.userTitle} nói lại giúp em.`);
                         return;
@@ -3766,16 +3787,16 @@ ${ThuKyRemind.facts({ lead: settings.gcalReminderMin || 15, taskLead: settings.g
 NHIỆM VỤ:
 Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn; với câu hỏi, tra cứu, soạn thảo, phân tích, tâm sự thì để actions rỗng.
 SỬA MỤC ĐÃ CÓ: dùng đúng mã đứng đầu mục ở trên (T1, E2, D3, N4) trong trường ref.
-- "dời", "đổi giờ", "chuyển sang", "đổi tên"... -> type="update", ref, và CHỈ các trường thay đổi (date/time cho lịch; dueDate/deadline cho việc; title, location, duration, priority, assignee, promisedTo). Với ghi chú, content là phần VIẾT THÊM vào cuối.
+- "dời", "đổi giờ", "chuyển sang", "đổi tên"... -> type="update", ref, và CHỈ các trường thay đổi (date/time cho lịch, thêm endDate nếu là lịch nhiều ngày; dueDate/deadline cho việc; title, location, duration, priority, assignee, promisedTo). Với ghi chú, content là phần VIẾT THÊM vào cuối.
 - "xong rồi", "hoàn thành" -> type="complete". "chưa xong, mở lại" -> type="reopen". "xóa", "hủy" -> type="delete".
 - LẶP LẠI (chỉ việc cá nhân và lịch họp): "mỗi thứ hai", "hằng tháng"... -> thêm repeat (daily|weekdays|weekly|biweekly|monthly) và ngày của lần ĐẦU TIÊN. "dừng lặp", "bỏ cả chuỗi" -> type="update", ref, repeat="none". Không lặp thì bỏ trống repeat.
 - Không thấy mục khớp, hoặc không chắc là mục nào: KHÔNG tạo action, hỏi lại trong reply. Tuyệt đối không bịa mã. Đừng tạo mục mới khi ý là sửa mục cũ.
 - App sẽ tự thực hiện và báo kết quả, nên reply chỉ cần một câu ngắn, không liệt kê lại. Không nhắc mã T1, E2 trong reply.
-- Lịch họp mới chưa rõ ngày hoặc giờ thì hỏi lại, không tự đoán. Hỏi về dữ liệu cũ (biên bản, việc đã xong) thì trả lời từ các mục và ghi chú ở trên; không có thì nói là không tìm thấy.
+- Lịch họp mới chưa rõ ngày hoặc giờ thì hỏi lại, không tự đoán. Lịch cả ngày thì không cần giờ. Hỏi về dữ liệu cũ (biên bản, việc đã xong) thì trả lời từ các mục và ghi chú ở trên; không có thì nói là không tìm thấy.
 1. Giao việc cho người khác ("giao cho @Hùng...", "nhờ Lan...") -> type="create_delegation": assignee (tên không có @), title, dueDate (YYYY-MM-DD), priority (high|medium|low), channel (Zalo|Email), content (ghi chú cam kết nếu có).
 1b. ${settings.userTitle} TỰ HỨA hoặc nhận làm gì cho người khác ("anh hứa gửi Lan...", "anh nhận với Hùng sẽ...") -> type="create_task" với promisedTo = tên người được hứa, title = việc ${settings.userTitle} phải làm, dueDate = hạn đã hứa. KHÔNG dùng create_delegation cho trường hợp này.
 2. Việc cá nhân -> type="create_task": title, category (Tín dụng/Dự án | Nội bộ | Cá nhân | Khẩn cấp), priority, dueDate (YYYY-MM-DD nếu xác định được), deadline (giờ/ghi chú ngắn, VD "17:00").
-3. Lịch họp/sự kiện -> type="create_event": title (tên ngắn 2 đến 10 chữ), BẮT BUỘC có date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location.
+3. Lịch họp/sự kiện -> type="create_event": title (tên ngắn 2 đến 10 chữ), BẮT BUỘC có date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location. Riêng lịch cả ngày hoặc kéo dài nhiều ngày (đi công tác, nghỉ phép, tiếp đoàn cả ngày): allDay=true, date = ngày đầu, endDate = ngày cuối (một ngày thì bỏ trống), không điền time.
 4. Ghi chú/biên bản -> type="create_note": title, content.
 Mỗi trường chỉ ghi GIÁ TRỊ CUỐI CÙNG. Tuyệt đối không ghi suy luận, phương án, trích lời Sếp hay tên trường khác vào title.
 ${memoryPromptBlock()}${memoryInstructionBlock()}
@@ -3814,6 +3835,8 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                             repeat: { type: "STRING", enum: ["none", "daily", "weekdays", "weekly", "biweekly", "monthly"] },
                                             date: { type: "STRING", description: "YYYY-MM-DD" },
                                             time: { type: "STRING", description: "HH:MM" },
+                                            allDay: { type: "BOOLEAN", description: "true nếu lịch kéo dài cả ngày hoặc nhiều ngày" },
+                                            endDate: { type: "STRING", description: "YYYY-MM-DD, ngày cuối của lịch nhiều ngày" },
                                             title: { type: "STRING", description: "Tên ngắn, 2 đến 10 chữ, không kèm giải thích" },
                                             assignee: { type: "STRING" },
                                             promisedTo: { type: "STRING" },
@@ -4677,7 +4700,7 @@ ${pending || 'Trống'}
             contacts.forEach(c => { if (!q || c.name.toLowerCase().includes(q) || (c.role || '').toLowerCase().includes(q)) hits.push({ icon: 'user', badge: 'Hồ sơ 360°', title: '@' + c.name, sub: c.role || '', action: () => { closeModal('quick-capture-modal'); openContact360(c.name); } }); });
             tasks.forEach(t => { if (!q || t.title.toLowerCase().includes(q)) hits.push({ icon: 'check-square', badge: 'Công việc', title: t.title, sub: t.deadline || t.category, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('tasks'); openTaskEditor(t.id); } }); });
             delegations.forEach(d => { if (!q || d.title.toLowerCase().includes(q) || d.assignee.toLowerCase().includes(q)) hits.push({ icon: 'users', badge: 'Giao việc', title: d.title, sub: '@' + d.assignee + ' • ' + d.dueDate, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('delegation'); } }); });
-            events.forEach(ev => { if (!q || ev.title.toLowerCase().includes(q)) hits.push({ icon: 'calendar-days', badge: 'Lịch họp', title: ev.title, sub: ev.date + ' ' + ev.time, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('schedule'); } }); });
+            events.forEach(ev => { if (ev.allDay) return; if (!q || ev.title.toLowerCase().includes(q)) hits.push({ icon: 'calendar-days', badge: 'Lịch họp', title: ev.title, sub: ev.date + ' ' + ev.time, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('schedule'); } }); });
             if (q) ThuKyDayCal.on(todayISO, '9999').filter(x => x.title.toLowerCase().includes(q)).forEach(x => hits.push({ icon: 'calendar-days', badge: 'Cả ngày', title: x.title, sub: x.date, action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('schedule'); } }));
             notes.forEach(n => { if (!q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)) hits.push({ icon: 'notebook-pen', badge: 'Sổ tay', title: n.title, sub: n.updatedAt || '', action: () => { closeModal('quick-capture-modal'); switchWorkspaceTab('notes'); openNoteEditorById(n.id); } }); });
 
@@ -4979,7 +5002,8 @@ ${pending || 'Trống'}
 - Công việc tồn đọng & dời hạn: ${st.openTasks.map(t => `${aiSafeTitle(t)} (dời ${t.rescheduleCount || 0} lần${t.dueDate ? ', hạn ' + t.dueDate : ''}${t.dueDate && getDaysDiff(t.dueDate) < 0 ? ', QUÁ HẠN' : ''})`).join('; ') || 'Trống'}
 - Giao việc đến hạn trong kỳ (đúng hạn ${st.ontimePct}%): ${st.delsDue.map(d => `@${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (${d.status === 'done' ? 'đã xong' : 'đang chờ'}, hạn ${d.dueDate}, nhắc ${d.remindCount || 0} lần)`).join('; ') || 'Không có'}
 - Toàn bộ việc đã giao còn mở: ${delegations.filter(d => d.status !== 'done').map(d => `@${aiSafeText(d.assignee)}: ${aiSafeTitle(d)} (hạn ${d.dueDate})`).join('; ') || 'Không có'}
-- Cuộc họp: ${st.weekEvents.length} cuộc, ${(st.meetingMinutes / 60).toFixed(1)} giờ — ${st.weekEvents.map(e => `${e.date} ${e.time} ${aiSafeTitle(e)}`).join('; ') || 'Trống'}`;
+- Cuộc họp: ${st.weekEvents.length} cuộc, ${(st.meetingMinutes / 60).toFixed(1)} giờ — ${st.weekEvents.map(e => `${e.date} ${e.time} ${aiSafeTitle(e)}`).join('; ') || 'Trống'}
+- Lịch cả ngày trong kỳ: ${ThuKyDayCal.forAI(st.range.start, 6) || 'Trống'}`;
 
             try {
                 const payload = {
@@ -5446,20 +5470,20 @@ ${pending || 'Trống'}
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
     <script src="js/glink.js?v=b1462e47"></script>
-    <script src="js/daycal.js?v=bc901923"></script>
-    <script src="js/gcal-sync.js?v=51ef369c"></script>
+    <script src="js/daycal.js?v=d3998194"></script>
+    <script src="js/gcal-sync.js?v=14f997f3"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=908d3feb"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
     <script src="js/voice.js?v=83712927"></script>
-    <script src="js/local.js?v=93e7204d"></script>
-    <script src="js/commands.js?v=9b1a8736"></script>
+    <script src="js/local.js?v=d1bf47f0"></script>
+    <script src="js/commands.js?v=9ebc9000"></script>
     <script src="js/vault.js?v=ee6090c7"></script>
-    <script src="js/planner.js?v=81113696"></script>
+    <script src="js/planner.js?v=d0c13877"></script>
     <script src="js/office.js?v=b1544973"></script>
-    <script src="js/scout.js?v=f581be44"></script>
-    <script src="js/meet.js?v=01a7686b"></script>
+    <script src="js/scout.js?v=ec9ce2a7"></script>
+    <script src="js/meet.js?v=4eadf805"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
     <script src="js/inbox.js?v=f2d62186"></script>
     <script src="js/robot.js?v=9b1248a6"></script>

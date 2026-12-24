@@ -173,3 +173,15 @@ test('trang quyền riêng tư: có thật, mở được từ Cài đặt, nêu
     const p = read('privacy.html'); assert.match(read('index.html'), /href="privacy\.html"/);
     for (const x of ['Lịch do ứng dụng tạo', 'Xem lịch chính', 'Google Drive', 'Sử dụng hạn chế', 'gồm cả lịch đọc từ Google Calendar']) assert.ok(p.includes(x), x);
 });
+
+test('v7.8: lịch cả ngày lên Google thành sự kiện cả ngày, ngày cuối tính thêm một', async () => {
+    const w = world(); w.g.events.push({ id: 'cn', title: 'Đi Hải Phòng', date: '2026-12-30', to: '2027-01-01', allDay: true, time: '' }); w.S.onSave(); w.S.connect(); await w.idle();
+    const e = w.live()[0]; assert.deepEqual([e.summary, e.start.date, e.end.date, e.start.dateTime, e.reminders.overrides[0].minutes], ['Đi Hải Phòng', '2026-12-30', '2027-01-02', undefined, 240]);
+    const D = w.g.ThuKyDayCal; w.g.events[0].to = '2026-12-30'; w.S.onSave(); await w.idle(); assert.equal(w.live()[0].end.date, '2026-12-31'); assert.ok(D);
+    assert.equal(w.S._buildBody('events', { id: 'k', title: 'Thẩm định hồ sơ tín dụng khách A', isConfidential: true, date: '2026-12-30', allDay: true }, 'events:k').summary.includes('khách A'), false);
+});
+test('v7.8: lịch cả ngày sang máy kia còn nguyên ngày đầu, ngày cuối', () => {
+    const a = world(), b = world(); a.g.events.push({ id: 'cn', title: 'Đi Hải Phòng', date: '2026-12-30', to: '2027-01-01', allDay: true, time: '' });
+    const s = JSON.parse(JSON.stringify(a.S.shareState())); b.S.applyShared(Object.entries(s.r).map(([k, x]) => [k, x.v]), []);
+    const e = b.g.events[0]; assert.deepEqual([e.title, e.date, e.to, e.allDay, e.time], ['Đi Hải Phòng', '2026-12-30', '2027-01-01', true, '']);
+});

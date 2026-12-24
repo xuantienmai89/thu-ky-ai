@@ -86,7 +86,7 @@
             while (cur.repeat && g++ < 60) {
                 const d = nextDate(cur.date, cur.repeat, cur.repeatDay || +cur.date.slice(8));
                 if (!d || d > horizon) break;
-                const n = { ...cur, id: nextId(cur.seriesId || cur.id, d, events, 'e'), date: d, seriesId: cur.seriesId || cur.id, repeatDay: cur.repeatDay || +cur.date.slice(8) };
+                const n = { ...cur, id: nextId(cur.seriesId || cur.id, d, events, 'e'), date: d, ...(cur.allDay ? { to: addDays(d, Math.round((parse(Core.lastDay(cur)) - parse(cur.date)) / 864e5)) } : {}), seriesId: cur.seriesId || cur.id, repeatDay: cur.repeatDay || +cur.date.slice(8) };
                 ['gcal', 'gcalPending', 'gcalError', 'modifiedAt', 'createdAt'].forEach(k => delete n[k]);
                 cur.seriesId = n.seriesId; cur.repeatShown = cur.repeat; n.repeatShown = cur.repeat; delete cur.repeat;
                 if (!events.some(x => x.seriesId === n.seriesId && x.date === d)) { events.push(n); added++; }

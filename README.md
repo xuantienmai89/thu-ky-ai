@@ -4,6 +4,13 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v7.8
+- **Đặt được lịch cả ngày và lịch nhiều ngày**: nói "đi Hải Phòng từ 26 đến 28", "mai tiếp đoàn kiểm tra cả ngày", "mai anh nghỉ phép", "đi Đà Nẵng 3 ngày từ thứ hai", hoặc tick **Cả ngày** ở tab Lịch. Sửa, dời, xóa, hoàn tác, sao lưu, đồng bộ hai máy như lịch thường. Lên Google thành sự kiện cả ngày, nhắc 20:00 tối hôm trước. Những ngày đó đang có lịch họp thì Orion kể ra để Sếp dời.
+- **Hiểu thêm mà không cần AI** (`js/local.js`): việc và lịch lặp ("mỗi sáng thứ hai gửi báo cáo tuần", "ngày 25 hằng tháng trả lãi vay"); "cuối tháng nộp báo cáo" (ngày làm việc cuối cùng của tháng); "đẩy việc nộp báo cáo sang tuần sau" (cùng thứ đó tuần sau); "9 giờ sáng mai anh có bận không"; "Lan đã nộp báo cáo".
+- Câu nào có hai cách hiểu thì vẫn để AI hỏi lại: "đi Hải Phòng từ 5 đến 8" (giờ hay ngày), "làm báo cáo cuối tháng" (tên việc hay hạn).
+- Sửa lỗi nhỏ: biên bản vừa làm xong không còn nhảy đè lên ô Sếp vừa mở.
+- Bàn phím tự viết hoa "Mai 9h họp…" thì vẫn hiểu là ngày mai, trừ khi danh bạ có người tên Mai.
+
 ## Có gì mới ở v7.7
 - Hiểu thêm cách nói giờ (`js/local.js`): "họp chi nhánh 14h-15h30 ngày mai", "nhắc anh sau 2 tiếng uống thuốc".
 - "Cả ngày mai" không còn bị ghi thành tên lịch cụt chữ; câu này để AI xếp.

@@ -145,6 +145,8 @@
     function newsKey(e) { const m = nfc(e.title).match(/^\s*\[([^\]]{1,30})\]/); return m ? '[' + fold(m[1]).trim() + ']' : e.seriesId || e.id; }
     /** Lịch có giờ của người khác chia sẻ, Sếp để mức "Chỉ hiện" (js/daycal.js): không tính là họp của Sếp, cũng không phải tin */
     const isLook = e => !!e?.gext?.look;
+    /** Lịch cả ngày do app tạo: { allDay: true, date, to, time: '' }. Nằm trong events để có Hoàn tác, sao lưu, đồng bộ; không tính là họp vì không có giờ */
+    const isWhole = e => !!e?.allDay, lastDay = e => isWhole(e) && e.to > e.date ? e.to : e?.date || '';
     /** Chỉ lịch đọc từ Google mới có thể là tin. choice = điều Sếp đã chọn cho từng nhóm, luôn thắng */
     function isNews(e, choice = {}) {
         if (!e?.gext) return false; if (isLook(e)) return true; const k = newsKey(e);
@@ -183,7 +185,7 @@
         return say(`Lỗi ${code}`, `${label} từ chối${d ? ': ' + d.slice(0, 160) : '.'}`);
     }
 
-    const api = { keyLooksWrong, explainAIError, VERSION: '4.3.0', newsKey, isNews, isLook, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
+    const api = { keyLooksWrong, explainAIError, VERSION: '4.3.0', newsKey, isNews, isLook, isWhole, lastDay, fromSpeech, needsConfirmSpoken, fold, isSensitive, needsConfirm, createMasker, parseTime, timeInText, validISODate };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ThuKyCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

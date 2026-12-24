@@ -59,6 +59,7 @@
         const meal = s.match(rx(`${B}(?:ăn|bữa|cơm) ${PERIOD}${E}`)); s = s.replace(rx(`${B}(ăn|bữa|cơm) ${PERIOD}${E}`, 'giu'), '$1ǀ$2');
         const cut = (re, fn) => { const m = s.match(re); if (!m) return false; if (fn(m) === false) { r.bad = true; return false; } s = nfc(s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)); return true; };
         const setDate = d => { if (r.date && r.date !== d) return false; r.date = d; };
+        if (!/(?<!\p{L})(?:âm|tết)(?!\p{L})/iu.test(s)) s = s.replace(rx(`${B}(?:ngày )?(?:mùng|mồng) (\\d{1,2}|${NS})(?= (?:tháng|/) ?\\d)`, 'giu'), (m, x) => { const n = /^\d/.test(x) ? +x : num(x); return n > 0 && n < 11 ? `ngày ${n}` : m; });   // "mùng 3 tháng 1"; "mùng 3 Tết" thì là lịch âm, không đoán
         const setPart = p => { if (p) r.part = r.part || p.toLowerCase(); };
         const clock = (h, back, backN, half, mi, p) => {
             h = +h; mi = half ? 30 : +(mi || 0); if (h > 23 || mi > 59) return null;
@@ -113,6 +114,87 @@
         const n = Math.ceil((mins(ctx.now) + 30) / 30) * 30; return n <= mins(PART_END[w.part]) ? hhmm(n) : '';
     }
     const inPart = (t, p) => !p || (p === 'sáng' ? t < '12:00' : p === 'trưa' ? t >= '11:00' && t < '14:00' : p === 'chiều' ? t >= '12:00' && t < '18:00' : t >= '18:00');
+
+    // ---------- Cả ngày, nhiều ngày, việc lặp, cuối tháng (v7.8) ----------
+    const WDAY = '(?:thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy|[2-7])|chủ nhật)', PT = `(?:(?:ngày )?\\d{1,2}(?:(?: ?/ ?| tháng )\\d{1,2}(?:(?: ?/ ?| năm )\\d{4})?)?|hôm nay|ngày (?:mai|kia|mốt)|mai|${WDAY}(?: tuần (?:này|sau|tới))?)`;
+    const R_SPAN = rx(`${B}(từ )?(${PT})( (?:đến|tới|-) (?:hết )?|-)(${PT})${E}(?! ?(?:giờ|h|:|phút|tiếng|triệu|tỷ|tỉ|nghìn|ngàn|người|khách|tuổi|km|trang|điểm|%))`), NUMD = /^(?:ngày )?(\d{1,2})(?:(?: ?\/ ?| tháng )(\d{1,2})(?:(?: ?\/ ?| năm )(\d{4}))?)?$/iu;
+    const ALLDAY = '(?:trong |kéo dài )?(?:cả|nguyên|suốt|trọn) ngày', NDAYS = rx(`(?<!(?:hạn|trong|sau|trước|hơn|dưới|trên|gần|mỗi|từ|đến) )${B}(\\d{1,2}|${NS}) ngày(?: (?:\\d{1,2}|${NS}) đêm)?(?! (?:nữa|trước|sau|tới|\\d))${E}`);
+    const gap = (a, b) => Math.round((parse(b) - parse(a)) / 864e5), LONGEST = 60;
+    const mkDate = (y, mo, d) => { const s = `${y}-${pad2(mo)}-${pad2(d)}`; return Core.validISODate(s) ? s : ''; };
+    /** Ngày d gần nhất không trước from */
+    const nextDay = (d, from) => { const f = parse(from); for (let i = 0; i < 4; i++) { const x = new Date(f.getFullYear(), f.getMonth() + i, d); if (x.getDate() === d && iso(x) >= from) return iso(x); } return ''; };
+    /** "từ 26 đến 28/12", "từ mai đến thứ sáu" → {date, to}, hoặc null nếu không rõ */
+    function ends(A, Z, ctx) {
+        const a = A.match(NUMD), z = Z.match(NUMD), y0 = +ctx.today.slice(0, 4); let from, to;
+        if (a && z) {
+            if (z[2]) { to = mkDate(z[3] || y0, z[2], z[1]); if (to && !z[3] && to < ctx.today) to = mkDate(y0 + 1, z[2], z[1]); }
+            else if (a[2]) { from = mkDate(a[3] || y0, a[2], a[1]); to = from && nextDay(+z[1], from); if (to && !a[3] && to < ctx.today) { from = mkDate(y0 + 1, a[2], a[1]); to = from && nextDay(+z[1], from); } }
+            else to = nextDay(+z[1], ctx.today);
+            if (to && !from) { const y = +to.slice(0, 4), mo = +to.slice(5, 7); from = a[2] ? mkDate(a[3] || y, a[2], a[1]) : mkDate(y, mo, a[1]); if (!(from && from <= to)) from = a[2] ? (a[3] ? '' : mkDate(y - 1, a[2], a[1])) : mkDate(mo === 1 ? y - 1 : y, mo === 1 ? 12 : mo - 1, a[1]); }
+        } else {
+            const q = Z.match(/ tuần (?:này|sau|tới)$/iu), wd = rx(`^${WDAY}$`); from = when(wd.test(A) && q ? A + q[0] : A.replace(/^mai$/iu, 'ngày mai'), ctx).date; if (!from) return null;
+            if (z && !z[2]) to = nextDay(+z[1], from); else to = when(Z, ctx).date;
+            if (to && to < from && wd.test(Z)) while (to < from) to = addDays(to, 7);
+        }
+        return from && to && to >= from && to >= ctx.today && gap(from, to) <= LONGEST ? { date: from, to } : null;
+    }
+    /** Câu nói cả ngày hay nhiều ngày. null = không phải; bad = phải mà chưa rõ; date rỗng = "cả ngày" nhưng chưa nói ngày nào */
+    function span(text, ctx) {
+        let s = digits(nfc(text)), m = s.match(R_SPAN), r = null; const cutOut = x => nfc(s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length));
+        if (m) {
+            const a = m[2].match(NUMD), z = m[4].match(NUMD), sure = x => x && (x[2] || /^ngày/iu.test(x[0])), dash = m[3] === '-';
+            if (dash && !(z && z[2] && a) || !m[1] && !(a && z) && !(rx(`^${WDAY}`).test(m[2])) || a && z && !sure(a) && !sure(z) && !(m[1] && +z[1] > 24)) m = null;   // "họp từ 8 đến 10": có thể là giờ
+        }
+        if (m) { r = ends(m[2], m[4], ctx); if (!r) return { bad: true }; s = cutOut(m).replace(rx(`${B}${ALLDAY}${E}`), ' '); }
+        const n = nfc(s).match(NDAYS); s = nfc(s);
+        if (n) {
+            const k = /^\d/.test(n[1]) ? +n[1] : num(n[1]); if (!(k >= 1 && k <= LONGEST)) return r ? { bad: true } : null;
+            if (r) { if (gap(r.date, r.to) + 1 !== k) return { bad: true }; s = cutOut(n); }
+            else { const w = when(cutOut(n), ctx); if (w.time || w.dur || w.part || !w.date) return null; return w.bad ? { bad: true } : { date: w.date, to: addDays(w.date, k - 1), rest: w.rest }; }
+        }
+        const all = rx(`${B}${ALLDAY}${E}`).test(s); if (!r && !all) return null;
+        s = nfc(s.replace(rx(`${B}(?:cả|nguyên|suốt|trọn) ngày(?= (?:mai|kia|mốt|\\d))`), 'ngày').replace(rx(`${B}${ALLDAY}${E}`), ' '));
+        const w = when(r ? s.replace(/(?<=nghỉ )tết(?!\p{L})/iu, 'ǂ') : s, ctx); if (w.bad || w.time || w.dur || w.part || r && w.date) return { bad: true };
+        return r ? { ...r, rest: w.rest.replace('ǂ', 'Tết') } : { date: w.date, to: w.date, rest: w.rest };
+    }
+    const MYSELF = /^(?:anh|tôi|mình|sếp) (?:(?:sẽ|phải|có) )*(?=\p{Ll})/iu;
+    // Việc vốn đã là cả ngày, không cần nói "cả ngày"
+    const NATURAL = rx(`^(?:nghỉ (?:phép|lễ|mát|ốm|tết|bù|dưỡng|làm|việc)|nghỉ$|(?:đi )?công tác|(?:đi )?du lịch|về quê)${E}`), LEFT = rx(`${B}(?:từ|đến|tới|hết|trong vòng|kéo dài|trừ|\\d+ (?:ngày|đêm|tuần|tháng|hôm))${E}`);
+    /** Phần còn lại của câu đặt lịch → lịch cả ngày. slot = mới thiếu ngày */
+    function wholeEvent(body, ctx) {
+        let r = span(body, ctx); if (r?.bad) return null;
+        if (!r) { const w = when(body, ctx); if (w.bad || !w.date || w.time || w.dur || w.part || !NATURAL.test(w.rest.replace(MYSELF, ''))) return null; r = { date: w.date, to: w.date, rest: w.rest }; }
+        const title = tidyTitle(r.rest.replace(MYSELF, '').replace(/^lịch /iu, '')); if (!title || /^(?:Họp|Hẹn|Gặp|Đi|Lịch|Có|Bận)$/.test(title) || /^(?:Với|Cho|Để|Trước|Sau) /.test(title) || LEFT.test(title) || /(?<!\p{L})lịch(?!\p{L})/iu.test(title) || wordsN(title) > 14) return null;
+        const act = { type: 'create_event', title, date: r.date, time: '', allDay: true, to: r.to, duration: 60, location: '' };
+        return r.date ? { do: 'add', act } : { do: 'slot', act, part: '' };
+    }
+    const EV = '(?:mỗi|hằng|hàng|mọi)', PD = `(?:buổi )?(${PERIOD.slice(1, -1)})`;
+    const EVERY = [
+        ['weekdays', rx(`${B}(?:vào )?(?:${PD} )?(?:từ )?thứ (?:hai|2) (?:đến|tới) thứ (?:sáu|6) ${EV} tuần${E}`), m => `${m[1] || ''} hôm nay`],
+        ['weekdays', rx(`${B}(?:vào )?(?:${PD} )?(?:${EV}|các) ngày (?:làm việc|trong tuần|thường)${E}`), m => `${m[1] || ''} hôm nay`],
+        ['weekly', rx(`${B}(?:vào )?${EV} (?:${PD} )?(${WDAY})(?: ${EV} tuần)?${E}`), m => `${m[1] || ''} ${m[2]}`], ['weekly', rx(`${B}(?:vào )?(?:${PD} )?(${WDAY}) ${EV} tuần${E}`), m => `${m[1] || ''} ${m[2]}`], ['weekly', rx(`${B}${EV} tuần,? (?:vào )?(?:${PD} )?(${WDAY})${E}`), m => `${m[1] || ''} ${m[2]}`],
+        ['monthly', rx(`${B}(?:vào )?(?:${PD} )?(?:ngày|mùng|mồng) (\\d{1,2}) ${EV} tháng${E}`), m => `${m[1] || ''} ngày ${m[2]}`], ['monthly', rx(`${B}${EV} tháng,? (?:vào )?(?:${PD} )?(?:ngày|mùng|mồng) (\\d{1,2})${E}`), m => `${m[1] || ''} ngày ${m[2]}`],
+        ['daily', rx(`${B}(?:vào )?(?:${PD} )?${EV} ngày${E}`), m => `${m[1] || ''} hôm nay`], ['daily', rx(`${B}(?:vào )?${EV} ${PD}${E}`), m => `${m[1]} hôm nay`]];
+    /** "mỗi sáng thứ hai gửi báo cáo" → {rule, date của lần đầu, time, rest}. null nếu không lặp hoặc chưa rõ */
+    function every(text, ctx) {
+        const s = digits(nfc(text)); let rule, t;
+        for (const [k, re, put] of EVERY) { const m = s.match(re); if (m) { rule = k; t = nfc(`${s.slice(0, m.index)} ${put(m)} ${s.slice(m.index + m[0].length)}`); break; } }
+        if (!rule) return null;
+        const w = when(t, ctx); if (w.bad || !w.date || LEFT.test(w.rest)) return null;
+        const time = w.time || PART[w.part] || '', gone = d => d === ctx.today && !!time && time <= ctx.now; let d = w.date;
+        if (rule === 'weekly' && gone(d)) d = addDays(d, 7); else if (rule === 'monthly' && gone(d)) d = nextDay(+d.slice(8), addDays(d, 1));
+        else if (rule === 'daily' && gone(d)) d = addDays(d, 1); else if (rule === 'weekdays') while (gone(d) || [0, 6].includes(parse(d).getDay())) d = addDays(d, 1);
+        return { rule, date: d, time, said: !!w.time, part: w.part, dur: w.dur, rest: w.rest };
+    }
+    /** "cuối tháng nộp báo cáo": đổi thành ngày làm việc cuối cùng của tháng. "báo cáo cuối tháng" là tên việc thì để nguyên */
+    function monthEnd(text, ctx) {
+        return nfc(text).replace(rx(`${B}((?:vào|trước|hạn|chậm nhất là|chậm nhất|sang|đến) )?cuối (?:tháng(?: (này|sau|tới|\\d{1,2}))?|(năm)(?: nay)?)${E}(?! ?(?:[/:-]|giờ|h(?!\\p{L})|rưỡi))`), (m, lead, q, yr, at, all) => {
+            if (!lead && /(?<!\p{L})(?:báo cáo|số liệu|tổng kết|sao kê|đối chiếu|sổ|kiểm kê|lương|họp|giao ban|số dư|dư nợ|kỳ|đến)$/iu.test(all.slice(0, at).trim())) return m;
+            const y = +ctx.today.slice(0, 4), mo = +ctx.today.slice(5, 7), k = yr ? 12 : /^\d/.test(q || '') ? +q : /^(?:sau|tới)$/iu.test(q || '') ? mo + 1 : mo; if (k < 1 || k > 13 || +q > 12) return m;
+            const last = new Date(/^\d/.test(q || '') && k < mo ? y + 1 : y, k, 0), d = new Date(last); while ([0, 6].includes(d.getDay())) d.setDate(d.getDate() - 1);
+            const x = iso(d) >= ctx.today ? d : last; return `${lead || ''}ngày ${x.getDate()}/${x.getMonth() + 1}/${x.getFullYear()}`;
+        });
+    }
 
     // ---------- Câu ----------
     const HEAD = rx(`^(?:(?:em ơi|orion ơi|thư ký ơi|này em|này|ê|à|ờ|ừ|ừm|orion|vậy|thế)[, ]+)+`), PLEASE = rx(`^(?:(?:em |em hãy |hãy |làm ơn |nhờ em |giúp (?:anh|tôi|mình) |cho (?:anh|tôi|mình) |(?:anh|tôi|mình) (?:muốn|cần) |bây giờ |giờ ))+(?=(?:đặt|tạo|thêm|lên|xếp|ghi|dời|đổi|chuyển|hoãn|lùi|đẩy|xóa|xoá|hủy|huỷ|bỏ|đánh|giao|nhắc|xem|tìm|hoàn)${E})`);
@@ -183,17 +265,31 @@
      * {do:'add', act} | {do:'edit', type, kinds, q, at, patch|shift} | {do:'all', type, date, to} | {do:'ask', q, ...}
      */
     function understand(text, ctx) {
-        const raw = trim(text); if (!raw || wordsN(raw) > 26) return null;
+        let raw = trim(text); if (!raw || wordsN(raw) > 26) return null;
+        if (/^Mai (?=\d|\p{Ll})/u.test(raw) && !(ctx.people || []).some(p => /(?:^| )mai$/iu.test(p))) raw = 'm' + raw.slice(1);   // bàn phím tự viết hoa đầu câu; danh bạ có người tên Mai thì để AI lo
         const q = question(raw, ctx); if (q) return q;
         if (ASKING.test(raw) || MANY.test(raw)) return null;
-        const r = command(raw, ctx) || bare(raw, ctx), part = r && r.do !== 'all' && (r.act ? r.act.title : r.q);
+        const cmd = command(raw, ctx), r = cmd || !/(?:cho|giúp|hộ) (?:anh|tôi|mình|sếp)(?!\p{L})/iu.test(nfc(text)) && bare(raw, ctx) || null, part = r && r.do !== 'all' && (r.act ? r.act.title : r.q);
         return part && DANGLE.test(part) || r?.do === 'edit' && / (?:và|rồi) /iu.test(r.q) ? null : r;
     }
     // Câu không có chữ "đặt lịch", "thêm việc" nhưng đã đủ ý: "mai 9h họp với Lan", "mai nhớ nộp tiền điện", "10 phút nữa nhắc anh tắt bếp"
     const MEET = rx(`^(?:(?:anh|tôi|mình) )?(?:có )?(?:lịch |cuộc |buổi )?((?:họp|gặp|hẹn|tiếp khách|phỏng vấn|đi gặp|đi khám|khám|ăn (?:sáng|trưa|tối) với|cà phê với)${E}.*)$`);
     const STORY = rx(`${B}(?:chuyển|dời|đổi|hoãn|hủy|huỷ|lùi|xong|rồi|bị|được|vẫn|đã|vừa|mới|không|chưa|đừng|thì|nên|vì|mà|muốn|phải|nhắc|báo|tóm tắt|chuẩn bị|soạn|viết|gửi|hay|và|kết luận|chốt|quyết định|nói|bảo|trễ|muộn|sớm)${E}`);
+    const DUTY = rx(`^(?:nộp|gửi|gọi|trình|ký|lấy|mua|đóng|trả|thanh toán|chốt|hoàn thiện|hoàn thành|rà soát|kiểm tra|làm|chuẩn bị|đón|uống thuốc|tập|lập|tổng hợp|cập nhật|đối chiếu|đôn đốc) .+|^uống thuốc$`), TOLD = rx(`${B}(?:rồi|xong|bị|được|vẫn|đã|đang|vừa|mới|không|chưa|đừng|thì|nên|vì|mà|hay|và|nói|bảo|là|cho (?:anh|tôi|mình|em)|giúp)${E}`);
+    const AWAY = rx(`^(?:(?:anh|tôi|mình|sếp) )?(?:(?:sẽ|phải|có) )*((?:đi|công tác|nghỉ|du lịch|về quê|tập huấn|học|trực|tiếp|đón|dự|tham dự|tham gia|hội nghị|hội thảo|họp|khảo sát|làm việc (?:tại|ở|với)|thanh tra)${E}.*)$`);
     function bare(raw, ctx) {
         if (wordsN(raw) > 18) return null; let m;
+        const ev = every(raw, ctx);
+        if (ev) {   // "mỗi sáng thứ hai gửi báo cáo tuần", "thứ hai hằng tuần 8 giờ họp giao ban"
+            if (TOLD.test(ev.rest)) return null; const r = command(`${DUTY.test(ev.rest) ? 'nhắc anh' : MEET.test(ev.rest) ? 'đặt lịch' : '?'} ${raw}`, ctx);
+            if (r?.act) r.act.title = cap(r.act.title.replace(/^(?:anh|tôi|mình) (?:có )?/iu, '')); return r && { ...r, bare: true };
+        }
+        const sp = span(raw, ctx);
+        if (sp ? !sp.bad && sp.date : NATURAL.test(when(raw, ctx).rest.replace(MYSELF, ''))) {   // "đi Hải Phòng từ 26 đến 28", "mai tiếp đoàn kiểm tra cả ngày"
+            const r = wholeEvent(raw, ctx), t = r?.do === 'add' && r.act.title.match(AWAY); return t && !TOLD.test(r.act.title) ? { ...r, bare: true, act: { ...r.act, title: cap(t[1]) } } : null;
+        }
+        const due = monthEnd(raw, ctx), dw = when(due, ctx);   // "cuối tháng nộp báo cáo": mở đầu bằng ngày, rồi tới việc phải làm
+        if (!dw.bad && dw.date && !dw.dur && DUTY.test(dw.rest) && !TOLD.test(dw.rest) && !due.toLowerCase().startsWith(dw.rest.toLowerCase().split(' ').slice(0, 2).join(' '))) { const r = command('nhắc anh ' + raw, ctx); return r?.do === 'add' ? { ...r, bare: true } : null; }
         if ((m = raw.match(rx(`^(.+?),? (nhắc (?:anh|tôi|mình|sếp) .+)$`))) && !raw.match(R_TASK)) { const w = when(m[1], ctx); return !w.bad && !w.rest && (w.date || w.time) ? command(`${m[2]} ${m[1]}`, ctx) : null; }
         if ((m = raw.match(rx(`^(?:(.+?) )?(?:(?:anh|tôi|mình) )?(?:phải )?nhớ (?:phải )?(${VERB}${E}.+)$`)))) {
             const a = m[1] ? when(m[1], ctx) : null, t = `${m[2]}${m[1] ? ' ' + m[1] : ''}`, w = when(t, ctx); return !w.bad && (w.date || w.time) && !(a && a.rest) ? command('nhắc anh ' + t, ctx) : null;
@@ -293,27 +389,29 @@
             return { title, promisedTo: p.name };
         };
         if ((m = raw.match(R_VOW)) || ((m = raw.match(R_TASK)) && (m = m[1].match(R_VOW)))) {
-            const w = when(m[1], ctx); if (w.bad || w.dur) return null;
+            const w = when(monthEnd(m[1], ctx), ctx); if (w.bad || w.dur) return null;
             const v = vow(w.rest); if (!v) return null;
             return { do: 'add', act: { type: 'create_task', title: tidyTitle(v.title), promisedTo: v.promisedTo, dueDate: w.date || (w.time ? ctx.today : ''), deadline: w.time || partTime(w, ctx), category: 'Cá nhân' } };
         }
         if ((m = raw.match(R_EVENT))) {
-            const w = when(forMe(m[1], people), ctx); if (w.bad || !w.time && w.dur) return null;
+            const body = forMe(m[1], people), ev = every(body, ctx), whole = !ev && wholeEvent(body, ctx); if (whole) return whole;
+            const w = ev ? { ...ev, time: ev.said ? ev.time : '' } : when(body, ctx); if (w.bad || !w.time && w.dur) return null;
             if (w.time && !w.date && w.time > ctx.now) w.date = ctx.today;
             const late = !!w.time && w.date === ctx.today && w.time < ctx.now; if (late) w.time = '';   // giờ đã qua: hỏi lại
             let title = w.rest, location = ''; const l = title.match(/^(.+?) (?:ở|tại) (.+)$/iu); if (l) { title = l[1]; location = cap(l[2]); }
-            title = tidyTitle(title); if (!title || /^(?:Họp|Hẹn|Gặp)?$/.test(title) || /^(?:Với|Cho|Để)(?: |$)/.test(title)) { if (!/^(?:Với) /.test(title)) return null; title = 'Hẹn ' + title.charAt(0).toLowerCase() + title.slice(1); }
-            const act = { type: 'create_event', title, date: w.date, time: w.time, duration: w.dur || 60, location };
+            title = tidyTitle(title); if (!title || /^(?:Họp|Hẹn|Gặp)?$/.test(title) || /^(?:Với|Cho|Để)(?: |$)/.test(title) || /(?<!\p{L})từ \d+ (?:đến|tới) \d+$/iu.test(title)) { if (!/^(?:Với) /.test(title)) return null; title = 'Hẹn ' + title.charAt(0).toLowerCase() + title.slice(1); }
+            const act = { type: 'create_event', title, date: w.date, time: w.time, duration: w.dur || 60, location, ...(ev ? { repeat: ev.rule } : {}) };
             return w.time && w.date ? { do: 'add', act } : { do: 'slot', act, part: w.part || w.meal || '', late };   // chỉ thiếu ngày hoặc giờ: hỏi lại ngay, không cần AI
         }
         if ((m = raw.match(R_TASK)) && !(give = m[1].match(R_GIVE))) {
-            const w = when(dropDue(m[1], ctx), ctx); if (w.bad || w.date === ctx.today && w.time && w.time < ctx.now) return null;
+            const ev = every(m[1], ctx); if (!ev && span(m[1], ctx)) return null;   // việc kéo dài nhiều ngày: để AI hỏi là việc hay lịch
+            const w = ev || when(dropDue(monthEnd(m[1], ctx), ctx), ctx); if (w.bad || w.date === ctx.today && w.time && w.time < ctx.now) return null;
             if (w.time && !w.date) { w.date = w.time > ctx.now ? ctx.today : addDays(ctx.today, 1); }
             const title = tidyTitle(w.rest); if (!title || wordsN(title) < 2 && title.length < 4 || /^(?:Trước|Sau|Khi|Lúc|Cho|Với|Để|Nếu) /.test(title)) return null;
-            return { do: 'add', act: { type: 'create_task', title, dueDate: w.date, deadline: w.time || partTime(w, ctx), category: 'Cá nhân' } };
+            return { do: 'add', act: { type: 'create_task', title, dueDate: w.date, deadline: w.time || partTime(w, ctx), category: 'Cá nhân', ...(ev ? { repeat: ev.rule } : {}) } };
         }
         if ((m = give || raw.match(R_GIVE))) {
-            const w = when(dropDue(m[1], ctx), ctx); if (w.bad || w.dur) return null;
+            if (span(m[1], ctx)) return null; const w = when(dropDue(monthEnd(m[1], ctx), ctx), ctx); if (w.bad || w.dur) return null;
             const p = assignee(w.rest, people) || (rx(`^${VERB}${E}`).test(w.rest) ? personEnd(w.rest, people) : null); if (!p || /^(?:và|cùng|với|,)(?: |$)/iu.test(p.rest)) return null;
             const title = tidyTitle(p.rest); if (wordsN(title) < 2) return null;
             const act = { type: 'create_delegation', assignee: p.name, title, dueDate: w.date || (w.time ? ctx.today : ''), content: w.time ? `Trước ${w.time}` : '' };
@@ -327,7 +425,9 @@
             return { do: 'edit', type: 'update', ...k, at: { date: a.date, time: a.time, part: a.part }, shift: day ? { days: n * (/tuần/iu.test(m[3]) ? 7 : 1) } : { minutes: n * (/tiếng/iu.test(m[3]) ? 60 : 1) + (m[4] ? 30 : 0) } };
         }
         if ((m = raw.match(R_MOVE))) {
-            const to = when(m[2], ctx); if (to.bad || to.rest || to.dur || (!to.date && !to.time)) return null;
+            const sp = span(m[2], ctx); if (sp && !sp.bad && sp.date && !sp.rest) { const a = when(m[1], ctx); return a.bad || !a.rest || ALLOF.test(a.rest) ? null : { do: 'edit', type: 'update', kinds: ['E'], q: kindOf(a.rest).q, at: { date: a.date, time: a.time, part: a.part }, patch: { date: sp.date, to: sp.to, time: '' } }; }
+            if (/^tuần (?:sau|tới)$/iu.test(m[2])) { const a = when(m[1], ctx); return a.bad || !a.rest || ALLOF.test(a.rest) ? null : { do: 'edit', type: 'update', ...kindOf(a.rest), at: { date: a.date, time: a.time, part: a.part }, patch: { week: true, time: '' } }; }
+            const to = when(monthEnd(m[2], ctx), ctx); if (to.bad || to.rest || to.dur || (!to.date && !to.time)) return null;
             const a = when(m[1], ctx); if (a.bad) return null;
             if (ALLOF.test(a.rest)) return a.date && to.date && !to.time && !a.time ? { do: 'all', type: 'update', date: a.date, to: to.date } : null;
             const k = kindOf(a.rest);
@@ -344,14 +444,29 @@
             const k = kindOf(a.rest); if (k.kinds[0] === 'E' && k.kinds.length === 1) return null;
             return { do: 'edit', type: 'complete', kinds: k.kinds.filter(x => x !== 'E'), q: k.q, ...(k.vow ? { vow: true } : {}), at: { date: a.date } };
         }
+        return told(raw, ctx);
+    }
+    /** "Lan đã nộp báo cáo", "anh gửi hồ sơ rồi": báo việc đã xong mà không nói chữ "xong" */
+    const R_TOLD = [rx(`^(?:(.+?) )?(?:đã|vừa|mới|vừa mới) (?=${VERB}${E})(.+?)(?: rồi)?$`), rx(`^(?:(.+?) )?(?=${VERB}${E})(.+?) rồi$`)];
+    function told(raw, ctx) {
+        for (const re of R_TOLD) {
+            const m = raw.match(re); if (!m) continue; const v = m[2].match(rx(`^${VERB}${E}`))[0].toLowerCase(), a = when(m[2].slice(v.length), ctx); if (a.bad || a.time || !a.rest) return null;
+            const out = { do: 'edit', type: 'complete', q: a.rest, verb: v, at: { date: a.date } }; if (!m[1] || /^(?:anh|tôi|mình|sếp)$/iu.test(m[1])) return { ...out, kinds: ['T'] };
+            const low = x => nfc(x).toLowerCase(), who = low(m[1].replace(/^@/, '')), n = low(m[1].replace(rx(`^${HON}`), '')), hit = (ctx.people || []).filter(p => low(p) === who || low(p) === n), like = hit.length ? hit : (ctx.people || []).filter(p => low(p).endsWith(' ' + n) || low(p).startsWith(n + ' '));
+            return like.length === 1 ? { ...out, kinds: ['D'], who: like[0] } : null;
+        }
         return null;
     }
+    const SENT = /^(?:nộp|gửi|trình|chuyển|hoàn thành|hoàn thiện|hoàn tất)$/, MADE = /^(?:nộp|gửi|trình|chuyển|làm|soạn|lập|viết|hoàn thành|hoàn thiện|hoàn tất|chuẩn bị|tổng hợp)$/;
+    /** Việc tên này có xong khi người ta báo đã làm động từ v không? Nộp rồi thì coi như làm rồi; mới soạn thì chưa phải đã nộp */
+    function settles(v, title) { const t = nfc(title).toLowerCase().match(rx(`^${VERB}${E}`))?.[0]; return !t || t === 'báo cáo' ? MADE.test(v) : t === v || SENT.test(v) && MADE.test(t); }
 
     // ---------- Câu hỏi trả lời được từ dữ liệu trên máy ----------
     const only = (s, list) => s.split(' ').filter(Boolean).every(w => list.has(w));
     const S = s => new Set(s.split(' '));
     const ASK_DAY = S('anh toi minh sep em xem cho doc co phai can lam nhung cac lich hop cuoc viec trinh gi nao khong ban the vay a nhi ngay cua thi sao ra buoi hen trong nua'), ASK_FREE = S('anh toi minh sep em xem cho co con nhung cac lich gio luc khi khoang khung nao may khong thi ranh trong tu de hop hen duoc ngay gi the a nhi vay buoi cho');
     function question(raw, ctx) {
+        raw = nfc(raw.replace(rx(`${B}(?:cả|nguyên|suốt) ngày(?= (?:mai|kia|mốt)${E})`), 'ngày').replace(rx(`${B}(?:cả|nguyên|suốt) ngày${E}`), ' '));   // hỏi "cả ngày mai có gì" cũng là hỏi ngày mai
         const f = fold(raw).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(), people = ctx.people || []; let m;
         if (/^(?:bay gio )?(?:la )?may gio(?: roi)?(?: (?:em|vay|the|a|nhi))*$/.test(f)) return { do: 'ask', q: 'clock' };
         if ((m = f.match(/^(hom nay|ngay mai|mai)(?: la)? (?:thu may|ngay (?:may|bao nhieu|nao|gi|thang nao))(?: (?:em|vay|the|a|nhi|roi))*$/))) return { do: 'ask', q: 'date', date: m[1] === 'hom nay' ? ctx.today : addDays(ctx.today, 1) };
@@ -366,6 +481,9 @@
         if (/\branh\b/.test(f) || / (?:trong|gio trong) /.test(` ${f} `)) {
             const w = when(raw.replace(rx(`${B}(?:lúc nào|khi nào|giờ nào|mấy giờ)${E}`, 'giu'), ' '), ctx), o = fold(w.rest).replace(/[^a-z0-9 ]+/g, ' ').trim();
             if (!w.bad && !w.dur && only(o, ASK_FREE) && (/\b(?:nao|khong|may)\b/.test(f))) return { do: 'ask', q: 'free', date: w.date, part: w.part, time: w.time };
+        }
+        if (rx(`${B}bận${E}`).test(raw) && !/\bem (?:co |dang )*ban\b/.test(f)) {   // "9 giờ sáng mai anh có bận không"
+            const w = when(raw.replace(rx(`${B}bận${E}`), ' '), ctx); if (w.time && !w.bad && !w.dur && /\bkhong\b/.test(f) && only(fold(w.rest).replace(/[^a-z0-9 ]+/g, ' ').trim(), ASK_FREE)) return { do: 'ask', q: 'free', busy: true, date: w.date, part: w.part, time: w.time };
         }
         const w = when(raw, ctx);
         if (w.date && !w.bad && !w.time && !w.dur) { const o = fold(w.rest).replace(/[^a-z0-9 ]+/g, ' ').trim(); if (o && only(o, ASK_DAY) && /\b(?:gi|nao|khong|lich|ban|sao|hop)\b/.test(o) && !/^(?:hop|lich|viec|hen)$/.test(o)) return { do: 'ask', q: 'day', date: w.date, part: w.part }; }
@@ -427,7 +545,7 @@
         return { text: cap(a.p), ask: a.s < .8 || a.low < .5 || !!(a.n && a.s < 1) || RISKY.has(a.p), was: s };
     }
 
-    const calc = { asking, saysDay, repairDue, clocks, repairTime, amend, cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
+    const calc = { span, every, monthEnd, settles, wholeEvent, asking, saysDay, repairDue, clocks, repairTime, amend, cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
     if (typeof module !== 'undefined' && module.exports) { module.exports = calc; return; }
     root.ThuKyLocal = calc;
 })(typeof window !== 'undefined' ? window : globalThis);
