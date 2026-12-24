@@ -5,7 +5,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const U = 'https://script.google.com/macros/s/AKfycbTESTTESTTESTTESTTEST/exec', K = 'a'.repeat(40), LINK = `${U}#k=${K}`;
 /** Phía Google: kho của đoạn mã, lịch, và chính đoạn mã đó */
 function google({ old = false } = {}) {
-    const props = {}, cals = { 'chung@group.calendar.google.com': new Map(), 'rieng@group.calendar.google.com': new Map() }, box = { props, cals, calls: [], down: false, locked: 0, old };
+    const props = {}, cals = { 'chung@group.calendar.google.com': new Map(), 'rieng@group.calendar.google.com': new Map() }, box = { props, cals, calls: [], down: false, locked: 0, old, hen: [], go: [], dich: () => 201, nay: () => Date.now() };
     const size = () => Object.entries(props).reduce((n, [k, v]) => n + Buffer.byteLength(k + v), 0);
     const put = (k, v) => { assert.ok(Buffer.byteLength(v) <= 9216, 'ô quá 9 KB'); props[k] = String(v); assert.ok(size() <= 500 * 1024, 'kho quá 500 KB'); };
     const P = { getProperty: k => props[k] ?? null, getProperties: () => ({ ...props }), getKeys: () => Object.keys(props), setProperty: put, setProperties: o => { if (box.cut) { const k = Object.keys(o)[0]; put(k, o[k]); throw new Error('đứt giữa chừng'); } Object.entries(o).forEach(([k, v]) => put(k, v)); }, deleteProperty: k => { delete props[k]; } };
@@ -18,7 +18,10 @@ function google({ old = false } = {}) {
         if (o.method === 'put') { if (!c.has(m[2])) return [404]; c.set(m[2], b); return [200, b]; }
         if (!c.has(m[2])) return [410]; c.delete(m[2]); return [204];
     };
-    const g = { JSON, String, Math, Date, Object, PropertiesService: { getScriptProperties: () => P }, LockService: { getScriptLock: () => ({ waitLock() { box.locked++; }, releaseLock() { box.locked--; } }) }, ScriptApp: { getOAuthToken: () => 'BI-MAT' }, UrlFetchApp: { fetch: (u, o) => { const r = cal(u, o); return { getResponseCode: () => r[0], getContentText: () => JSON.stringify(r[1] || {}) }; } }, ContentService: { MimeType: { JSON: 1, TEXT: 2 }, createTextOutput: t => ({ setMimeType: () => t }) } };
+    const g = { JSON, String, Math, Date: class extends Date { constructor(...a) { a.length ? super(...a) : super(box.nay()); } static now() { return box.nay(); } }, Object, PropertiesService: { getScriptProperties: () => P }, LockService: { getScriptLock: () => ({ waitLock() { box.locked++; }, releaseLock() { box.locked--; } }) }, ScriptApp: {
+        getOAuthToken: () => 'BI-MAT', getProjectTriggers: () => { if (box.thieuQuyen) throw new Error('Specified permissions are not sufficient to call ScriptApp.getProjectTriggers. Required permissions: https://www.googleapis.com/auth/script.scriptapp'); return [...box.hen]; }, deleteTrigger: t => { box.hen.splice(box.hen.indexOf(t), 1); },
+        newTrigger: f => ({ timeBased: () => ({ everyMinutes: n => { assert.ok([1, 5, 10, 15, 30].includes(n)); return { create: () => { const t = { getHandlerFunction: () => f, n }; box.hen.push(t); return t; } }; } }) }) },
+    UrlFetchApp: { fetch: (u, o) => { if (!u.startsWith('https://www.googleapis.com/calendar/')) { box.go.push({ u, ...o, at: box.nay() }); return { getResponseCode: () => box.dich(u), getContentText: () => '' }; } const r = cal(u, o); return { getResponseCode: () => r[0], getContentText: () => JSON.stringify(r[1] || {}) }; } }, ContentService: { MimeType: { JSON: 1, TEXT: 2 }, createTextOutput: t => ({ setMimeType: () => t }) } };
     vm.createContext(g); vm.runInContext(read('js/glink.js'), g); vm.runInContext(g.ThuKyGLink.code(K), g);
     box.g = g;
     box.post = body => g.doPost({ postData: { contents: body } });
@@ -31,6 +34,8 @@ function google({ old = false } = {}) {
         const q = JSON.parse(o.body); if (box.v72 && ['nhan', 'ban'].includes(q.x)) return { status: 200, text: async () => JSON.stringify({ s: 200, d: '{"loi":"la"}' }) }; if (box.old && q.x) return { status: 200, text: async () => '{"e":"cam"}' };
         const t = box.post(o.body); return { status: 200, text: async () => t };
     };
+    /** Google gọi các hẹn giờ một lượt */
+    box.phut = () => box.hen.forEach(t => g[t.getHandlerFunction()]());
     box.live = () => Object.entries(cals).flatMap(([c, m]) => [...m.values()].map(e => ({ c, ...e })));
     return box;
 }

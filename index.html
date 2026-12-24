@@ -86,7 +86,7 @@
 <body class="overflow-x-hidden bg-[#F8FAFC] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-emerald-200 selection:text-emerald-950 transition-colors duration-200 pb-24 lg:pb-10">
 
     <!-- Toast Notification Container -->
-    <div id="toast-container" style="z-index:65" class="fixed top-4 right-4 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 md:px-0"></div>
+    <div id="toast-container" style="z-index:65;padding-top:env(safe-area-inset-top)" class="fixed top-4 right-4 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 md:px-0"></div>
 
     <!-- ===================================================================== -->
     <!-- HEADER EXECUTIVE & DASHBOARD TỔNG QUAN                                -->
@@ -1112,7 +1112,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.7</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v8.8</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1207,6 +1207,14 @@
                     </div>
                 </div>
 
+                <!-- Chuông nhắc (js/bell.js) -->
+                <div class="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2.5">
+                    <p class="font-bold text-slate-800 dark:text-white">Chuông nhắc</p>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">Tới giờ thì máy kêu và hiện thông báo, kể cả khi đã khóa máy hoặc đóng app. Miễn phí.</p>
+                    <p id="set-bell-status" role="status" class="text-[11px] font-semibold text-sky-800 dark:text-sky-300"></p>
+                    <button type="button" id="set-bell" onclick="ThuKyBell.open()" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5">Chuông nhắc</button>
+                </div>
+
                 <!-- Đồng bộ điện thoại với máy tính (js/twin.js) -->
                 <div class="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2.5">
                     <div class="flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4 text-sky-700 dark:text-sky-400"></i><span class="font-bold text-slate-800 dark:text-white">Đồng bộ điện thoại với máy tính</span></div>
@@ -1254,10 +1262,6 @@
                             </select>
                         </div>
                     </div>
-                    <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                        <input type="checkbox" id="set-notify" class="rounded text-emerald-700 w-4 h-4">
-                        <span>🔔 Thông báo hệ thống khi sắp tới giờ <span class="text-slate-400">(chỉ khi app đang mở — muốn nhắc cả khi app đóng, hãy kết nối Google Calendar ở trên)</span></span>
-                    </label>
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                         <input type="checkbox" id="set-scout" class="rounded text-emerald-700 w-4 h-4">
                         <span>👀 Orion tự soi và nhắn trước <span class="text-slate-400">(buổi sáng, trước họp, cuối ngày, khi lịch có vẻ nhầm; tính trên máy, không tốn lượt AI)</span></span>
@@ -1499,7 +1503,6 @@
         // Biến trạng thái bản nâng cấp
         let expandedTasks = new Set();
         let showPastEvents = false;
-        let notifiedEventIds = new Set();
         let pendingBottleneckTaskId = null;
         const chatMsgStore = {};
 
@@ -1668,6 +1671,7 @@
             updateDashboardStats();
             if (window.ThuKySync) window.ThuKySync.onSave();   // gắn tem v3 + xếp hàng đẩy Google Calendar
             window.ThuKyTwin?.touch();   // đồng bộ hai máy
+            window.ThuKyBell?.touch();   // chuông khi khóa máy
             flushLocal();   // ghi ngay, không chờ: iPhone có thể đóng app bất cứ lúc nào
             window.ThuKyVault?.dailySnap().catch(() => {});
             clearTimeout(window._cardTimer); window._cardTimer = setTimeout(() => ThuKyPlanner.renderCard(), 150);
@@ -2818,17 +2822,10 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 : `Họp tiếp theo: ${next.time} — ${next.title} (còn ${mins >= 60 ? `${Math.floor(mins / 60)}h${pad2(mins % 60)}` : `${mins} phút`})`;
         }
 
-        // Nhắc giờ khi app đang mở (js/remind.js): thông báo trong app, trong màn hình trò chuyện, và thông báo hệ thống nếu được cấp quyền
+        // Nhắc giờ khi app đang mở: js/remind.js tính lời nhắc tới lượt, js/bell.js hiện khung nhắc và kêu chuông
         function checkMeetingReminders() {
             const list = ThuKyRemind.due({ events: meetings(), tasks, delegations, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: ThuKyRemind.nagAfter(settings.nagMin) });
-            list.filter(x => !notifiedEventIds.has(x.key)).forEach(x => {
-                notifiedEventIds.add(x.key);
-                showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? x.rec.work ? null : x.now ? { label: 'Ghi nhanh', fn: () => ThuKyMinutes.desk(x.rec) } : { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : x.nag && x.kind === 'T' ? { label: 'Đã xong', fn: () => setTaskStatus(x.rec.id, 'done') } : null);
-                ThuKyNudge.fired(x);
-                ThuKyVoice.remind(x.text);
-                if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-                if (settings.meetingNotify) ThuKyRemind.notify('Orion nhắc Sếp', x.text, x.key);
-            });
+            ThuKyBell.check(list);
         }
 
         function toggleShowPastEvents(cb) { showPastEvents = !!cb.checked; renderSchedule(); }
@@ -3806,7 +3803,7 @@ Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.${opt.replay 
 Lịch 8 ngày tới: ${buildDateContext()}.
 Nhân sự đã có hồ sơ: ${contacts.map(c => c.name).join(', ') || 'chưa có'}.
 ${dataContext}
-${ThuKyRemind.facts({ lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: ThuKyRemind.nagAfter(settings.nagMin), push: !!settings.gcalPush, connected: ThuKySync.connected, waiting: ThuKySync.pendingCount() })}
+${ThuKyRemind.facts({ lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: ThuKyRemind.nagAfter(settings.nagMin), push: !!settings.gcalPush, connected: ThuKySync.connected, waiting: ThuKySync.pendingCount(), bell: ThuKyBell.state === 'on' })}
 
 NHIỆM VỤ:
 Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn; với câu hỏi, tra cứu, soạn thảo, phân tích, tâm sự thì để actions rỗng.
@@ -4808,7 +4805,7 @@ ${pending || 'Trống'}
                 el.appendChild(b);
             }
             container.appendChild(el);
-            while (container.children.length > 3) container.firstElementChild.remove(); // tối đa 3 thông báo
+            for (const x of [...container.children].filter(x => !x.dataset.bell).slice(0, -3)) x.remove(); // tối đa 3 thông báo, không đụng khung nhắc giờ (js/bell.js)
             setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, action ? 6000 : 2800);
         }
 
@@ -5217,7 +5214,7 @@ ${pending || 'Trống'}
             onAIProviderChange(true);
             document.getElementById('set-web-search').value = settings.webSearch === 'off' ? 'off' : 'auto';
             document.getElementById('set-location').value = settings.userLocation || 'Hà Nội';
-            document.getElementById('set-notify').checked = !!settings.meetingNotify;
+            ThuKyBell.render();
             document.getElementById('set-speech-rate').value = String(settings.speechRate || 1.3);
             renderVoiceOptions(ThuKyVoice.savedVoice());
             document.getElementById('set-scout').checked = ThuKyScout.isOn();
@@ -5265,11 +5262,6 @@ ${pending || 'Trống'}
             });
             settings.webSearch = document.getElementById('set-web-search').value;
             settings.userLocation = document.getElementById('set-location').value.trim() || 'Hà Nội';
-            const wantNotify = document.getElementById('set-notify').checked;
-            if (wantNotify && 'Notification' in window && Notification.permission === 'default') {
-                try { await Notification.requestPermission(); } catch (e) {}
-            }
-            settings.meetingNotify = wantNotify;
             settings.speechRate = parseFloat(document.getElementById('set-speech-rate').value) || 1.3;
             ThuKyVoice.saveVoice(document.getElementById('set-voice').value);
             settings.scout = { mute: [], ...settings.scout, off: !document.getElementById('set-scout').checked };
@@ -5470,7 +5462,7 @@ ${pending || 'Trống'}
             const backup = JSON.parse(JSON.stringify(window.getWorkspaceSnapshot()));
             const vaultSaved = ThuKyVault.wipe().catch(() => null);
             window.applyWorkspaceSnapshot({ tasks: [], events: [], notes: [], delegations: [], contacts: [], weeklyReviews: [], chatHistory: [] });
-            ThuKyDayCal.clear(); ThuKyInbox.clear(); ThuKyReport.clear(); saveAllData();
+            ThuKyDayCal.clear(); ThuKyInbox.clear(); ThuKyReport.clear(); ThuKyBell.clear(); saveAllData();
             const paired = window.ThuKyTwin?.leave();   // chỉ xóa máy này, máy kia giữ nguyên
             closeModal('settings-modal');
             showToast(paired ? 'Đã xóa dữ liệu trên máy này. Máy kia giữ nguyên, đồng bộ đã tắt.' : 'Đã xóa toàn bộ dữ liệu công việc.', 'info', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); if (paired) ThuKyTwin.join(); vaultSaved.then(v => v && ThuKyVault.putBack(v)); showToast('Đã khôi phục lại dữ liệu.', 'success'); } });
@@ -5534,19 +5526,19 @@ ${pending || 'Trống'}
     </script>
 
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
-    <script src="js/glink.js?v=43674316"></script>
+    <script src="js/glink.js?v=cbf9ec07"></script>
     <script src="js/daycal.js?v=d3998194"></script>
-    <script src="js/gcal-sync.js?v=e8a787f0"></script>
+    <script src="js/gcal-sync.js?v=11554ef4"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
-    <script src="js/remind.js?v=55627ccd"></script>
+    <script src="js/remind.js?v=93c311c3"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=cc2d47f3"></script>
+    <script src="js/voice.js?v=27ea1b31"></script>
     <script src="js/local.js?v=1a32b415"></script>
-    <script src="js/commands.js?v=44abaef3"></script>
-    <script src="js/nudge.js?v=37f7ae0a"></script>
+    <script src="js/commands.js?v=1e1dbbd3"></script>
+    <script src="js/nudge.js?v=649f67c2"></script>
     <script src="js/vault.js?v=8c357f6d"></script>
-    <script src="js/planner.js?v=e6efa5d4"></script>
+    <script src="js/planner.js?v=b97b63ab"></script>
     <script src="js/sched.js?v=17cee1f8"></script>
     <script src="js/office.js?v=f4225d80"></script>
     <script src="js/scout.js?v=41b4b259"></script>
@@ -5557,11 +5549,12 @@ ${pending || 'Trống'}
     <script src="js/outbox.js?v=5a3c36b5"></script>
     <script src="js/inbox.js?v=f2d62186"></script>
     <script src="js/robot.js?v=9b1248a6"></script>
-    <script src="js/twin.js?v=ddd3460f"></script>
+    <script src="js/twin.js?v=61c021c0"></script>
+    <script src="js/bell.js?v=3fd6f63e"></script>
     <script src="js/update.js?v=d5d77974"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf js/vendor/pdf-4.10.38.min.js js/vendor/pdf-4.10.38.worker.min.js">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKySched.init(); ThuKyMinutes.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyKnow.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
+        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKySched.init(); ThuKyMinutes.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyKnow.init(); ThuKyTwin.init(); ThuKyBell.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
     </script>
 
     <!-- ===================================================================== -->

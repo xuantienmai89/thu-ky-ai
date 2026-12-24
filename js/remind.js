@@ -2,7 +2,7 @@
  * Orion — Nhắc giờ (v7.9). Một chỗ tính mốc nhắc cho cả app và Google Calendar (js/gcal-sync.js), để hai bên không lệch nhau.
  *  Lịch họp: nhắc trước theo mức chung trong Cài đặt hoặc mức riêng của lịch đó, và nhắc khi tới giờ. Có giờ đi đường thì nhắc giờ phải đi.
  *  Việc có giờ cụ thể ("11h20 gọi Lan"): nhắc trước, nhắc đúng giờ, quá giờ mà chưa xong thì nhắc lại một lần.
- *  App bị đóng hay iPhone khóa màn hình thì phần này không chạy được: khi đó Google Calendar lo.
+ *  App bị đóng hay iPhone khóa màn hình thì phần này không chạy được: khi đó chuông ngoài app (js/bell.js, v8.8) và Google Calendar lo.
  */
 (function (root) {
     'use strict';
@@ -63,6 +63,24 @@
         tasks.forEach(t => { if (t.status === 'done') return; const time = t.dueDate && Core.timeInText(t.deadline), s = time && at(t.dueDate, time); if (time) { leads(t, taskLead, time).forEach(m => { if (!(m && Date.parse(t.createdAt || '') > s - m * 60000)) put(s - m * 60000, m ? `Trước giờ: ${name(t, 'việc')} (${time})` : name(t, 'việc')); }); if (nag && !t.loop && !t.quiet && !(snoozed(t) > s)) put(s + nag * 60000, `Nhắc lại nếu chưa xong: ${name(t, 'việc')}`); } repeats('T', t).forEach(x => put(x.at, `Nhắc lại: ${name(t, 'việc')}`)); });
         delegations.forEach(d => repeats('D', d).forEach(x => put(x.at, extraText('D', d, 's')))); return out.sort((a, b) => a.at - b.at);
     }
+    /** Các lời nhắc sắp tới, kèm nguyên lời và mã như lúc app đang mở, để giao cho chuông ngoài app (js/bell.js).
+     *  Thêm hai loại app đang mở không cần báo: lịch cả ngày (20:00 hôm trước) và việc đến hạn hôm nay mà không có giờ (gộp một lời lúc 8:30) */
+    function plan({ events = [], tasks = [], delegations = [], from, to, lead = 15, taskLead = 60, nag = NAG, max = 200 }) {
+        const out = [], opt = { lead, taskLead, nag }, one = (k, r) => {
+            const o = { [k]: [r], ...opt }; [...new Set(upcoming({ ...o, from, to }).map(x => x.at))].forEach(t => { const had = new Set(due({ ...o, now: t - 1000 }).map(x => x.key)); due({ ...o, now: t }).forEach(x => { if (!had.has(x.key)) out.push({ at: t, key: x.key, text: x.text }); }); });
+        }, put = (x, key, text) => { if (x > from && x <= to) out.push({ at: x, key, text }); };
+        events.forEach(e => {
+            if (!e.allDay) return one('events', e); if (!e.date) return; const what = hidden(e) ? 'một lịch Mật' : e.title;
+            leads(e).forEach(m => put(at(e.date, '00:00') - m * 60000, `E|${e.id}|${e.date}|all|${m}`, `${m <= 240 ? 'Mai' : `Còn ${Math.ceil(m / 1440)} ngày`}, cả ngày: ${what}`));
+        });
+        tasks.forEach(t => one('tasks', t)); delegations.forEach(d => one('delegations', d));
+        const byDay = {}, add = (d, i, s) => { (byDay[d] ||= [[], []])[i].push(s); };
+        tasks.forEach(t => { if (t.status !== 'done' && t.dueDate && !Core.timeInText(t.deadline)) add(t.dueDate, 0, hidden(t) ? 'một việc Mật' : t.title); });
+        delegations.forEach(d => { if (d.status !== 'done' && d.dueDate) add(d.dueDate, 1, hidden(d) ? 'một việc giao Mật' : `${d.assignee}: ${d.title}`); });
+        const some = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ` và ${l.length - 3} việc nữa` : '');
+        for (const [d, [mine, ask]] of Object.entries(byDay)) put(at(d, '08:30'), 'N|' + d, [mine.length && `Hôm nay đến hạn: ${some(mine)}`, ask.length && `Cần hỏi lại ${some(ask)}`].filter(Boolean).join('. '));
+        return out.sort((a, b) => a.at - b.at).slice(0, max);
+    }
     /** Việc đã tới giờ trong lúc app đóng mà chưa xong. Mỗi việc một dòng, lấy lần nhắc gần nhất */
     function missed({ tasks = [], delegations = [], from, to }) {
         const out = [], add = (kind, r, l) => { const x = l.filter(y => y.at > from && y.at <= to).pop(); if (!x) return; const d = new Date(x.at); out.push({ key: `${kind}|${r.id}|${x.at}|${x.n}`, kind, rec: r, at: x.at, day: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` }); };
@@ -99,19 +117,19 @@
         return out;
     }
     /** Cho AI biết đúng cách app nhắc, để không đoán bừa khi Sếp hỏi vì sao chưa nhắc */
-    function facts({ lead = 15, taskLead = 60, nag = NAG, push, connected, waiting = 0 }) {
-        const g = !push ? 'Google Calendar CHƯA kết nối nên app đóng hoặc khóa màn hình thì KHÔNG có nhắc nào'
+    function facts({ lead = 15, taskLead = 60, nag = NAG, push, connected, waiting = 0, bell = false }) {
+        const g = !push ? 'Google Calendar CHƯA kết nối nên không nhắc hộ được khi app đóng'
             : waiting && !connected ? `Google Calendar đã kết nối nhưng còn ${waiting} mục CHƯA đẩy lên (cần chạm chip Google ở đầu app để đăng nhập lại), các mục đó sẽ không được nhắc khi app đóng`
                 : 'Google Calendar lo nhắc khi app đóng, với điều kiện điện thoại có cài ứng dụng lịch đang dùng tài khoản đó và cho phép thông báo';
-        return `CÁCH NHẮC GIỜ: lịch họp nhắc trước ${lead} phút và lúc tới giờ; việc có giờ nhắc trước ${taskLead} phút và đúng giờ${nag ? `, quá giờ ${nag} phút mà chưa đánh dấu xong thì nhắc lại một lần` : ''}. Việc nào Sếp dặn "nhắc lại lúc…" hoặc "nhắc mỗi 30 phút tới khi xong" thì em nhắc thêm đúng như vậy. Đó là mức chung, đổi trong Cài đặt → Google Calendar. Mục nào có ghi "nhắc trước…" ở dữ liệu thì theo mức riêng đó; Sếp đặt riêng bằng lời ("họp này nhắc trước 1 tiếng", "nhắc từ tối hôm trước", "đi mất 40 phút" thì nhắc cả giờ phải đi) hoặc bấm Sửa ở lịch. App chỉ tự nhắc khi đang mở trên màn hình. ${g}. Số "dài ... phút" ở lịch họp là THỜI LƯỢNG, không phải giờ nhắc. Khi được hỏi vì sao chưa nhắc: chỉ trả lời theo các điều này, không đổ cho "lỗi hệ thống", không hứa sẽ kiểm tra hay tự sửa.`;
+        return `CÁCH NHẮC GIỜ: lịch họp nhắc trước ${lead} phút và lúc tới giờ; việc có giờ nhắc trước ${taskLead} phút và đúng giờ${nag ? `, quá giờ ${nag} phút mà chưa đánh dấu xong thì nhắc lại một lần` : ''}. Việc nào Sếp dặn "nhắc lại lúc…" hoặc "nhắc mỗi 30 phút tới khi xong" thì em nhắc thêm đúng như vậy. Đó là mức chung, đổi trong Cài đặt → Google Calendar. Mục nào có ghi "nhắc trước…" ở dữ liệu thì theo mức riêng đó; Sếp đặt riêng bằng lời ("họp này nhắc trước 1 tiếng", "nhắc từ tối hôm trước", "đi mất 40 phút" thì nhắc cả giờ phải đi) hoặc bấm Sửa ở lịch. App đang mở thì hiện khung nhắc kèm chuông, giữ tới khi Sếp bấm. ${bell ? 'Máy này ĐÃ bật chuông khi khóa máy: tới giờ có thông báo kèm tiếng dù app đã đóng, trễ nhiều nhất khoảng một phút' : 'Máy này CHƯA bật chuông khi khóa máy (bật ở Cài đặt → Chuông nhắc), nên app đóng thì app không tự nhắc được'}. ${g}. Số "dài ... phút" ở lịch họp là THỜI LƯỢNG, không phải giờ nhắc. Khi được hỏi vì sao chưa nhắc: chỉ trả lời theo các điều này, không đổ cho "lỗi hệ thống", không hứa sẽ kiểm tra hay tự sửa.`;
     }
-    const api = { due, upcoming, missed, repeats, facts, leads, clean, trip, leaveAt, words, say, span, nagAfter, EVE };
+    const api = { due, upcoming, plan, missed, repeats, facts, leads, clean, trip, leaveAt, words, say, span, nagAfter, EVE };
     if (node) { module.exports = api; return; }
 
     /** iPhone chỉ cho hiện thông báo qua service worker; new Notification() ở đó luôn báo lỗi */
     async function notify(title, body, tag) {
         if (!('Notification' in window) || Notification.permission !== 'granted') return false;
-        try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg?.active) { await reg.showNotification(title, { body, tag, icon: 'icons/icon-192.png' }); return true; } } catch (e) { /* thử cách cũ */ }
+        try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg?.active) { await reg.showNotification(title, { body, tag, icon: 'icons/icon-192.png', renotify: true, vibrate: [200, 100, 200] }); return true; } } catch (e) { /* thử cách cũ */ }
         try { new Notification(title, { body, tag }); return true; } catch (e) { return false; }
     }
     root.ThuKyRemind = { ...api, notify };

@@ -5,6 +5,7 @@
  *  - Phiên Google không rời khỏi Google: app gửi yêu cầu kèm khóa riêng, đoạn mã gọi Calendar rồi trả kết quả.
  *  - Đoạn mã chỉ ghi vào lịch phụ (…@group.calendar.google.com); lịch chính chỉ đọc.
  *  - Từ v7.2 đoạn mã giữ thêm bản dữ liệu chung cho hai máy (js/twin.js) trong kho riêng của nó, và một hộp nhận câu gửi từ ngoài app.
+ *  - Từ v8.8 đoạn mã canh giờ và gõ cửa các máy đã bật Chuông nhắc (js/bell.js), không gửi kèm nội dung.
  *  - Liên kết + khóa nằm trong localStorage của máy, không nằm trong file sao lưu.
  */
 (function (root) {
@@ -79,11 +80,68 @@ function kho(q) {
         }
         l.push({ i: k, t: o.t, z: o.z ? 1 : 0 });
       });
-      return { b: 3, l: l, c: JSON.parse(p.getProperty('cuoi') || 'null') };
+      return { b: 4, l: l, c: JSON.parse(p.getProperty('cuoi') || 'null') };
     }
     if (q.x === 'bo') { const l = hop.filter(k => (q.l || []).includes(k)); l.forEach(k => p.deleteProperty(k)); return { l: l }; }
-    if (q.x === 'ban') return { ban: 3 };
+    if (q.x === 'ban') return { ban: 4 };
     return { loi: 'la' };
+  } finally { khoa.releaseLock(); }
+}
+
+// Chuông nhắc: mỗi phút xem có lời nhắc nào tới giờ, có thì gõ cửa các máy đã bật. Chỉ gõ cửa, không gửi kèm nội dung.
+// cm_ = máy đã bật, cl_ = các mốc giờ (phút), cb_ = lời nhắc đóng gói (chỉ có khi hai máy đồng bộ), cg = mốc kế tiếp, cd = mốc đã báo
+const docJ = (p, k, t) => { try { return JSON.parse(p.getProperty(k)) || t; } catch (err) { return t; } };
+const cacMay = p => p.getKeys().filter(k => /^cm_/.test(k));
+function mocCho(p) {
+  const da = +(p.getProperty('cd') || 0), nhom = {};
+  cacMay(p).forEach(k => { nhom[docJ(p, k, {}).n] = 1; });
+  return Object.keys(nhom).reduce((l, n) => l.concat(docJ(p, 'cl_' + n, []).filter(t => t > da).map(t => [t, n])), []);
+}
+function henMoc(p) { p.setProperty('cg', String(mocCho(p).reduce((g, x) => g && g < x[0] ? g : x[0], 0))); }
+function goCua(p, k) {
+  const m = docJ(p, k, {}), gio = Date.now() / 1000, v = (m.t || []).filter(x => x[0] > gio + 300 && x[0] - gio < 86400)[0];
+  if (!m.e || !v) return 0;
+  const r = UrlFetchApp.fetch(m.e, { method: 'post', payload: '', headers: { TTL: '14400', Urgency: 'high', Topic: 'thuky', Authorization: 'vapid t=' + v[1] + ', k=' + m.p }, muteHttpExceptions: true }).getResponseCode();
+  p.setProperty('cs_' + k.slice(3), r + ' ' + Date.now());
+  if (r === 404 || r === 410) p.deleteProperty(k);   // máy đã gỡ app hoặc tắt thông báo
+  return r;
+}
+function chuong(q) {
+  if (!/^[\\w-]{3,40}$/.test(q.d || '') || !/^[\\w-]{3,40}$/.test(q.n || q.d)) return { loi: 'may' };
+  const p = PropertiesService.getScriptProperties(), khoa = LockService.getScriptLock(), k = 'cm_' + q.d;
+  khoa.waitLock(20000);
+  try {
+    if (q.x === 'bao') return { b: p.getProperty('cb_' + docJ(p, k, {}).n) || '' };
+    if (q.x === 'thu') return { s: goCua(p, k) };
+    if (q.may) p.setProperty(k, JSON.stringify(q.may)); else if (q.may === null) p.deleteProperty(k);
+    if (q.g) {
+      p.setProperty('cl_' + q.n, JSON.stringify(q.g));
+      if (q.b) p.setProperty('cb_' + q.n, q.b); else p.deleteProperty('cb_' + q.n);
+    }
+    henMoc(p);
+    if (q.may !== undefined) {   // có máy bật thì chạy mỗi phút, không còn máy nào thì thôi
+      const cu = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'gioChuong'), co = cacMay(p).length;
+      if (co && !cu.length) ScriptApp.newTrigger('gioChuong').timeBased().everyMinutes(1).create();
+      if (!co) cu.forEach(t => ScriptApp.deleteTrigger(t));
+    }
+    return { ok: true, co: !!p.getProperty(k), r: +(p.getProperty('cr') || 0), s: p.getProperty('cs_' + q.d) || '' };
+  } finally { khoa.releaseLock(); }
+}
+// Google gọi hàm này mỗi phút
+function gioChuong() {
+  const p = PropertiesService.getScriptProperties(), nay = Date.now() / 60000, ke = +(p.getProperty('cg') || 0);
+  p.setProperty('cr', String(Date.now()));
+  if (!ke || ke > nay + 0.5) return;
+  const khoa = LockService.getScriptLock();
+  khoa.waitLock(20000);
+  try {
+    const toi = mocCho(p).filter(x => x[0] <= nay + 0.5), nhom = {};
+    if (toi.length) {
+      p.setProperty('cd', String(Math.max.apply(null, toi.map(x => x[0]))));   // ghi trước khi gõ: thà lỡ một lần còn hơn kêu mãi
+      toi.forEach(x => { if (x[0] > nay - 240) nhom[x[1]] = 1; });
+      cacMay(p).forEach(k => { if (nhom[docJ(p, k, {}).n]) { try { goCua(p, k); } catch (err) {} } });
+    }
+    henMoc(p);
   } finally { khoa.releaseLock(); }
 }
 
@@ -183,6 +241,7 @@ function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents);
     if (q.k !== KHOA) kq = { e: 'khoa' };
+    else if (['chuong', 'thu', 'bao'].includes(q.x)) kq = { s: 200, d: JSON.stringify(chuong(q)) };
     else if (q.x === 'xong') kq = { s: 200, d: JSON.stringify(xongNhac(q.l || [])) };
     else if (q.x) kq = { s: 200, d: JSON.stringify(kho(q)) };
     else if (!duocPhep(q.m, q.p)) kq = { e: 'cam' };
@@ -223,7 +282,7 @@ function quyenLich(that) {
     }
     async function post(l, q) {
         let r, raw;
-        try { r = await fetch(l.u, { method: 'POST', credentials: 'omit', body: JSON.stringify({ k: l.k, ...q }), ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(75e3) } : {}) }); raw = await r.text(); }
+        try { r = await fetch(l.u, { method: 'POST', credentials: 'omit', body: JSON.stringify({ k: l.k, ...q }), ...(q.x === 'chuong' ? { keepalive: true } : {}), ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(75e3) } : {}) }); raw = await r.text(); }
         catch (e) { throw Object.assign(new Error('Chưa gọi được kết nối vĩnh viễn'), { code: 0, reach: true }); }
         if (r.status === 429 || r.status >= 500) throw Object.assign(new Error('Google Apps Script đang bận'), { code: 503 });
         let j = null; try { j = JSON.parse(raw); } catch (e) { /* trang báo lỗi của Google */ }
@@ -279,7 +338,7 @@ function quyenLich(that) {
     const UPDATE = [
         ['Chép mã mới, mở dự án cũ', '<ol><li>Bấm nút xanh bên dưới. App chép mã mới rồi mở trang Google Script.</li><li>Trong danh sách, bấm vào dự án đã làm lần trước. Tên thường là <b>Untitled project</b> (Dự án không có tiêu đề). Chưa thấy khung mã thì bấm tiếp nút mở dự án ở góc trên.</li></ol>' + pic('<div class="r">My Projects</div><div class="r"><b class="k">Untitled project</b></div>')],
         ['Dán đè mã', '<ol><li>Bấm vào khung chữ ở giữa trang.</li><li>Nhấn <b>Ctrl + A</b> để chọn hết mã cũ.</li><li>Nhấn <b>Ctrl + V</b> để dán mã mới đè lên.</li><li>Nhấn <b>Ctrl + S</b> để lưu.</li></ol>'],
-        ['Cho phép ghi lịch', '<ol><li>Thanh phía trên khung mã, cạnh chữ Debug, bấm ô tên hàm rồi chọn <b>quyenLich</b>.</li><li>Bấm <b>Run</b> (Chạy).</li><li>Google hỏi quyền: bấm <b>Review permissions</b>, chọn Gmail của Sếp, bấm <b>Advanced</b>, rồi <b>Go to…</b></li><li>Đánh dấu <b>hết các ô quyền</b>, bấm <b>Continue</b> hoặc <b>Allow</b>.</li></ol><p style="margin-top:8px">Google không hỏi gì thì sang bước sau.</p>' + pic('<div class="r"><b class="k">▷ Run</b> Debug <b class="k">quyenLich ▾</b></div>')],
+        ['Cho phép', '<ol><li>Thanh phía trên khung mã, cạnh chữ Debug, bấm ô tên hàm rồi chọn <b>quyenLich</b>.</li><li>Bấm <b>Run</b> (Chạy).</li><li>Google hỏi quyền: bấm <b>Review permissions</b>, chọn Gmail của Sếp, bấm <b>Advanced</b>, rồi <b>Go to…</b></li><li>Đánh dấu <b>hết các ô quyền</b>, bấm <b>Continue</b> hoặc <b>Allow</b>.</li></ol><p style="margin-top:8px">Google không hỏi gì thì sang bước sau.</p>' + pic('<div class="r"><b class="k">▷ Run</b> Debug <b class="k">quyenLich ▾</b></div>')],
         ['Đưa mã mới vào chạy', '<ol><li>Góc trên bên phải, bấm <b>Deploy</b> (Triển khai), chọn <b>Manage deployments</b>. Đừng chọn New deployment.</li><li>Bấm hình <b>bút chì ✎</b>.</li><li>Ô <b>Version</b>, chọn <b>New version</b>.</li><li>Bấm <b>Deploy</b>. Google hỏi quyền thì cho phép như lần trước.</li></ol>' + pic('<div class="r">Manage deployments <b class="k">✎</b></div><div class="r">Version <b class="k">New version</b></div><div class="r"><b class="k btn">Deploy</b></div>')]
     ];
     const WRITE = { title: 'Cấp quyền ghi lịch', where: 'Kết nối vĩnh viễn', test: canWrite, done: () => root.ThuKySync.useLink(load()) };
@@ -292,7 +351,7 @@ function quyenLich(that) {
         const test = btn('Kiểm tra', async () => {
             const m = box.querySelector('#gl-msg'); test.disabled = true; m.className = ''; m.textContent = 'Đang kiểm tra, có thể mất vài giây…';
             try { await vi.test(l); root.ThuKyPlanner.closeSheet(); vi.done(); }
-            catch (e) { m.className = 'pl-warn'; m.textContent = e.why === 'ghi' ? 'Google vẫn chưa cho ghi lịch. Xem lại bước 3 (đánh dấu hết các ô quyền) và bước 4 (chọn New version rồi bấm Deploy).' : e.old ? 'Google vẫn đang chạy mã cũ. Xem lại bước 4: phải chọn New version rồi bấm Deploy.' : explain(e, navigator.onLine !== false); }
+            catch (e) { m.className = 'pl-warn'; m.textContent = e.why === 'ghi' ? 'Google vẫn chưa cho ghi lịch. Xem lại bước 3 (đánh dấu hết các ô quyền) và bước 4 (chọn New version rồi bấm Deploy).' : e.old ? 'Google vẫn đang chạy mã cũ. Xem lại bước 4: phải chọn New version rồi bấm Deploy.' : ['trang'].includes(e.why) || /permission|authoriz/i.test(e.why || '') ? 'Google chưa cho mã mới chạy vì thiếu quyền. Xem lại bước 3: chọn quyenLich, bấm Run, đánh dấu hết các ô quyền. Rồi làm lại bước 4.' : explain(e, navigator.onLine !== false); }
             finally { test.disabled = false; }
         }, 'p');
         const show = () => {

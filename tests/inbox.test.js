@@ -8,7 +8,7 @@ test('phím tắt: chữ nào cũng nhận đủ, sai khóa thì từ chối, l�
     assert.match(G.phimTat({}, 'x', 'b'.repeat(40)), /không đúng/); assert.equal(nhan('a').length, 1); assert.match(G.phimTat({}, '   '), /chưa nhận được chữ/); assert.match(G.get(), /GET thành POST/);
     G.phimTat({ z: '1' }, { tho: 'chữ trần, không phải JSON' }); assert.deepEqual(nhan('a').slice(1).map(x => [x.t, x.z]), [['chữ trần, không phải JSON', 1]]);
     G.phimTat({}, '2026'); assert.equal(nhan('a')[2].t, '2026'); assert.match(G.phimTat({}, 'a'.repeat(2500)), /quá dài|dài quá/); assert.equal(nhan('a')[3].t.length, 2000);
-    assert.equal(G.ask({ x: 'ban' }).ban, 3);
+    assert.equal(G.ask({ x: 'ban' }).ban, 4);
 });
 test('phím tắt: gửi dồn không đè nhau, đầy thì báo, không đụng kho đồng bộ', () => {
     const G = google(); G.ask({ x: 'ghi', v: 0, d: 'uAA' }); for (let i = 0; i < 20; i++) assert.match(G.phimTat({}, 'câu ' + i), /nhận rồi/); assert.match(G.phimTat({}, 'câu 21'), /đã đầy/);
