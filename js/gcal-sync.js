@@ -361,7 +361,17 @@
     /** Sự kiện phụ "Nhắc lại" cho việc có giờ: Google chỉ nhắc được trước hoặc đúng giờ, nên quá giờ phải là một sự kiện riêng. Gỡ khi việc xong */
     const againKey = key => key + ':again';
     function buildAgain(rec, key) {
-        const nag = R().nagAfter(settings.nagMin), time = timeFromDeadline(rec.deadline); if (!nag || !time || !rec.dueDate) return null;
+        const who = key.startsWith('delegations:'), nag = R().nagAfter(settings.nagMin), time = timeFromDeadline(rec.deadline), iso = x => { const d = new Date(x); return [`${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, `${pad2(d.getHours())}:${pad2(d.getMinutes())}`]; };
+        const own = R().repeats(who ? 'D' : 'T', rec).map(x => x.at).filter(x => x > Date.now()).sort((a, b) => a - b).slice(0, 5);
+        if (own.length) {   // Sếp hẹn nhắc lại, hoặc nhắc lặp: một sự kiện đặt ở lần cuối, các lần trước là mốc báo trước của nó
+            const last = own[own.length - 1], [d, t] = iso(last), name = isT3(rec) ? ((rec.calendarAlias || '').trim() || `Việc #${shortId(rec.id)}`) : rec.title;
+            return {
+                id: eventIdFor(againKey(key)), status: 'confirmed', transparency: 'transparent', summary: who ? `📌 Hỏi lại ${isT3(rec) ? 'việc giao' : '@' + rec.assignee}: ${name}` : `🔁 Nhắc lại: ${name}`,
+                description: `Đánh dấu xong trong Thư Ký thì nhắc này tự mất: ${appLink()}`, extendedProperties: { private: { thukyId: againKey(key), app: 'thuky' } },
+                start: { dateTime: localDateTime(d, t, 0), timeZone: TZ }, end: { dateTime: localDateTime(d, t, 15), timeZone: TZ }, reminders: popups(own.map(x => Math.round((last - x) / 60000)))
+            };
+        }
+        if (who || rec.quiet || rec.loop || !nag || !time || !rec.dueDate) return null;
         const [y, m, d] = rec.dueDate.split('-').map(Number), [hh, mm] = time.split(':').map(Number); if (new Date(y, m - 1, d, hh, mm + nag) <= new Date()) return null;
         return {
             id: eventIdFor(againKey(key)), status: 'confirmed', transparency: 'transparent',
@@ -470,11 +480,11 @@
         const from = rec.gcal?.calendarId, again = known ? rec.gcal.again : r.status === 200 && fresh ? false : undefined;
         rec.gcal = { calendarId: cid, eventId: eid, etag: r.data?.etag || '', updated: r.data?.updated || '' };
         pushed.set(key, cid);
-        if (coll === 'tasks') rec.gcal.again = await syncAgain(rec, key, base, again);
+        if (coll === 'tasks' || coll === 'delegations' && (rec.snooze || again)) rec.gcal.again = await syncAgain(rec, key, base, coll === 'tasks' ? again : !!again);
         if (from && from !== cid) await removeRemote(key, from).catch(e => { if (e.code === 401 || e.code === 0) throw e; });   // hai máy từng ghi vào hai lịch: chỉ giữ một, khỏi nhắc đôi
     }
 
-    async function removeRemote(key, cid = meta.calendarId, again = key.startsWith('tasks:')) {
+    async function removeRemote(key, cid = meta.calendarId, again = /^(?:tasks|delegations):/.test(key)) {
         if (!cid) return;
         try { for (const k of again ? [againKey(key), key] : [key]) await gapi('DELETE', `/calendars/${encodeURIComponent(cid)}/events/${eventIdFor(k)}`, null, [404, 410]); }
         catch (e) { if (cid === meta.calendarId || e.code !== 403 || e.rateLimited) throw e; }   // lịch cũ không còn quyền: bỏ qua
@@ -528,7 +538,7 @@
                     if (isPushTarget(coll, rec)) {
                         await upsert(coll, rec);
                     } else if (rec.gcal) {
-                        await removeRemote(key, rec.gcal.calendarId || undefined, coll === 'tasks' && rec.gcal.again !== false);   // hoàn thành / bỏ ngày hạn → gỡ khỏi lịch
+                        await removeRemote(key, rec.gcal.calendarId || undefined, coll === 'tasks' ? rec.gcal.again !== false : !!rec.gcal.again);   // hoàn thành / bỏ ngày hạn → gỡ khỏi lịch
                         delete rec.gcal;
                         pushed.delete(key);
                     }

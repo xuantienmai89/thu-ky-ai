@@ -29,7 +29,12 @@
     }
     const N1 = rx(`${B}(${NS})(?=\\s*(?:giờ|phút|tiếng)${E})`, 'giu'), N2 = rx(`(giờ(?: kém)?) (?:không )?(${NS})${E}`, 'giu'), N3 = rx(`${B}(ngày|tháng) (${NS})${E}`, 'giu');
     const N4 = rx(`${B}(${NS})(?= (?:ngày|hôm|tuần) nữa${E})`, 'giu'), N5 = rx(`(?<!(?:giờ|tiếng|triệu|tỷ|nghìn|ngàn|gấp) )${B}(\\d{1,2}|${NS}) rưỡi(?! (?:triệu|tỷ|nghìn|ngàn|ký|cân))${E}`, 'giu'), N6 = rx(`${B}(${NS})(?= (?:sáng|trưa|chiều|tối) (?:nay|mai)${E})`, 'giu');
+    // "đầu giờ chiều" là 13:30, "cuối giờ" là 16:45, "lát nữa" là nửa tiếng nữa
+    const OPEN_ = rx(`${B}(?:vào |lúc )?đầu giờ(?: (?:buổi )?(sáng|chiều))?( nay)?${E}(?! (?:học|mở|làm))`, 'giu'), CLOSE_ = rx(`(?<!(?:báo cáo|tổng kết|giao ban|số liệu|tin|chốt|khép|kết quỹ|quỹ) )${B}(?:vào |lúc )?(?:cuối giờ(?: (?:làm|chiều))?|cuối buổi chiều|cuối (?:ngày|chiều)(?= (?:nay|hôm|mai|thứ|nhắc)|$))( nay)?${E}`, 'giu'), SOON_ = rx(`${B}(?:một |1 )?(?:lát|tí|chút|xíu|lúc)(?: xíu)? nữa${E}`, 'giu');
+    const OFF_ = rx(`${B}(?:lúc |khi )?(?:hết giờ làm(?: việc)?|tan (?:làm|sở|ca)|đi làm về)( nay)?${E}(?=,? (?:thì |nhớ )?nhắc|$)`, 'giu');
+    const dayparts = s => s.replace(OFF_, (m, n) => '17 giờ 30' + (n ? ' hôm nay' : '')).replace(OPEN_, (m, p, n) => (/^chiều$/iu.test(p || '') ? '13 giờ 30' : '8 giờ sáng') + (n ? ' hôm nay' : '')).replace(CLOSE_, (m, n) => '16 giờ 45' + (n ? ' hôm nay' : '')).replace(SOON_, '30 phút nữa');
     function digits(s) {
+        s = dayparts(s);
         s = s.replace(rx(`${B}(ngày|${PERIOD.slice(1, -1)}) mốt${E}(?! tháng)`, 'giu'), '$1 kia');   // "ngày mốt" là ngày kia, không phải ngày 1
         const v = (m, x) => { const n = num(x); return Number.isNaN(n) ? m : String(n); };
         s = s.replace(rx(`${B}(thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy)) (${NS})(?=\\s*(?:giờ|rưỡi)${E})`, 'giu'), (m, d, x) => { const n = num(x); return n > 0 && n < 25 ? `${d} ${n}` : m; });   // "thứ hai mười giờ"
@@ -70,6 +75,7 @@
         s = s.replace(rx(`${B}(họp|gặp|hẹn|lịch) (\\d{1,3} (?:tiếng|phút)(?: rưỡi)?)(?! nữa)${E}`), '$1 trong $2');   // "họp 2 tiếng với Lan"
         cut(DUR, m => { r.dur = (m[2] === 'phút' ? +m[1] : +m[1] * 60) + (m[3] ? 30 : 0); if (r.dur < 5 || r.dur > 720) return false; });
         s = s.replace(rx(`${B}sau (\\d{1,3}) (tiếng|phút)( rưỡi)?(?! nữa)${E}`), '$1 $2$3 nữa');   // "nhắc anh sau 2 tiếng uống thuốc"
+        s = s.replace(rx(`${B}sau (\\d{1,2}|${NS}) (ngày|tuần)(?! (?:nữa|tới|này|nghỉ|làm))${E}`, 'iu'), (m, x, u) => { const n = /^\d/.test(x) ? +x : num(x); return n > 0 ? `${n} ${u} nữa` : m; });   // "xem lại sau 1 tuần"
         cut(SOON, m => { const t = mins(ctx.now) + (m[2] === 'phút' ? +m[1] : +m[1] * 60) + (m[3] ? 30 : 0); r.date = addDays(ctx.today, Math.floor(t / 1440)); r.time = hhmm(t % 1440); });
         // Sau giờ còn con số chưa hiểu ("7 giờ ba bảy", "7 giờ 24/12", "7 giờ 5 người"): không đoán, để hỏi hoặc để AI lo
         const odd = (m, t) => { const x = t.slice(m.index + m[0].length); return /^\s*(?:[/:.,-]\s*\d|tháng \d)/iu.test(x) || !m[4] && !m[6] && rx(`^\\s+(?:không )?(?:\\d|${NW}${E})`).test(x) && !/^\s+\d{1,2}\s*(?:[/-]\s*\d|tháng)/iu.test(x) || !!m[5] && !/phút|p$/iu.test(m[0]) && rx(`^\\s+(?:người|bạn|khách|anh em|chị em|suất|mâm|bàn)${E}`).test(x); };
@@ -104,7 +110,7 @@
             if (r.part === 'đêm' || a.p === 'đêm') if (t < 300 && r.date === ctx.today) r.date = addDays(r.date, 1);   // 12 giờ đêm nay = 0 giờ ngày mai
         }
         if (VAGUE.test(s)) r.bad = true;
-        r.rest = s.replace(rx(`${B}(?:vào|lúc|hồi|khoảng|tầm|${NOHAN}hạn|trước|từ|(?<!\\d )ngày)$`), '').replace(/ǀ/g, ' ').trim();
+        r.rest = s.replace(rx(`${B}(?:vào|lúc|hồi|khoảng|tầm|${NOHAN}hạn|trước|từ|(?<!(?:\\d|cuối|hàng|hằng|mỗi|trong|cả|theo|đầu|nửa) )ngày)$`), '').replace(/ǀ/g, ' ').trim();
         return r;
     }
     const PART = { sáng: '09:00', trưa: '12:00', chiều: '14:00', tối: '20:00', đêm: '22:00' };
@@ -270,7 +276,12 @@
         if (/^Mai (?=\d|\p{Ll})/u.test(raw) && !(ctx.people || []).some(p => /(?:^| )mai$/iu.test(p))) raw = 'm' + raw.slice(1);   // bàn phím tự viết hoa đầu câu; danh bạ có người tên Mai thì để AI lo
         const q = question(raw, ctx); if (q) return q;
         if (ASKING.test(raw)) return null;
+        const pre = raw.match(rx(`^(?:báo|nhắc|gọi)(?: cho)? (?:anh|tôi|mình|sếp) trước ((?:cuộc |buổi |lịch )?(?:họp|gặp|hẹn|giao ban)${E}.*?) (\\d{1,3} (?:phút|tiếng))$`)); if (pre) raw = `nhắc anh trước ${pre[2]} ${pre[1]}`;   // "báo anh trước cuộc họp với Minh 30 phút"
         const pr = pickRemind(raw), pw = pr && withRemind(pr, ctx); if (pw !== undefined && pr) return pw;
+        raw = raw.replace(rx(`^(?:nhớ|hãy|nhờ em) (?=nhắc (?:anh|tôi|mình|sếp)${E})`), '');
+        let m = raw.match(rx(`^(.+?),? (?:nhớ |hãy |thì )?nhắc (?:anh|tôi|mình|sếp) (.+)$`)); const ev = m && every(m[1], ctx); if (ev && !ev.rest) raw = `nhắc anh ${m[2]} ${m[1]}`;   // "mỗi thứ hai nhắc anh gửi báo cáo tuần"
+        m = raw.match(rx(`^((?:cuộc |buổi |lịch )?(?:họp|gặp|hẹn|giao ban)${E}.*?) (dời|lùi|đẩy|hoãn|chuyển|đổi) ((?:sang|qua|đến|tới|vào|lên|xuống|thêm|lại|\\d).*)$`)); if (m && !rx(`${B}(?:thì|bị|được|đã|vừa|nếu|khi|có|phải|nên)$`).test(m[1])) raw = `${m[2]} ${m[1]} ${m[3]}`;   // "cuộc họp với Minh lùi 1 tiếng"
+        m = raw.match(rx(`^((?:ngày )?mai|(?:sáng|trưa|chiều|tối) (?:nay|mai)|hôm nay),? nhớ (?!(?:nhắc|là|rằng|ra|lại|không|gì|hết|mãi|nhà|quá|quê|em|con)${E})(.+)$`)); if (m) raw = `nhắc anh ${m[2]} ${m[1]}`;   // "ngày mai nhớ hỏi Lan báo cáo"
         if (MANY.test(raw)) return null;
         const cmd = command(raw, ctx), r = cmd || !/(?:cho|giúp|hộ) (?:anh|tôi|mình|sếp)(?!\p{L})/iu.test(nfc(text)) && bare(raw, ctx) || null, part = r && r.do !== 'all' && (r.act ? r.act.title : r.q);
         return part && DANGLE.test(part) || r?.do === 'edit' && / (?:và|rồi) /iu.test(r.q) ? null : r;
@@ -293,7 +304,9 @@
         }
         const due = monthEnd(raw, ctx), dw = when(due, ctx);   // "cuối tháng nộp báo cáo": mở đầu bằng ngày, rồi tới việc phải làm
         if (!dw.bad && dw.date && !dw.dur && DUTY.test(dw.rest) && !TOLD.test(dw.rest) && !due.toLowerCase().startsWith(dw.rest.toLowerCase().split(' ').slice(0, 2).join(' '))) { const r = command('nhắc anh ' + raw, ctx); return r?.do === 'add' ? { ...r, bare: true } : null; }
-        if ((m = raw.match(rx(`^(.+?),? (nhắc (?:anh|tôi|mình|sếp) .+)$`))) && !raw.match(R_TASK)) { const w = when(m[1], ctx); return !w.bad && !w.rest && (w.date || w.time) ? command(`${m[2]} ${m[1]}`, ctx) : null; }
+        if ((m = raw.match(rx(`^(.+?),? (nhắc (?:anh|tôi|mình|sếp) .+)$`))) && !raw.match(R_TASK)) {
+            const p = m[1].match(rx(`^(?:buổi )?(sáng|trưa|chiều|tối)$`)), pt = p && p[1].toLowerCase(); if (p) m[1] = pt === 'sáng' ? 'sáng mai' : PART[pt] > ctx.now ? pt + ' nay' : m[1];   // "trưa nhắc anh gọi Lan"
+            const w = when(m[1], ctx); return !w.bad && !w.rest && (w.date || w.time) ? command(`${m[2]} ${m[1]}`, ctx) : null; }
         if ((m = raw.match(rx(`^(?:(.+?) )?(?:(?:anh|tôi|mình) )?(?:phải )?nhớ (?:phải )?(${VERB}${E}.+)$`)))) {
             const a = m[1] ? when(m[1], ctx) : null, t = `${m[2]}${m[1] ? ' ' + m[1] : ''}`, w = when(t, ctx); return !w.bad && (w.date || w.time) && !(a && a.rest) ? command('nhắc anh ' + t, ctx) : null;
         }

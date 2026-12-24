@@ -57,7 +57,7 @@
             if (!wrong && h >= 330 && e.date === tm && !String(e.location || '').trim() && / (?:gap|hen|an|ca phe|cafe|tiec|tiep) /.test(f)) put('place', 1, id(e), `Ngày mai ${e.time} ${evName(e)} chưa ghi địa điểm.`, [e.id]);
             const n = ev[i + 1]; if (!n || n.date !== e.date || !near) return;
             const free = mins(n.time) - h - (e.duration || 60), a = fold(e.location), b = fold(n.location);
-            if (free < 0) put('clash', 3, id(e) + '|' + id(n), `Trùng giờ ${day(e.date)}: ${e.time} ${evName(e)} và ${n.time} ${evName(n)}.`, [n.id, e.id]);
+            if (e.work && n.work) return; if (free < 0) put('clash', 3, id(e) + '|' + id(n), `Trùng giờ ${day(e.date)}: ${e.time} ${evName(e)} và ${n.time} ${evName(n)}.`, [n.id, e.id]);
             else if (free < 30 && a && b && a !== b && !ONLINE.test(a) && !ONLINE.test(b)) put('gap', 2, id(e) + '|' + id(n), `${day(e.date).replace(/^./, c => c.toUpperCase())}: ${evName(e)} xong thì ${free ? `chỉ còn ${free} phút` : 'phải có mặt ngay'} để tới ${evName(n)}${n.isConfidential ? '' : ` ở ${cut(n.location)}`}. Sợ không kịp.`, [n.id, e.id]);
         });
         const l = P().dayLoad(events, tasks, tm); if (l.over) put('load', 2, tm, `Ngày mai khoảng ${Math.round((l.meet + l.work) / 60)} tiếng họp và việc, hơi quá sức.`, []);
@@ -177,7 +177,7 @@
             const b = O().briefNow(), top = l.filter(x => x.level > 1).slice(0, 2); mark(top, z => { z.morning = todayISO; });
             return post([b.text, ...top.map(x => '👀 ' + x.text)].join('\n'), { ask: b.ask || ask(top) });
         }
-        const at = mins(hm), next = !muted('meeting') && meetings().find(e => e.date === todayISO && mins(e.time) > at && mins(e.time) - at <= 30 && !s.told[`meet|${e.id}|${e.date}|${e.time}`]);
+        const at = mins(hm), next = !muted('meeting') && meetings().find(e => !e.work && e.date === todayISO && mins(e.time) > at && mins(e.time) - at <= 30 && !s.told[`meet|${e.id}|${e.date}|${e.time}`]);
         if (next) {
             const m = O().meetingBrief(next, { events: meetings(), tasks, delegations, notes, contacts, date: todayISO }); put(z => { z.told[`meet|${next.id}|${next.date}|${next.time}`] = Date.now(); });
             if (!m.empty) return post(`Còn ${mins(next.time) - at} phút nữa là họp, em chuẩn bị sẵn:\n${O().meetingText(next, m, todayISO)}`, { ask: { voice: true, say: '', options: [{ label: 'Mở phiếu chuẩn bị', run: () => O().prep(next) }] } });

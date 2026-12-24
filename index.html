@@ -1112,7 +1112,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.6</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v8.7</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1771,7 +1771,7 @@
             else if (h >= 18) greet = `Chào buổi tối ${settings.userTitle}! Đừng quên tổng kết ngày làm việc.`;
             document.getElementById('greeting-text').textContent = greet;
             updateNextMeetingCountdown();
-            checkMeetingReminders();
+            checkMeetingReminders(); ThuKyNudge.beat();
         }
 
         function updateDashboardStats() {
@@ -1924,7 +1924,7 @@
             setTaskStatus(id, order[(order.indexOf(t.status) + 1) % order.length]);
         }
 
-        function deleteTask(id) { removeWithUndo(() => tasks, id, 'Đã xóa công việc.', renderTasks); }
+        function deleteTask(id) { if (!events.some(e => e.work === id && e.date >= todayISO)) return removeWithUndo(() => tasks, id, 'Đã xóa công việc.', renderTasks); const r = ThuKyCommands.transact(() => { tasks.splice(tasks.findIndex(t => t.id === id), 1); ThuKySched.free(id); return []; }); showToast('Đã xóa công việc và chỗ đã giữ trong lịch.', 'info', { label: 'Hoàn tác', fn: () => ThuKyCommands.undo(r.txId) }); }
 
         function toggleTaskExpand(id) {
             if (expandedTasks.has(id)) expandedTasks.delete(id); else expandedTasks.add(id);
@@ -2737,6 +2737,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             if (!title || !date || !time && !allDay) return;
             if (allDay && to && to < date) return showToast('Ngày kết thúc đang trước ngày bắt đầu.', 'error');
             addEventItem(allDay ? { title, date, to, location, allDay } : { title, date, time, location, duration });
+            const moved = ThuKySched.giveWay(); if (moved.length) { sortEvents(); saveAllData(); renderSchedule(); moved.forEach(x => showToast(x.replace(/^\S+ /, ''), 'info')); }
             document.getElementById('event-allday-input').checked = false; document.getElementById('event-to-input').value = ''; toggleAllDayForm();
             document.getElementById('event-title-input').value = '';
             document.getElementById('event-location-input').value = '';
@@ -2819,10 +2820,11 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
 
         // Nhắc giờ khi app đang mở (js/remind.js): thông báo trong app, trong màn hình trò chuyện, và thông báo hệ thống nếu được cấp quyền
         function checkMeetingReminders() {
-            const list = ThuKyRemind.due({ events: meetings(), tasks, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: ThuKyRemind.nagAfter(settings.nagMin) });
+            const list = ThuKyRemind.due({ events: meetings(), tasks, delegations, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: ThuKyRemind.nagAfter(settings.nagMin) });
             list.filter(x => !notifiedEventIds.has(x.key)).forEach(x => {
                 notifiedEventIds.add(x.key);
-                showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : x.nag ? { label: 'Đã xong', fn: () => setTaskStatus(x.rec.id, 'done') } : null);
+                showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? x.rec.work ? null : x.now ? { label: 'Ghi nhanh', fn: () => ThuKyMinutes.desk(x.rec) } : { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : x.nag && x.kind === 'T' ? { label: 'Đã xong', fn: () => setTaskStatus(x.rec.id, 'done') } : null);
+                ThuKyNudge.fired(x);
                 ThuKyVoice.remind(x.text);
                 if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
                 if (settings.meetingNotify) ThuKyRemind.notify('Orion nhắc Sếp', x.text, x.key);
@@ -3828,6 +3830,7 @@ Quy đổi mốc tương đối theo lịch 8 ngày ở trên ("sáng mai" = 09:
 Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, được dùng markdown (**đậm**, gạch đầu dòng). Nếu đã tạo action thì xác nhận lại ngắn gọn ngày giờ đã hiểu.${askKho ? `
 TRA KHO: máy của ${settings.userTitle} có kho tài liệu riêng mà bạn không thấy. Nếu câu mới nhất hỏi về quy định, sản phẩm, thủ tục, hướng dẫn hay kiến thức, điền librarySearch = 3 đến 5 cụm ngắn (2 đến 6 chữ) mà VĂN BẢN CHÍNH THỨC hay dùng cho đúng ý đó, cụm sát nhất đứng trước (ví dụ hỏi "bảo lãnh thì phải để lại bao nhiêu tiền" thì điền "tỷ lệ ký quỹ bảo lãnh", "mức ký quỹ tối thiểu", "ký quỹ"). Vẫn trả lời ở reply như thường, đừng nhắc tới kho.` : ''}${webOn ? `
 TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực hoặc mới hơn hiểu biết của bạn (thời tiết, tin tức, giá vàng, tỷ giá, lãi suất, giá cổ phiếu/VN-Index, kết quả thể thao, giờ mở cửa, sự kiện gần đây, văn bản pháp luật mới, thông tin doanh nghiệp/người cụ thể...) thì điền webSearch = câu truy vấn Google ngắn gọn (tiếng Việt, kèm địa điểm "${place}" nếu hỏi thời tiết mà không nêu nơi, kèm ngày nếu cần) và để reply = "Em đang tra cứu...". KHÔNG được bịa số liệu thời gian thực. Câu hỏi không cần tra cứu thì để webSearch rỗng.` : ''}
+${ThuKyCommands.toolText()}
 THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng, có nên mang áo mưa/áo ấm... thì điền weatherPlace = tên địa điểm (không nêu nơi thì dùng "${place}"), để webSearch rỗng, reply = "Em đang xem thời tiết...". Câu khác để weatherPlace rỗng.${talking ? `
 ĐANG TRÒ CHUYỆN BẰNG GIỌNG NÓI: reply sẽ được đọc thành tiếng. Nói như một người thư ký thân tín đang ngồi cạnh: tự nhiên, ấm áp, 1–4 câu ngắn, KHÔNG markdown, KHÔNG gạch đầu dòng, không đọc đường link. Biết hưởng ứng, góp ý thẳng thắn khi thấy chưa ổn, thi thoảng hỏi lại một câu để hiểu thêm, không nịnh. Câu nói nhận bằng giọng nên có thể sai chữ: tự hiểu theo ngữ cảnh, chỗ nào quan trọng mà mơ hồ thì hỏi lại. Câu hỏi cần giải thích dài thì nói ý chính trước rồi hỏi có muốn nghe kỹ hơn không.` : ''}`;
 
@@ -3848,6 +3851,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                 webSearch: { type: "STRING" },
                                 ...(askKho ? { librarySearch: { type: "ARRAY", items: { type: "STRING" } } } : {}),
                                 weatherPlace: { type: "STRING" },
+                                tool: { type: "OBJECT", properties: { do: { type: "STRING", enum: ThuKyCommands.TOOLS }, from: { type: "STRING", description: "YYYY-MM-DD" }, to: { type: "STRING", description: "YYYY-MM-DD" }, part: { type: "STRING", enum: ["sáng", "trưa", "chiều", "tối"] }, minutes: { type: "INTEGER" }, count: { type: "INTEGER" }, time: { type: "STRING" }, newDate: { type: "STRING" }, title: { type: "STRING" }, who: { type: "STRING" } }, required: ["do"] },
                                 remember: { type: "ARRAY", items: { type: "OBJECT", properties: { text: { type: "STRING" }, kind: { type: "STRING", enum: ["pref", "person", "invest", "fact", "lesson"] } }, required: ["text"] } },
                                 forget: { type: "ARRAY", items: { type: "STRING" } },
                                 actions: {
@@ -3897,6 +3901,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                 if (opt.replay) showUser(); else ThuKyOutbox.forget(userText);
                 const done = ThuKyCommands.apply(parsed.actions, promptText, { allowEdits: !currentImg, chat: true, fill: !opt.replay && !currentImg, reply: parsed.reply });
                 const badges = [...done.badges, ...applyMemoryOps(parsed)];
+                if (!done.say && !badges.length && !currentImg && ThuKyCommands.tool(parsed.tool)) { if (settings.autoSpeak && !talking) speakText(chatHistory.at(-1).text); return true; }
                 if (!done.say && !badges.length && !parsed.webSearch && !parsed.weatherPlace && ThuKyCommands.emptyClaim(parsed.reply, promptText)) done.say = `Dạ em chưa ghi hay đổi được gì từ câu này ạ. ${settings.userTitle} nói lại giúp em, có tên, ngày và giờ nhé.`;
                 if (!done.say && !parsed.webSearch && !parsed.weatherPlace) done.say = ThuKyCommands.truth(parsed.reply, { ...done, badges }, promptText);
                 if (done.say) {   // có mục chưa làm được hoặc cần chọn → nói đúng sự thật, bỏ lời hứa của AI
@@ -5531,19 +5536,22 @@ ${pending || 'Trống'}
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
     <script src="js/glink.js?v=43674316"></script>
     <script src="js/daycal.js?v=d3998194"></script>
-    <script src="js/gcal-sync.js?v=a50ba5f8"></script>
+    <script src="js/gcal-sync.js?v=e8a787f0"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
-    <script src="js/remind.js?v=23a03928"></script>
+    <script src="js/remind.js?v=55627ccd"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
     <script src="js/voice.js?v=cc2d47f3"></script>
-    <script src="js/local.js?v=7034c887"></script>
-    <script src="js/commands.js?v=52ddc571"></script>
+    <script src="js/local.js?v=1a32b415"></script>
+    <script src="js/commands.js?v=44abaef3"></script>
+    <script src="js/nudge.js?v=37f7ae0a"></script>
     <script src="js/vault.js?v=8c357f6d"></script>
-    <script src="js/planner.js?v=309616f1"></script>
-    <script src="js/office.js?v=b1544973"></script>
-    <script src="js/scout.js?v=c9067d3f"></script>
-    <script src="js/meet.js?v=221fd7d1"></script>
+    <script src="js/planner.js?v=e6efa5d4"></script>
+    <script src="js/sched.js?v=17cee1f8"></script>
+    <script src="js/office.js?v=f4225d80"></script>
+    <script src="js/scout.js?v=41b4b259"></script>
+    <script src="js/meet.js?v=fe8e46e8"></script>
+    <script src="js/minutes.js?v=02f1e9c0"></script>
     <script src="js/know.js?v=4c07f167"></script>
     <script src="js/doctalk.js?v=5f9fbad1"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
@@ -5553,7 +5561,7 @@ ${pending || 'Trống'}
     <script src="js/update.js?v=d5d77974"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf js/vendor/pdf-4.10.38.min.js js/vendor/pdf-4.10.38.worker.min.js">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyKnow.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
+        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKySched.init(); ThuKyMinutes.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyKnow.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
     </script>
 
     <!-- ===================================================================== -->

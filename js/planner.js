@@ -34,9 +34,9 @@
     }
     /** Tổng phút họp (không cộng trùng) và phút việc ước tính. */
     function dayLoad(events, tasks, date) {
-        const iv = events.filter(e => e.date === date && e.time).map(e => [mins(e.time), mins(e.time) + (e.duration || 60)]).sort((a, b) => a[0] - b[0]);
+        const own = events.filter(e => e.date === date && e.time && e.work), iv = events.filter(e => e.date === date && e.time && !e.work).map(e => [mins(e.time), mins(e.time) + (e.duration || 60)]).sort((a, b) => a[0] - b[0]);   // ô làm việc tính vào phần việc
         let meet = 0, end = -1; iv.forEach(([a, b]) => { if (b > end) { meet += b - Math.max(a, end); end = b; } });
-        const due = tasks.filter(t => t.status !== 'done' && t.dueDate === date), work = due.reduce((s, t) => s + (t.minutes || 30), 0);
+        const due = tasks.filter(t => t.status !== 'done' && t.dueDate === date), work = due.filter(t => !events.some(e => e.work === t.id)).reduce((s, t) => s + (t.minutes || 30), own.reduce((s, e) => s + (e.duration || 60), 0));
         return { meet, work, due, over: meet + work > 480 || meet > 300 };
     }
     /** Xếp từng việc vào khoảng trống; chỉ là đề xuất. */
@@ -63,13 +63,14 @@
     /** Mã của kỳ sau tính từ mã gốc và ngày: hai máy cùng sinh thì ra một mục, không bị đôi */
     const nextId = (base, day, list, kind) => { const id = `${base.replace(/_r\d{8}$/, '')}_r${day.replace(/-/g, '')}`; return list.some(x => x.id === id) ? uid(kind) : id; };
     function onTaskDone(t) {
+        root.ThuKySched.free(t.id);   // các ô làm việc còn lại của việc này hết cần
         if (!t.repeat || !t.dueDate || (t.nextId && tasks.some(x => x.id === t.nextId))) return null;
         const anchor = t.repeatDay || +t.dueDate.slice(8);
         let due = nextDate(t.dueDate, t.repeat, anchor), guard = 0;
         while (due && due <= todayISO && guard++ < 800) due = nextDate(due, t.repeat, anchor);   // bỏ qua các kỳ đã lỡ
         if (!due) return null;
         const n = { ...JSON.parse(JSON.stringify(t)), id: nextId(t.id, due, tasks, 't'), status: 'todo', dueDate: due, repeatDay: anchor, rescheduleCount: 0, completedAt: '', createdAt: new Date().toISOString(), subtasks: (t.subtasks || []).map(s => ({ ...s, done: false })) };
-        ['gcal', 'gcalPending', 'gcalError', 'nextId', 'modifiedAt', 'sourceId'].forEach(k => delete n[k]);
+        ['gcal', 'gcalPending', 'gcalError', 'nextId', 'modifiedAt', 'sourceId', 'snooze', 'quiet'].forEach(k => delete n[k]);
         t.nextId = n.id; tasks.unshift(n);
         return n;
     }
@@ -208,7 +209,7 @@
         if (!s.length) return showToast(list.length ? 'Hôm nay không còn khoảng trống đủ dài trong giờ làm.' : 'Đã chốt kế hoạch.', 'info');
         const box = sheet('Gợi ý giờ làm'); box.insertAdjacentHTML('beforeend', '<p>Em tính mỗi việc 30 phút, quanh lịch họp. Bỏ chọn cái Sếp không muốn.</p>');
         const on = new Set(s); s.forEach(x => { const c = document.createElement('input'); c.type = 'checkbox'; c.checked = true; c.setAttribute('aria-label', x.task.title); c.onchange = () => c.checked ? on.add(x) : on.delete(x); row(box, x.task.title, `${x.time}, ${x.minutes} phút`).prepend(c); });
-        acts(box, btn('Đặt vào lịch', () => { closeSheet(); if (on.size) change(() => [...on].map(x => { events.push({ id: uid('e'), title: 'Làm: ' + x.task.title, date: todayISO, time: x.time, duration: x.minutes, location: '', isConfidential: !!x.task.isConfidential }); return `📅 ${x.time} Làm: "${x.task.title}"`; }), 'Dạ em đã giữ chỗ trong lịch.'); }, 'p'), btn('Không cần', closeSheet));
+        acts(box, btn('Đặt vào lịch', () => { closeSheet(); if (on.size) change(() => [...on].map(x => { events.push({ id: uid('e'), title: 'Làm: ' + x.task.title, date: todayISO, time: x.time, duration: x.minutes, location: '', isConfidential: !!x.task.isConfidential, work: x.task.id }); return `📅 ${x.time} Làm: "${x.task.title}"`; }), 'Dạ em đã giữ chỗ trong lịch.'); }, 'p'), btn('Không cần', closeSheet));
     }
 
     // ---------- Khép ngày ----------
@@ -317,37 +318,40 @@
 
     // ---------- Biên bản đọc bằng giọng ----------
     function minutes(ev) {
-        ThuKyVoice.end(); if (!ev?.title) ev = meetings().find(e => e.date === todayISO && mins(e.time) <= mins(nowHM()) && mins(e.time) + (e.duration || 60) + 60 > mins(nowHM()));
+        ThuKyVoice.end(); if (!ev?.title) ev = meetings().find(e => !e.work && e.date === todayISO && mins(e.time) <= mins(nowHM()) && mins(e.time) + (e.duration || 60) + 60 > mins(nowHM()));
         const box = sheet('Đọc biên bản'); box.insertAdjacentHTML('beforeend', `<input id="pl-mt" aria-label="Tên cuộc họp" value="${esc(ev ? ev.title : 'Biên bản ' + nowLabel())}"><p style="margin:8px 0">Đọc các ý chính sau cuộc họp. Lời Sếp đọc luôn được giữ nguyên văn. Có thể gõ sửa trực tiếp.</p><textarea rows="9" aria-label="Nội dung"></textarea><div class="pl-live" aria-live="polite"></div>`);
         const ta = box.querySelector('textarea'), live = box.querySelector('.pl-live'), title = () => box.querySelector('#pl-mt').value.trim() || 'Biên bản';
         const met = t => ({ title: t, date: ev?.date || todayISO, ...(ev?.id ? { eventId: ev.id } : {}), ...(ev?.seriesId ? { seriesId: ev.seriesId } : {}) });
         const add = t => { ta.value = (ta.value.trim() + '\n' + t.charAt(0).toUpperCase() + t.slice(1)).trim(); ta.scrollTop = 1e6; };
         const micB = btn('⏸ Dừng nghe', () => micB.dataset.on ? L.stop() : L.resume());
         let doing = false;   // đang chờ nghe nốt câu cuối: bấm lần nữa hoặc đóng khung thì không lưu hai lần
-        const raw = async () => { if (doing) return; doing = true; L.stop(); await sleep(1700); doing = false; if (!box.isConnected) return; if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.needsConfirmSpoken(title() + ' ' + text), t = title(); box.dataset.ok = 1; delete settings.minutesDraft; closeSheet(); change(() => { notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, meeting: met(t), updatedAt: nowLabel() }); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
+        const raw = async () => { if (doing) return; doing = true; L.stop(); await sleep(1700); doing = false; if (!box.isConnected) return; if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.needsConfirmSpoken(title() + ' ' + text), t = title(); box.dataset.ok = 1; delete settings.minutesDraft; closeSheet(); change(() => { const absorb = root.ThuKyMinutes?.absorb; notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, meeting: met(t), updatedAt: nowLabel() }); absorb?.(notes[0]); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
         const ai = async force => {
             if (doing) return; doing = true; L.stop(); await sleep(1700); doing = false; if (!box.isConnected) return; const text = ta.value.trim(), t = title(); if (!text) return showToast('Chưa có nội dung.', 'info');
             if (force !== true && askFirst() && Core.needsConfirmSpoken(t + ' ' + text)) return showToast('Biên bản có vẻ chứa dữ liệu khách hàng. Nên chọn "Lưu nguyên văn". Vẫn gửi cho AI?', 'error', { label: 'Vẫn gửi', fn: () => ai(true) });
             live.textContent = 'Em đang viết biên bản…'; doing = true;
             try {
-                const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}.\nViết biên bản họp "${t}" từ lời đọc sau (nhận bằng giọng, có thể sai chữ). Gồm các phần có nội dung: Kết luận, Nội dung chính, Vấn đề còn mở. CHỈ dùng thông tin trong lời đọc, không thêm. Chỗ không chắc ghi [?].\nitems: các việc cần làm. Có người làm rõ ràng thì type="delegation" và assignee; việc của người đọc thì type="task", nếu người đọc hứa với ai thì thêm promisedTo = tên người đó. date YYYY-MM-DD chỉ khi được nói tới.\nLỜI ĐỌC:\n${text}` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { minutes: { type: 'STRING' }, items: ITEM_SCHEMA }, required: ['minutes', 'items'] } } });
+                const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}.\nViết biên bản họp "${t}" từ lời đọc sau (nhận bằng giọng, có thể sai chữ). Gồm các phần có nội dung: Kết luận, Nội dung chính, Vấn đề còn mở. CHỈ dùng thông tin trong lời đọc, không thêm. Chỗ không chắc ghi [?].\nitems: các việc cần làm. Có người làm rõ ràng thì type="delegation" và assignee; việc của người đọc thì type="task", nếu người đọc hứa với ai thì thêm promisedTo = tên người đó. date YYYY-MM-DD chỉ khi được nói tới.\n${root.ThuKyMinutes?.context(met(t)) || ''}LỜI ĐỌC:\n${text}` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { minutes: { type: 'STRING' }, items: ITEM_SCHEMA }, required: ['minutes', 'items'] } } });
                 const p = safeParseJSON(getAIText(res)); if (!p?.minutes) throw new Error('empty'); if (!box.isConnected) return;   // Sếp đã đóng khung: bản nháp vẫn còn
                 review(t, text, p.minutes, (Array.isArray(p.items) ? p.items : []).filter(x => x && x.title), met(t));
-            } catch (e) { doing = false; live.textContent = 'AI chưa trả lời. Nội dung vẫn còn nguyên, Sếp có thể lưu nguyên văn.'; }
+            } catch (e) { doing = false; live.textContent = 'AI chưa trả lời. Nội dung vẫn còn nguyên. Sếp bấm "Chia mục trên máy", em lập biên bản không cần AI.'; }
         };
-        acts(box, btn('Viết biên bản', () => ai(), 'p'), btn('Lưu nguyên văn', raw), micB);
+        const own = async () => { if (doing) return; doing = true; L.stop(); await sleep(1700); doing = false; if (!box.isConnected) return; const text = ta.value.trim(), t = title(); if (!text) return showToast('Chưa có nội dung.', 'info'); root.ThuKyMinutes.local(t, text, met(t)); };
+        acts(box, btn('Viết biên bản', () => ai(), 'p'), btn('Chia mục trên máy', own), btn('Lưu nguyên văn', raw), micB);
+        const jots = root.ThuKyMinutes?.jotText(ev); if (jots) ta.value = jots;
         const L = longListen({ silenceMs: 4000, onLive: t => { live.textContent = t; }, onPiece: t => { live.textContent = ''; if (DONE_RE.test(t.trim())) return L.stop(); add(t); }, onState: s => { micB.dataset.on = s === 'on' ? '1' : ''; micB.textContent = s === 'on' ? '⏸ Dừng nghe' : '🎙 Đọc tiếp'; if (s === 'on') live.textContent = 'Em đang nghe…'; } });
         sheetClose = () => { L.kill(); const left = ta.value.trim(); if (left && !box.dataset.ok) { settings.minutesDraft = { title: title(), text: left, at: Date.now() }; saveAllData(); } };
-        const dr = settings.minutesDraft; if (dr && Date.now() - dr.at < 864e5) { ta.value = dr.text; box.querySelector('#pl-mt').value = dr.title; showToast('Em mở lại bản nháp chưa lưu lúc trước.', 'info'); }
+        const dr = settings.minutesDraft; if (dr && Date.now() - dr.at < 864e5 && !(jots && dr.title !== ev?.title)) { ta.value = jots && !dr.text.includes(jots.split('\n')[0]) ? `${jots}\n${dr.text}` : dr.text; box.querySelector('#pl-mt').value = dr.title; showToast('Em mở lại bản nháp chưa lưu lúc trước.', 'info'); }
     }
-    function review(title, raw, text, items, meeting) {
+    /** secret: biên bản lập trên máy từ lời có dữ liệu nhạy cảm thì đánh dấu Mật */
+    function review(title, raw, text, items, meeting, { secret = false } = {}) {
         const box = sheet('Xem lại biên bản'); box.insertAdjacentHTML('beforeend', `<b>${esc(title)}</b><textarea rows="10" aria-label="Biên bản">${esc(text)}</textarea>`); const ta = box.querySelector('textarea'), host = document.createElement('div'); head(box, 'Việc cần làm'); box.appendChild(host);
         const draw = () => drawItems(host, items, draw); draw();   // bản nháp lời đọc còn giữ tới khi lưu xong
         acts(box, btn('Lưu biên bản và việc', () => {
             delete settings.minutesDraft;
-            const note = { id: uid('n'), title, tags: 'Biên bản', content: ta.value.trim(), originalContent: raw, pinned: false, isConfidential: false, meeting, updatedAt: nowLabel() };
-            const r = ThuKyCommands.apply(itemsToActions(items, note.id), title, { before: () => { notes.unshift(note); return [`📝 Đã lưu biên bản "${title}", giữ cả bản gốc`]; } });
-            box.dataset.ok = 1; sheetClose = null; closeSheet(); appendChatMessage('ai', 'Dạ em đã lưu biên bản ạ.', r.badges, true, null, { txId: r.txId, local: true }); renderCard();
+            const note = { id: uid('n'), title, tags: 'Biên bản', content: ta.value.trim(), originalContent: raw, pinned: false, isConfidential: secret, meeting, updatedAt: nowLabel() };
+            const r = ThuKyCommands.apply(itemsToActions(items, note.id), title, { before: () => { notes.unshift(note); root.ThuKyMinutes?.absorb(note); return [`📝 Đã lưu biên bản "${title}", giữ cả bản gốc${secret ? ' (Mật)' : ''}`]; } });
+            box.dataset.ok = 1; sheetClose = null; closeSheet(); appendChatMessage('ai', 'Dạ em đã lưu biên bản ạ.', r.badges, true, null, { txId: r.txId, local: true, tools: root.ThuKyMinutes?.after(note.id) }); renderCard();
         }, 'p'), btn('Bỏ', () => { settings.minutesDraft = { title, text: raw, at: Date.now() }; saveAllData(); closeSheet(); }));
     }
 
@@ -369,5 +373,5 @@
         return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`, w && `${w} lịch nên xem lại`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
     }
     function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }
-    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handOver, inSeries, dropSeries, cut, handleLocal, digest, chaseText, closeSheet, ui: { drawItems, save, ITEM_SCHEMA, onClose: f => { sheetClose = f; }, sheet, btn, acts, head, row, change, done, findPerson, related } };
+    root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, review, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handOver, inSeries, dropSeries, cut, handleLocal, digest, chaseText, closeSheet, ui: { drawItems, save, ITEM_SCHEMA, onClose: f => { sheetClose = f; }, sheet, btn, acts, head, row, change, done, findPerson, related } };
 })(typeof window !== 'undefined' ? window : globalThis);
