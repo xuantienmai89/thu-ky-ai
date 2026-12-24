@@ -4,6 +4,17 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.4
+- **📚 Kho tri thức trên máy** (`js/know.js`): nạp file Word (.docx), PDF có chữ, .txt hoặc dán chữ, rồi hỏi như bình thường. Khớp rõ thì app hiện **nguyên văn** đoạn đó, kèm tên tài liệu, số trang và ngày văn bản, không cần mạng, không gọi AI. Chưa chắc thì đưa đoạn gần nhất kèm nút **Hỏi AI**. Không khớp thì AI trả lời như trước; nếu kho có đoạn dính tới thì dưới câu trả lời có thêm nút mở đoạn đó.
+- Nói "tra trong kho…" để chỉ tìm trong kho, kể cả ghi chú và biên bản trong Sổ tay (trừ mục Mật). Nói "Điều 12 nói gì" để tìm thẳng theo số điều. Mất mạng thì app tự tra cả kho lẫn Sổ tay.
+- **Làm giàu hằng ngày**: "nhớ giúp anh…" ghi ngay trên máy, trước đây phải chờ AI; "lưu vào kho: …"; "lưu câu này vào kho" cất câu trả lời vừa rồi, sau này lấy ra có ghi "chưa kiểm chứng".
+- Nạp lại tài liệu cùng tên thì bản mới thay bản cũ, có nút **Giữ cả bản cũ**. Ngày văn bản tự đọc từ dòng "ngày … tháng … năm …", sửa được.
+- **Nội dung kho không gửi cho AI**, không đi theo các câu hỏi sau, không đọc bằng giọng Gemini, không đồng bộ sang máy kia. Có trong bản sao lưu; Xóa dữ liệu thì xóa cả kho.
+- Tìm theo chữ nên hỏi khác từ quá xa thì có thể không thấy. Đo trên 1.190 câu hỏi tiếng Việt của bộ XQuAD: 75% trả lời ngay từ kho và 98% số đó đúng đoạn; 1,5% câu ngoài kho bị nhận nhầm.
+- Chưa đọc được: PDF chụp ảnh, file .doc đời cũ, phông chữ kiểu cũ (TCVN3, VNI). App báo rõ từng file. Sức chứa khoảng 2.500 trang.
+- Đọc PDF bằng [PDF.js](https://github.com/mozilla/pdf.js) 4.10.38 (Apache 2.0) đặt sẵn trong `js/vendor/`, chỉ nạp khi cần.
+- Thông báo có nút bấm nay nằm trên khung đang mở, trước đây bị khung che nên không bấm được.
+
 ## Có gì mới ở v8.3
 Bản rà soát chuyên sâu lần hai, chỉ sửa lỗi:
 - **Không mất chữ Sếp đã gõ hoặc đã nói**: ghi chú, việc bị xóa (ở máy này hoặc máy kia) đúng lúc đang sửa thì lưu thành mục mới, trước đây báo "Đã lưu" mà không lưu gì. Khung Xả việc và Đọc biên bản (`js/planner.js`) lỡ bấm đóng vẫn mở lại được, bấm Lưu hai lần không ra hai bản, bản đã lưu không quay lại thành bản nháp.
