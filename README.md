@@ -4,6 +4,12 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.0
+- **Sửa lỗi "Lỗi đồng bộ lịch" khi dùng Kết nối vĩnh viễn** (`js/glink.js`, `js/gcal-sync.js`): đoạn mã Google Script cũ chỉ được Google cho quyền *xem* lịch, nên lịch đặt trong app không lên Google và điện thoại không nhắc khi app đóng. Google xin quyền theo các lệnh có trong mã, mà mã cũ chỉ nhắc tên lệnh đọc.
+- App tự nhận ra trường hợp này: không bỏ mục nào, xin đăng nhập Google một lần để lịch lên ngay. Mục đã báo lỗi ở bản cũ tự đẩy lại.
+- Muốn khỏi đăng nhập lại mỗi giờ: trên máy tính vào **Cài đặt → Kết nối vĩnh viễn → Cấp quyền ghi lịch**, bốn bước, liên kết giữ nguyên nên điện thoại không phải làm gì.
+- Nút **Kiểm tra** nay thử cả quyền ghi (không ghi gì lên lịch), trước đây chỉ thử quyền xem nên vẫn báo chạy tốt.
+
 ## Có gì mới ở v7.9
 - **Lịch họp nhắc hai lần, kể cả khi app đóng**: trước giờ và đúng giờ. Trước đây Google chỉ nhắc một lần trước giờ. Lịch đã đặt từ trước được đẩy lại lên Google một lần để có thêm nhắc đúng giờ.
 - **Chọn mức nhắc cho từng lịch bằng lời** (`js/remind.js`, `js/local.js`): "đặt lịch họp với Minh 9h mai, nhắc trước 1 tiếng", "họp này nhắc từ tối hôm trước", "nhắc anh trước 30 phút họp với Minh". Việc có giờ cũng được. Hoặc bấm **Sửa** ở lịch đó. Lịch lặp thì áp dụng cho cả các buổi sau.

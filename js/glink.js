@@ -194,8 +194,11 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(kq)).setMimeType(ContentService.MimeType.JSON);
 }
 
-// Hàm này để Google biết cần xin quyền lịch
-function quyenLich() { return Calendar.CalendarList.list().items.length; }
+// Google xin quyền theo các lệnh có trong mã, nên phải nhắc tên lệnh GHI lịch ở đây. Bấm Run hàm này chỉ đếm số lịch, không tạo gì
+function quyenLich(that) {
+  if (that === 'tao') { CalendarApp.createCalendar('Thư Ký'); Calendar.Calendars.insert({ summary: 'Thư Ký' }); Calendar.Events.insert({}, 'x'); }
+  return Calendar.CalendarList.list().items.length;
+}
 `;
     }
     /** Liên kết dán vào: có thể kèm sẵn khóa (#k=…) khi chép từ máy khác */
@@ -227,7 +230,8 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
         const t = String(e?.why || e?.message || '');
         if (e?.reach) return online ? 'Chưa gọi được liên kết. Thường do bước 4 chưa chọn “Who has access: Anyone” (Bất kỳ ai).' : 'Máy đang mất mạng. Có mạng rồi bấm Kiểm tra lại.';
         if (t === 'khoa') return 'Liên kết đúng nhưng mã trong đó không khớp máy này. Bấm Chép mã, dán đè toàn bộ mã cũ, bấm Lưu, rồi làm lại bước 4.';
-        if (/has not been used|SERVICE_DISABLED|is disabled|insufficient|ACCESS_TOKEN_SCOPE/i.test(t)) return 'Thiếu Google Calendar API. Làm lại bước 3, bấm Lưu, rồi làm lại từ bước 4 để lấy liên kết mới.';
+        if (t === 'ghi' || /insufficient|ACCESS_TOKEN_SCOPE/i.test(t)) return 'Google mới cho xem lịch, chưa cho ghi. Làm lại từ bước 2 để có mã mới, và ở bước 5 nhớ đánh dấu hết các ô quyền.';
+        if (/has not been used|SERVICE_DISABLED|is disabled/i.test(t)) return 'Thiếu Google Calendar API. Làm lại bước 3, bấm Lưu, rồi làm lại từ bước 4 để lấy liên kết mới.';
         if (/permission|quyền|authoriz/i.test(t)) return 'Đoạn mã chưa được cấp quyền. Làm lại bước 4 và bước 5, nhớ bấm Allow (Cho phép).';
         if (e?.code === 503) return 'Google đang bận. Chờ một lát rồi bấm Kiểm tra lại.';
         if (t === 'trang') return 'Liên kết không trả lời đúng. Chép lại Web app URL ở bước 6, phần cuối phải là /exec.';
@@ -236,6 +240,12 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
     async function check(l) {
         const r = await call(l, 'GET', '/users/me/calendarList?minAccessRole=owner&maxResults=250');
         if (r.status !== 200) throw Object.assign(new Error(r.text), { code: r.status, why: r.text });
+        return canWrite(l);
+    }
+    /** Thử quyền ghi mà không ghi gì: xin xóa một mục không có thật. Đủ quyền thì Google báo không tìm thấy, thiếu quyền thì báo thiếu quyền */
+    async function canWrite(l) {
+        const r = await call(l, 'DELETE', '/calendars/thu-quyen%40group.calendar.google.com/events/tk00');
+        if (r.status === 403 && /insufficient|ACCESS_TOKEN_SCOPE/i.test(r.text)) throw Object.assign(new Error('Thiếu quyền ghi lịch'), { code: 403, why: 'ghi' });
         return true;
     }
 
@@ -264,8 +274,10 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
     const UPDATE = [
         ['Chép mã mới, mở dự án cũ', '<ol><li>Bấm nút xanh bên dưới. App chép mã mới rồi mở trang Google Script.</li><li>Trong danh sách, bấm vào dự án đã làm lần trước. Tên thường là <b>Untitled project</b> (Dự án không có tiêu đề). Chưa thấy khung mã thì bấm tiếp nút mở dự án ở góc trên.</li></ol>' + pic('<div class="r">My Projects</div><div class="r"><b class="k">Untitled project</b></div>')],
         ['Dán đè mã', '<ol><li>Bấm vào khung chữ ở giữa trang.</li><li>Nhấn <b>Ctrl + A</b> để chọn hết mã cũ.</li><li>Nhấn <b>Ctrl + V</b> để dán mã mới đè lên.</li><li>Nhấn <b>Ctrl + S</b> để lưu.</li></ol>'],
+        ['Cho phép ghi lịch', '<ol><li>Thanh phía trên khung mã, cạnh chữ Debug, bấm ô tên hàm rồi chọn <b>quyenLich</b>.</li><li>Bấm <b>Run</b> (Chạy).</li><li>Google hỏi quyền: bấm <b>Review permissions</b>, chọn Gmail của Sếp, bấm <b>Advanced</b>, rồi <b>Go to…</b></li><li>Đánh dấu <b>hết các ô quyền</b>, bấm <b>Continue</b> hoặc <b>Allow</b>.</li></ol><p style="margin-top:8px">Google không hỏi gì thì sang bước sau.</p>' + pic('<div class="r"><b class="k">▷ Run</b> Debug <b class="k">quyenLich ▾</b></div>')],
         ['Đưa mã mới vào chạy', '<ol><li>Góc trên bên phải, bấm <b>Deploy</b> (Triển khai), chọn <b>Manage deployments</b>. Đừng chọn New deployment.</li><li>Bấm hình <b>bút chì ✎</b>.</li><li>Ô <b>Version</b>, chọn <b>New version</b>.</li><li>Bấm <b>Deploy</b>. Google hỏi quyền thì cho phép như lần trước.</li></ol>' + pic('<div class="r">Manage deployments <b class="k">✎</b></div><div class="r">Version <b class="k">New version</b></div><div class="r"><b class="k btn">Deploy</b></div>')]
     ];
+    const WRITE = { title: 'Cấp quyền ghi lịch', where: 'Kết nối vĩnh viễn', test: canWrite, done: () => root.ThuKySync.useLink(load()) };
     /** vi: vì sao cần cập nhật (tên trang, nút phải bấm trên máy tính, cách kiểm tra, việc làm tiếp) */
     function update(vi = SYNC) {
         const { sheet, btn } = root.ThuKyPlanner.ui, box = sheet(vi.title, `<style>${CSS}</style><div class="gl"></div>`).querySelector('.gl'), l = load();
@@ -275,7 +287,7 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
         const test = btn('Kiểm tra', async () => {
             const m = box.querySelector('#gl-msg'); test.disabled = true; m.className = ''; m.textContent = 'Đang kiểm tra, có thể mất vài giây…';
             try { await vi.test(l); root.ThuKyPlanner.closeSheet(); vi.done(); }
-            catch (e) { m.className = 'pl-warn'; m.textContent = e.old ? 'Google vẫn đang chạy mã cũ. Xem lại bước 3: phải chọn New version rồi bấm Deploy.' : explain(e, navigator.onLine !== false); }
+            catch (e) { m.className = 'pl-warn'; m.textContent = e.why === 'ghi' ? 'Google vẫn chưa cho ghi lịch. Xem lại bước 3 (đánh dấu hết các ô quyền) và bước 4 (chọn New version rồi bấm Deploy).' : e.old ? 'Google vẫn đang chạy mã cũ. Xem lại bước 4: phải chọn New version rồi bấm Deploy.' : explain(e, navigator.onLine !== false); }
             finally { test.disabled = false; }
         }, 'p');
         const show = () => {
@@ -336,7 +348,9 @@ function quyenLich() { return Calendar.CalendarList.list().items.length; }
         }
         const now = load(), start = () => isPhone() ? phoneView() : wizard();
         if (!now) return start();
-        draw('<p class="gl-t">Máy này đang kết nối vĩnh viễn</p><p>App tự ghi lịch lên Google, không cần đăng nhập lại.</p>', btn('Đồng bộ hai máy', () => root.ThuKyTwin.open(), 'p'), btn('Chép liên kết cho máy khác', () => copy(share(now), SECRET)), btn('Làm lại từ đầu', () => { step = 0; start(); }), btn('Thôi kết nối vĩnh viễn', () => { root.ThuKySync.useLink(null); close(); }));
+        const grant = () => { const w = document.createElement('div'); w.className = 'pl-warn'; w.innerHTML = '<p style="margin-bottom:8px"><b>Google mới cho em xem lịch, chưa cho ghi.</b> Vì vậy lịch đặt trong app chưa tự lên Google.</p>'; w.append(btn('Cấp quyền ghi lịch', () => update(WRITE), 'p')); if (!q('.pl-warn')) box.prepend(w); q('#gl-tot')?.remove(); };
+        draw('<p class="gl-t">Máy này đang kết nối vĩnh viễn</p><p id="gl-tot">App tự ghi lịch lên Google, không cần đăng nhập lại.</p>', btn('Đồng bộ hai máy', () => root.ThuKyTwin.open(), 'p'), btn('Chép liên kết cho máy khác', () => copy(share(now), SECRET)), btn('Làm lại từ đầu', () => { step = 0; start(); }), btn('Thôi kết nối vĩnh viễn', () => { root.ThuKySync.useLink(null); close(); }));
+        if (root.ThuKySync.lookOnly) grant(); else canWrite(now).catch(e => { if (e.why === 'ghi' && q('.gl-t')) grant(); });
     }
-    root.ThuKyGLink = { code, parse, share, load, save, call, store, update, check, explain, open, _key: myKey };
+    root.ThuKyGLink = { code, parse, share, load, save, call, store, update, check, canWrite, explain, open, _key: myKey };
 })(typeof window !== 'undefined' ? window : globalThis);
