@@ -2823,7 +2823,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const list = ThuKyRemind.due({ events: meetings(), tasks, delegations, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: ThuKyRemind.nagAfter(settings.nagMin) });
             list.filter(x => !notifiedEventIds.has(x.key)).forEach(x => {
                 notifiedEventIds.add(x.key);
-                showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : x.nag && x.kind === 'T' ? { label: 'Đã xong', fn: () => setTaskStatus(x.rec.id, 'done') } : null);
+                showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? x.rec.work ? null : x.now ? { label: 'Ghi nhanh', fn: () => ThuKyMinutes.desk(x.rec) } : { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : x.nag && x.kind === 'T' ? { label: 'Đã xong', fn: () => setTaskStatus(x.rec.id, 'done') } : null);
                 ThuKyNudge.fired(x);
                 ThuKyVoice.remind(x.text);
                 if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
@@ -5543,14 +5543,15 @@ ${pending || 'Trống'}
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
     <script src="js/voice.js?v=cc2d47f3"></script>
     <script src="js/local.js?v=884f8b8e"></script>
-    <script src="js/commands.js?v=6d010eb1"></script>
+    <script src="js/commands.js?v=5f45c7bc"></script>
     <script src="js/nudge.js?v=e7ef701d"></script>
     <script src="js/vault.js?v=8c357f6d"></script>
-    <script src="js/planner.js?v=dd73a896"></script>
+    <script src="js/planner.js?v=e6efa5d4"></script>
     <script src="js/sched.js?v=3f64abe5"></script>
-    <script src="js/office.js?v=b1544973"></script>
+    <script src="js/office.js?v=f4225d80"></script>
     <script src="js/scout.js?v=41b4b259"></script>
-    <script src="js/meet.js?v=221fd7d1"></script>
+    <script src="js/meet.js?v=fe8e46e8"></script>
+    <script src="js/minutes.js?v=0fad1224"></script>
     <script src="js/know.js?v=4c07f167"></script>
     <script src="js/doctalk.js?v=5f9fbad1"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
@@ -5560,7 +5561,7 @@ ${pending || 'Trống'}
     <script src="js/update.js?v=d5d77974"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf js/vendor/pdf-4.10.38.min.js js/vendor/pdf-4.10.38.worker.min.js">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKySched.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyKnow.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
+        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKySched.init(); ThuKyMinutes.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyKnow.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
     </script>
 
     <!-- ===================================================================== -->

@@ -65,7 +65,7 @@
         return null;
     }
     function brief(d) {
-        const meetings = d.events.filter(e => e.date === d.date).sort((a, b) => a.time.localeCompare(b.time));
+        const meetings = d.events.filter(e => e.date === d.date && !e.work).sort((a, b) => a.time.localeCompare(b.time));
         const next = meetings.find(e => mins(e.time) + (e.duration || 60) > mins(d.now));
         const chosen = (d.top || []).map(id => d.tasks.find(t => t.id === id)).filter(t => t && isOpen(t));
         const top = chosen.length ? chosen : d.tasks.filter(isOpen).map(t => ({ t, s: urgency(t, d.date) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s || byDue(a.t, b.t)).slice(0, 3).map(x => x.t);
@@ -145,7 +145,7 @@
         const left = prev ? progress(prev, tasks, delegations, date).left : [], seen = new Set(left.map(x => x.r.id));
         const owe = delegations.filter(d => isOpen(d) && people.some(p => same(p, d.assignee)) && !seen.has(d.id)).sort(byDue);
         const mine = tasks.filter(t => isOpen(t) && people.some(p => same(p, t.promisedTo)) && !seen.has(t.id)).sort(byDue);
-        const last = people.length ? events.filter(e => e.id !== ev.id && (e.date < ev.date || (e.date === ev.date && e.time < ev.time)) && people.some(p => has(`${e.title} ${e.location || ''}`, p))).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0] || null : null;
+        const last = people.length ? events.filter(e => e.id !== ev.id && !e.work && (e.date < ev.date || (e.date === ev.date && e.time < ev.time)) && people.some(p => has(`${e.title} ${e.location || ''}`, p))).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0] || null : null;
         const decide = [];
         [...left.map(x => x.r), ...owe].filter(r => r.dueDate && r.dueDate < date).slice(0, 2).forEach(r => decide.push(`hạn mới cho ${name(r)}${r.assignee ? ` của ${r.assignee}` : ''}`));
         mine.filter(t => t.dueDate && t.dueDate <= ev.date).slice(0, 1).forEach(t => decide.push(`trả lời ${t.promisedTo} về ${name(t)}`));
@@ -216,7 +216,7 @@
         if (p.total) u.head(box, 'Việc sinh ra');
         p.items.forEach(({ r, k }) => u.row(box, `${isOpen(r) ? '' : '✓ '}${r.title}`, [k === 'D' ? '@' + r.assignee : '', r.dueDate ? 'hạn ' + fmtDateVN(r.dueDate) : '', isOpen(r) && r.dueDate && r.dueDate < todayISO ? 'TRỄ' : ''].filter(Boolean).join(', '),
             ...(!isOpen(r) ? [] : k === 'D' ? [u.btn('Nhắn nhắc', () => P0().chase(r.assignee)), u.btn('Xong', again(() => u.change(() => { r.status = 'done'; r.completedAt = new Date().toISOString(); return [`✅ Đã xong: "${r.title}" (@${r.assignee})`]; }, 'Dạ xong ạ.')))] : [u.btn('Xong', again(() => u.done(r)))])));
-        u.acts(box, u.btn('Mở biên bản đầy đủ', () => { P0().closeSheet(); switchWorkspaceTab('notes'); openNoteEditorById(n.id); }), ...(n.recId ? [u.btn('🎧 Nghe lại', () => root.ThuKyMeet.openRec(n.recId))] : []));
+        u.acts(box, u.btn('Mở biên bản đầy đủ', () => { P0().closeSheet(); switchWorkspaceTab('notes'); openNoteEditorById(n.id); }), ...(n.jot ? [u.btn('Ghi tiếp, lập biên bản', () => root.ThuKyMinutes.desk(meetings().find(e => e.id === n.meeting?.eventId) || n.meeting))] : [u.btn('📄 Xuất Word', () => root.ThuKyMinutes.formal(n.id)), u.btn('📨 Gửi kết quả họp', () => root.ThuKyMinutes.send(n.id))]), ...(n.recId ? [u.btn('🎧 Nghe lại', () => root.ThuKyMeet.openRec(n.recId))] : []));
     }
 
     /** Phiếu chuẩn bị trước họp */
@@ -230,9 +230,9 @@
         const shown = new Set([b.prev?.id, ...b.left.map(x => x.r.id), ...b.owe.map(x => x.id)]), more = u.related(ev).filter(r => !shown.has(r.id));
         if (more.length) { u.head(box, 'Ghi chú liên quan'); more.forEach(r => u.row(box, r.title, r.content ? r.content.slice(0, 300) : `@${r.assignee}, hạn ${fmtDateVN(r.dueDate)}`)); }
         if (b.empty && !more.length) u.row(box, 'Chưa có biên bản hay việc nào liên quan');
-        u.acts(box, u.btn('📝 Đọc biên bản cuộc họp này', () => P0().minutes(ev), 'p'), u.btn('🎧 Từ file ghi âm', () => root.ThuKyMeet.open(ev)), u.btn('🔊 Đọc cho tôi nghe', () => speakText(meetingText(ev, b, todayISO))));
+        u.acts(box, u.btn('✍ Ghi nhanh trong họp', () => root.ThuKyMinutes.desk(ev), 'p'), u.btn('📝 Đọc biên bản cuộc họp này', () => P0().minutes(ev)), u.btn('🎧 Từ file ghi âm', () => root.ThuKyMeet.open(ev)), u.btn('🔊 Đọc cho tôi nghe', () => speakText(meetingText(ev, b, todayISO))));
     }
-    const upcoming = () => meetings().filter(e => e.date > todayISO || (e.date === todayISO && mins(e.time) + (e.duration || 60) > mins(nowHM()))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const upcoming = () => meetings().filter(e => !e.work && (e.date > todayISO || (e.date === todayISO && mins(e.time) + (e.duration || 60) > mins(nowHM())))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
     // ---------- Câu nói trả lời ngay trên máy ----------
     const CALL = '^(?:em oi |thu ky oi |orion oi |orion )?', TAIL = '(?: (?:di|em|nhe|giup|cho|anh|toi|sep|a))*$';
@@ -251,7 +251,7 @@
         }
         if (/ (?:hop|giao ban) /.test(` ${f} `) && /chot (?:duoc )?(?:nhung )?gi|ket luan|(?:xong|lam|tien do) (?:toi|den) dau/.test(f) && !/^(?:em )?(?:doc|ghi|viet|soan|them|tao|luu) /.test(f)) {
             const hit = findMinutes(raw, notes, todayISO).slice(0, 4), show = n => { if (n.isConfidential) return leaveVoice(() => minutesSheet(n.id)); tell(minutesText(n, progress(n, tasks, delegations, todayISO))); };
-            if (!hit.length) return null;
+            if (!hit.length) return null; if (!pastDate(raw, todayISO) && hit.every(n => fold(n.meeting.title) === fold(hit[0].meeting.title))) hit.length = 1;   // họp định kỳ, không nói ngày: kỳ mới nhất
             if (hit.length > 1) return { reply: `Có ${hit.length} cuộc họp khớp: ${hit.map((n, i) => `${i + 1}, ${cut(n.meeting.title)} ngày ${dm(metOn(n))}`).join('; ')}. Sếp hỏi cuộc nào ạ?`, ask: { voice: true, say: '', options: hit.map((n, i) => ({ label: `${i + 1}. ${n.meeting.title}, ${dm(metOn(n))}`, run: () => show(n) })) } };
             if (hit[0].isConfidential) { leaveVoice(() => minutesSheet(hit[0].id)); return { opened: true }; }
             return { reply: minutesText(hit[0], progress(hit[0], tasks, delegations, todayISO)) };
