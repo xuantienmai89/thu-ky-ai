@@ -156,6 +156,39 @@ test('kết nối vĩnh viễn: đẩy lịch qua đoạn mã, không cần phi�
     w.g.events.splice(0, 1); w.S.onSave(); await w.S.flush(); await wait(80); assert.equal(w.live().length, 0);
     dead = true; w.g.events.push(ev('b')); w.S.onSave(); await w.S.flush(); assert.equal(w.S.state, 'needs_auth'); assert.equal(w.S.linked, false); assert.equal(w.S.pendingCount(), 1);
 });
+/** Cầu nối vĩnh viễn giả: gọi thẳng vào Google giả, ghi thì bị từ chối tới khi được cấp quyền */
+function bridged(w, st) {
+    const direct = w.g.fetch, bad = { error: { message: 'Request had insufficient authentication scopes.', errors: [{ reason: 'insufficientPermissions' }] } }; w.g.localStorage.removeItem = () => {}; vm.runInContext(read('js/glink.js'), w.g);
+    w.g.fetch = async (u, o) => {
+        if (u !== L.u) { st.via.push('phiên'); return direct(u, o); }
+        const q = JSON.parse(o.body), out = (s, d) => ({ status: 200, text: async () => JSON.stringify({ s, d: JSON.stringify(d) }) }); st.via.push('mã ' + q.m);
+        if (q.m !== 'GET' && !st.write) return out(403, bad); const r = await direct('https://www.googleapis.com/calendar/v3' + q.p, { method: q.m, body: q.b && JSON.stringify(q.b) }); return out(r.status, r.status === 204 ? {} : await r.json());
+    };
+}
+test('đoạn mã chỉ được xem lịch: không bỏ mục nào, đăng nhập là lên, cấp quyền xong thì tự ghi lại qua đoạn mã', async () => {
+    const w = world(), st = { via: [], write: false }; bridged(w, st); const g = w.g.google; w.g.google = undefined; w.g.ThuKySync.useLink(L);
+    w.g.events.push(ev('a'), ev('b')); w.S.onSave(); await w.S.flush(); await wait(30);
+    assert.equal(w.S.state, 'needs_auth'); assert.equal(w.S.pendingCount(), 2); assert.equal(w.g.events.some(e => e.gcalError), false); assert.equal(w.S.linked, true); assert.equal(w.S.lookOnly, true); assert.equal(st.via.filter(x => x === 'mã POST').length, 1, 'không gọi dồn');
+    w.g.google = g; w.S.connect(); await w.idle(); assert.equal(w.S.state, 'ok'); assert.equal(w.live().length, 2); assert.ok(st.via.includes('phiên'));
+    st.write = true; st.via.length = 0; w.S.useLink(L); w.g.events[0].time = '10:00'; w.S.onSave(); await w.S.flush(); await w.idle(); assert.equal(w.S.lookOnly, false); assert.ok(st.via.length && !st.via.includes('phiên')); assert.match(w.live().find(e => e.summary === 'Họp a').start.dateTime, /T10:00/);
+});
+test('còn phiên đăng nhập thì đoạn mã thiếu quyền ghi cũng không làm lịch báo lỗi', async () => {
+    const w = world(), st = { via: [], write: false }; bridged(w, st); w.S.connect(true); w.S.useLink(L); await w.idle();
+    w.g.events.push(ev('a')); w.S.onSave(); await w.S.flush(); await w.idle(); assert.equal(w.S.state, 'ok'); assert.equal(w.live().length, 1);
+});
+test('mục bị báo lỗi thiếu quyền ở bản cũ tự đẩy lại khi mở app; phiên thiếu quyền thì hỏi lại quyền', async () => {
+    const w = world(); w.g.events.push({ ...ev('a'), gcalPending: false, gcalError: 'Request had insufficient authentication scopes.' }, { ...ev('b'), gcalPending: false, gcalError: 'lỗi khác' }); w.S.init();
+    assert.equal(w.S.pendingCount(), 1); assert.equal(w.g.events[0].gcalError, undefined); assert.equal(w.g.events[1].gcalError, 'lỗi khác');
+    const v = world({ hook: m => m === 'POST' ? [403, { error: { message: 'Request had insufficient authentication scopes.' } }] : null }); v.g.events.push(ev('a')); v.S.onSave(); v.S.connect(); for (let i = 0; i < 40 && v.S.state !== 'needs_auth'; i++) await wait(10);
+    assert.equal(v.S.state, 'needs_auth'); assert.equal(v.S.pendingCount(), 1); assert.equal(v.S.meta.consented, false);
+});
+test('kiểm tra quyền ghi: không ghi gì, thiếu quyền thì chỉ đúng chỗ', async () => {
+    const g = {}; vm.createContext(g); vm.runInContext(read('js/glink.js'), g); const G = g.ThuKyGLink, sent = [], tra = (s, t) => { g.fetch = async (u, o) => { sent.push(JSON.parse(o.body)); return { status: 200, text: async () => JSON.stringify({ s, d: t }) }; }; };
+    tra(404, '{}'); assert.equal(await G.canWrite(L), true); tra(403, '{"error":{"message":"Request had insufficient authentication scopes."}}'); const e = await G.canWrite(L).then(() => null, x => x); assert.equal(e.why, 'ghi'); assert.match(G.explain(e), /chưa cho ghi/);
+    assert.ok(sent.every(q => q.m === 'DELETE' && /^\/calendars\/thu-quyen%40/.test(q.p))); const run = script(L.k, () => [404, {}]); assert.equal(JSON.parse(run(JSON.stringify(sent[0]))).s, 404, 'đoạn mã cho lệnh thử này đi qua');
+    const ma = G.code(L.k); assert.match(ma, /Calendar\.Events\.insert\(/); assert.match(ma, /CalendarApp\.createCalendar\(/);
+    let made = 0; const s = { Calendar: { CalendarList: { list: () => ({ items: [1, 2] }) }, Calendars: { insert: () => made++ }, Events: { insert: () => made++ } }, CalendarApp: { createCalendar: () => made++ }, ScriptApp: {}, UrlFetchApp: {} }; vm.createContext(s); vm.runInContext(ma, s); assert.equal(s.quyenLich(), 2); assert.equal(s.quyenLich({}), 2); assert.equal(made, 0, 'bấm Run không tạo gì');
+});
 test('đoạn mã Apps Script: sai khóa thì từ chối, không ghi được vào lịch chính', () => {
     let n = 0; const run = script(L.k, () => { n++; return [200, {}]; }), go = (m, p, k = L.k) => JSON.parse(run(JSON.stringify({ k, m, p })));
     assert.equal(go('GET', '/users/me/calendarList', 'b'.repeat(40)).e, 'khoa'); assert.ok(JSON.parse(run('rác')).e);
