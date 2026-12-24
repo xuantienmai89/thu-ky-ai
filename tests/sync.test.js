@@ -299,3 +299,15 @@ test('lịch mới chỉ gửi một lần: lưu lại mà không sửa gì thì
     const w = world(); w.g.events.push(ev('a')); w.S.onSave(); w.S.connect(); await w.idle(); const m = w.g.events[0].modifiedAt; w.log.length = 0;
     await wait(5); w.g.events.push(ev('b')); w.S.onSave(); assert.equal(w.g.events[0].modifiedAt, m); await w.S.flush(); await w.idle(); assert.equal(w.log.filter(x => x.startsWith('PUT')).length, 0);
 });
+
+// ---------- v8.7: hẹn nhắc lại, nhắc lặp ----------
+test('hẹn nhắc lại lên Google: đúng giờ hẹn, việc không giờ và việc giao đều được, xong thì gỡ', async () => {
+    const w = world(), t = viec('t', { deadline: '', snooze: `${far(1)}T08:30` }), d = { id: 'd', title: 'Mua quà Tết', assignee: 'Lan', dueDate: far(4), status: 'waiting', snooze: `${far(2)}T14:00` }; w.g.tasks.push(t); w.g.delegations.push(d); w.S.onSave(); w.S.connect(); await w.idle();
+    const find = re => w.live().filter(e => re.test(e.summary)); assert.equal(w.live().length, 4); assert.match(find(/Nhắc lại: Gọi Lan/)[0].start.dateTime, new RegExp(`${far(1)}T08:30`)); assert.match(find(/Hỏi lại @Lan: Mua quà Tết/)[0].start.dateTime, new RegExp(`${far(2)}T14:00`));
+    d.snooze = `${far(3)}T09:00`; w.S.onSave(); await w.S.flush(); assert.equal(find(/Hỏi lại/).length, 1); assert.match(find(/Hỏi lại/)[0].start.dateTime, new RegExp(`${far(3)}T09:00`)); delete d.snooze; w.S.onSave(); await w.S.flush(); assert.equal(find(/Hỏi lại/).length, 0);
+    d.snooze = `${far(3)}T09:00`; w.S.onSave(); await w.S.flush(); d.status = 'done'; t.status = 'done'; w.S.onSave(); await w.S.flush(); assert.equal(w.live().length, 0);
+});
+test('nhắc lặp lên Google: một sự kiện, năm mốc cách đều; bảo thôi nhắc thì gỡ', () => {
+    const w = world(), k = 'tasks:t', a = w.S._buildAgain(viec('t', { loop: 30 }), k); assert.match(a.start.dateTime, /T12:30/); assert.deepEqual(pops(a), [120, 90, 60, 30, 0]);
+    assert.equal(w.S._buildAgain(viec('t', { loop: 30, quiet: true }), k), null); assert.ok(!/Gọi Lan/.test(w.S._buildAgain(viec('t', { loop: 30, isConfidential: true }), k).summary)); assert.equal(w.S._buildAgain(viec('t', { snooze: `${far(-1)}T08:00`, deadline: '' }), k), null);
+});

@@ -34,9 +34,9 @@
     }
     /** Tổng phút họp (không cộng trùng) và phút việc ước tính. */
     function dayLoad(events, tasks, date) {
-        const iv = events.filter(e => e.date === date && e.time).map(e => [mins(e.time), mins(e.time) + (e.duration || 60)]).sort((a, b) => a[0] - b[0]);
+        const own = events.filter(e => e.date === date && e.time && e.work), iv = events.filter(e => e.date === date && e.time && !e.work).map(e => [mins(e.time), mins(e.time) + (e.duration || 60)]).sort((a, b) => a[0] - b[0]);   // ô làm việc tính vào phần việc
         let meet = 0, end = -1; iv.forEach(([a, b]) => { if (b > end) { meet += b - Math.max(a, end); end = b; } });
-        const due = tasks.filter(t => t.status !== 'done' && t.dueDate === date), work = due.reduce((s, t) => s + (t.minutes || 30), 0);
+        const due = tasks.filter(t => t.status !== 'done' && t.dueDate === date), work = due.filter(t => !events.some(e => e.work === t.id)).reduce((s, t) => s + (t.minutes || 30), own.reduce((s, e) => s + (e.duration || 60), 0));
         return { meet, work, due, over: meet + work > 480 || meet > 300 };
     }
     /** Xếp từng việc vào khoảng trống; chỉ là đề xuất. */
@@ -63,13 +63,14 @@
     /** Mã của kỳ sau tính từ mã gốc và ngày: hai máy cùng sinh thì ra một mục, không bị đôi */
     const nextId = (base, day, list, kind) => { const id = `${base.replace(/_r\d{8}$/, '')}_r${day.replace(/-/g, '')}`; return list.some(x => x.id === id) ? uid(kind) : id; };
     function onTaskDone(t) {
+        root.ThuKySched.free(t.id);   // các ô làm việc còn lại của việc này hết cần
         if (!t.repeat || !t.dueDate || (t.nextId && tasks.some(x => x.id === t.nextId))) return null;
         const anchor = t.repeatDay || +t.dueDate.slice(8);
         let due = nextDate(t.dueDate, t.repeat, anchor), guard = 0;
         while (due && due <= todayISO && guard++ < 800) due = nextDate(due, t.repeat, anchor);   // bỏ qua các kỳ đã lỡ
         if (!due) return null;
         const n = { ...JSON.parse(JSON.stringify(t)), id: nextId(t.id, due, tasks, 't'), status: 'todo', dueDate: due, repeatDay: anchor, rescheduleCount: 0, completedAt: '', createdAt: new Date().toISOString(), subtasks: (t.subtasks || []).map(s => ({ ...s, done: false })) };
-        ['gcal', 'gcalPending', 'gcalError', 'nextId', 'modifiedAt', 'sourceId'].forEach(k => delete n[k]);
+        ['gcal', 'gcalPending', 'gcalError', 'nextId', 'modifiedAt', 'sourceId', 'snooze', 'quiet'].forEach(k => delete n[k]);
         t.nextId = n.id; tasks.unshift(n);
         return n;
     }
@@ -208,7 +209,7 @@
         if (!s.length) return showToast(list.length ? 'Hôm nay không còn khoảng trống đủ dài trong giờ làm.' : 'Đã chốt kế hoạch.', 'info');
         const box = sheet('Gợi ý giờ làm'); box.insertAdjacentHTML('beforeend', '<p>Em tính mỗi việc 30 phút, quanh lịch họp. Bỏ chọn cái Sếp không muốn.</p>');
         const on = new Set(s); s.forEach(x => { const c = document.createElement('input'); c.type = 'checkbox'; c.checked = true; c.setAttribute('aria-label', x.task.title); c.onchange = () => c.checked ? on.add(x) : on.delete(x); row(box, x.task.title, `${x.time}, ${x.minutes} phút`).prepend(c); });
-        acts(box, btn('Đặt vào lịch', () => { closeSheet(); if (on.size) change(() => [...on].map(x => { events.push({ id: uid('e'), title: 'Làm: ' + x.task.title, date: todayISO, time: x.time, duration: x.minutes, location: '', isConfidential: !!x.task.isConfidential }); return `📅 ${x.time} Làm: "${x.task.title}"`; }), 'Dạ em đã giữ chỗ trong lịch.'); }, 'p'), btn('Không cần', closeSheet));
+        acts(box, btn('Đặt vào lịch', () => { closeSheet(); if (on.size) change(() => [...on].map(x => { events.push({ id: uid('e'), title: 'Làm: ' + x.task.title, date: todayISO, time: x.time, duration: x.minutes, location: '', isConfidential: !!x.task.isConfidential, work: x.task.id }); return `📅 ${x.time} Làm: "${x.task.title}"`; }), 'Dạ em đã giữ chỗ trong lịch.'); }, 'p'), btn('Không cần', closeSheet));
     }
 
     // ---------- Khép ngày ----------

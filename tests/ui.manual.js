@@ -30,7 +30,7 @@ const srv = http.createServer((q, r) => { let f = path.join(ROOT, decodeURICompo
     ok(/quà sinh nhật/.test(sent[0]), 'việc bình thường vẫn được gửi đủ');
     // 2. AI nhắc mã → máy trả đúng tên; lượt sau không gửi lại
     reply = b => ({ reply: 'Sếp có ' + JSON.stringify(b).match(/\[Mục nhạy cảm #\w+\]/)[0] + ' hôm nay.' });
-    await say(p, 'Việc gấp nhất là gì?');
+    await say(p, 'Theo em thì nên xử lý cái nào trước?');   // "Việc gấp nhất là gì" từ v8.7 trả lời ngay trên máy
     ok(/Giải ngân đợt 2 Vidu Xyz hôm nay|Nộp tờ trình Vidu Xyz hôm nay|Họp hồ sơ tín dụng Vidu Xyz hôm nay/.test(await p.innerText('#chat-messages')), 'trên máy vẫn hiện đúng tên thật');
     reply = () => ({ reply: 'Dạ.' }); await say(p, 'Còn gì nữa không?');
     ok(!/Vidu Xyz/.test(sent.at(-1)), 'câu trả lời có tên thật không bị gửi lại ở lượt sau');

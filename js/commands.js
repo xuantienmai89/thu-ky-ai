@@ -167,14 +167,14 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (!r) return `❓ Mục "${op.target.rec.title}" không còn nữa.`;
         const icon = { T: '✅', E: '📅', D: '🤝', N: '📝' }[k];
         if (op.type === 'delete' && k === 'E') return ThuKyPlanner.cut(id, op.all)[0];
-        if (op.type === 'delete') { list.splice(list.indexOf(r), 1); return `🗑 Đã xóa ${COLL[k].label} "${r.title}"`; }
+        if (op.type === 'delete') { list.splice(list.indexOf(r), 1); if (k === 'T') ThuKySched.free(id); return `🗑 Đã xóa ${COLL[k].label} "${r.title}"`; }
         if (op.type === 'complete') { r.status = 'done'; r.completedAt = new Date().toISOString(); const n = k === 'T' && ThuKyPlanner.onTaskDone(r); return `✅ Đã xong: "${r.title}"${k === 'D' ? ` (@${r.assignee})` : ''}${n ? `, kỳ sau ${fmtDateVN(n.dueDate)}` : ''}`; }
         if (op.type === 'reopen') { r.status = k === 'D' ? 'waiting' : 'todo'; r.completedAt = ''; if (k === 'T') ThuKyPlanner.onTaskReopen(r); return `↺ Đã mở lại: "${r.title}"`; }
         const old = clone(r), p = { ...op.patch }, rule = p.repeat; delete p.repeat;
         if (k === 'T' && p.dueDate && r.dueDate && p.dueDate > r.dueDate) r.rescheduleCount = (r.rescheduleCount || 0) + 1;
         if (k === 'E' && p.date && p.date !== r.date && !rule) ThuKyPlanner.handOver(r);   // dời một buổi thì các buổi khác giữ nguyên
         if (p.assignee || p.promisedTo) ensureContactExists(p.assignee || p.promisedTo);
-        Object.assign(r, p);
+        Object.assign(r, p); if (k === 'E' && r.work && (p.date || p.time)) r.pin = true;   // Sếp tự đặt giờ thì em không dời nữa
         if (k === 'N') r.updatedAt = nowLabel();
         const parts = [];
         if (rule === 'none') { const gone = k === 'E' ? ThuKyPlanner.stopSeries(r) : 0; delete r.repeat; parts.push(`đã dừng lặp${gone ? `, bỏ ${gone} buổi sau` : ''}`); }
@@ -239,7 +239,9 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const many = ready.length >= 3;
         ready.forEach(op => { if (op.type === 'delete' || many) held.push(op); else badges.push(run(op)); });
         badges.push(...applyAIActions(made.filter(Boolean)));
+        badges.push(...ThuKySched.giveWay());   // ô làm việc nhường chỗ trước, còn lại mới là trùng giờ thật
         const clash = clashes(before.E); clash.forEach(c => badges.push(`⚠ ${c.text}`));
+        if (chat) events.forEach(e => { const b = before.E.get(e.id)?.r, g = (!b || b.date !== e.date || b.time !== e.time) && !e.seriesId && ThuKySched.guardFor(e); if (g) badges.push(`⚠ ${e.time} ${fmtDateVN(e.date)} là giờ Sếp dặn giữ trống (${g.text})`); });
         const txId = finish(before, badges);
         problems.forEach(p => badges.push('❓ ' + p + '.'));
         let ask = null;
@@ -269,6 +271,14 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const best = ThuKyPlanner.freeSlots(meetings().filter(x => x.id !== e.id), e.date, { from: '07:00', to: '21:00', lunch: ['00:00', '00:00'], min: d, now }).map(s => { const a = minOf(s.time), b = a + s.minutes - d; return Math.min(Math.max(at, a), b); }).sort((x, y) => Math.abs(x - at) - Math.abs(y - at))[0];
         return best === undefined ? '' : `${String(Math.floor(best / 60)).padStart(2, '0')}:${String(best % 60).padStart(2, '0')}`;
     }
+    /** Cho js/sched.js: sửa hoặc bỏ nhiều lịch trong một thao tác, rồi báo kết quả */
+    function edit(list, msg, tools) {
+        const r = transact(() => list.map(x => {
+            const e = events.find(y => y.id === x.id); if (!e || e.gext) return ''; if (x.gone) return ThuKyPlanner.cut(e.id, false)[0];
+            const was = when('E', e); if (x.patch.date && x.patch.date !== e.date) ThuKyPlanner.handOver(e); Object.assign(e, x.patch); return `📅 "${title(e)}": ${was} → ${when('E', e)}`;
+        }).filter(Boolean));
+        appendChatMessage('ai', r.badges.length ? msg() : 'Các lịch này không còn nữa ạ.', r.badges, true, null, { txId: r.txId, local: true, tools }); ThuKyPlanner.renderCard();
+    }
     function askClash({ rec, text }) {
         const t = nearestFree(rec), id = rec.id, live = () => events.find(x => x.id === id), gone = () => appendChatMessage('ai', 'Lịch này không còn nữa ạ.', [], true, null, { local: true });
         const redo = (fn, msg) => { const r = transact(fn); appendChatMessage('ai', msg, r.badges, true, null, { txId: r.txId, local: true }); };
@@ -281,7 +291,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     /** Cho js/planner.js: chạy fn (tự sửa dữ liệu, trả về các dòng kết quả) như một thao tác có Hoàn tác. */
     function transact(fn) { const before = snapshot(), badges = fn(); return { badges, txId: finish(before, badges) }; }
     function finish(before, badges) {
-        ThuKyPlanner.extendSeries();
+        ThuKyPlanner.extendSeries(); badges.push(...ThuKySched.giveWay());
         saveAllData(); renderAll();
         const txId = recordTx(before);
         if (txId && !flushLocal()) badges.push('⚠ Chưa lưu được xuống máy, bộ nhớ đã đầy.');
@@ -342,6 +352,23 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const day = u.act.date || u.act.dueDate, hm = u.act.time || u.act.deadline; if (day === todayISO && hm > said && hm <= nowHM()) r.reply += `\n⚠️ Sếp nhắn lúc ${said}, giờ mới tới em nên ${hm} đã qua rồi ạ. Cần dời thì Sếp bảo em.`;
         appendChatMessage('user', '↻ ' + text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask, redo: text }); return true;
     }
+    /** Hiện câu trả lời của một mô-đun. {opened} là đã mở bảng, không có lời */
+    function show(pl, text) {
+        if (pl.opened) return true; if (pl.ask) expect(pl.ask); if (text) say(text);
+        appendChatMessage('ai', pl.reply, pl.badges || [], true, null, { local: true, ask: pl.ask, priv: pl.priv, txId: pl.txId, tools: pl.tools }); return true;
+    }
+    const TOOLS = ['find', 'plan', 'shift', 'cancel', 'block', 'stats', 'clash', 'snooze', 'repeat', 'due'];
+    const toolText = () => `CÔNG CỤ CỦA APP: app tính trên lịch thật của ${settings.userTitle}, bạn KHÔNG tự tính hay bịa giờ trống. Câu mới nhất cần đúng một trong các việc sau thì điền tool, để actions rỗng, reply một câu ngắn. Không cần thì bỏ trống tool.
+- find: tìm giờ còn trống, gợi ý giờ để hẹn hoặc họp khi CHƯA có giờ cụ thể (from, to, part, minutes, count = số khung giờ, title = "Gặp Minh").
+- plan: xếp các việc đang mở vào lịch, lên kế hoạch làm việc cho ngày hoặc tuần (from, to).
+- shift: dời hoặc lùi NHIỀU lịch họp cùng lúc (from, to, part = nhóm lịch cần dời; newDate = ngày mới, hoặc minutes = số phút lùi, số âm là sớm lên). Chỉ một lịch thì dùng action update.
+- cancel: hủy NHIỀU lịch họp cùng lúc (from, to, part). Một lịch thì dùng action delete.
+- block: giữ chỗ trong lịch để tự làm một việc khi chưa rõ giờ (from, to, part, minutes, title).
+- stats: đã hoặc sẽ họp bao nhiêu tiếng, mấy cuộc (from, to). clash: tìm lịch trùng giờ (from, to). due: việc nào sắp đến hạn, việc nào gấp (from, to).
+- snooze: hẹn nhắc lại một việc đã có mà KHÔNG đổi hạn (title = tên việc, để trống nếu là việc vừa nhắc; minutes = sau mấy phút, hoặc from và time).
+- repeat: nhắc lặp nhiều lần trong ngày tới khi xong (title, minutes = mỗi mấy phút, time = lần đầu nếu nói rõ).`;
+    /** AI hiểu câu nói rồi gọi công cụ của app: app tính trên dữ liệu thật và trả lời. false = không dùng được */
+    function tool(t) { const r = t && typeof t === 'object' && (ThuKySched.fromAI(t) || ThuKyNudge.fromAI(t)); if (!r) return false; if (r.opened) appendChatMessage('ai', 'Dạ, em mở bảng cho Sếp xem trước ạ.', [], true, null, { local: true }); return show(r); }
     /** true = đã xử lý xong trên máy */
     function handleLocal(text) {
         const f = fold(text).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -385,9 +412,8 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         }
         const a = f.match(/^(?:thu ky oi |em oi |orion oi |orion )?(hom nay|ngay mai|mai)(?: (?:toi|anh|sep|minh))?(?: (?:co|phai lam|can lam))+ (?:gi|nhung gi|viec gi|lich gi|lich hop gi|nhung viec gi)(?: (?:khong|vay|the|nhi|em|a))*$/);
         if (a) { say(text); appendChatMessage('ai', agenda(a[1] === 'hom nay' ? 0 : 1), [], true, null, { local: true }); return true; }
-        const pl = ThuKyReport.handleLocal(f) || ThuKyKnow.handleLocal(f, text) || ThuKyScout.handleLocal(f, text) || ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
-        if (pl?.opened) return true;
-        if (pl) { if (pl.ask) expect(pl.ask); say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask, priv: pl.priv }); return true; }
+        const pl = ThuKyReport.handleLocal(f) || ThuKyKnow.handleLocal(f, text) || ThuKyScout.handleLocal(f, text) || ThuKyOffice.handleLocal(f, text) || ThuKyNudge.handleLocal(f, text) || ThuKySched.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
+        if (pl) return show(pl, text);
         const last = undoLog[0], ch = last && Date.now() - last.at < 600e3 ? last.changes.filter(c => c.k !== 'C') : [], fixing = ch.length === 1 && ch[0].k === 'E' && ch[0].after && events.find(e => e.id === ch[0].id);
         const am = fixing && Local.amend(text, fixing.time, localCtx());
         if (am) {   // chữa giờ của lịch vừa đặt: làm ngay, không cần AI
@@ -471,7 +497,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         if (act.allDay) { pending = { kind: 'slot', at: Date.now(), act, part }; return { reply: `Dạ, ${act.title.charAt(0).toLowerCase() + act.title.slice(1)}, cả ngày. Ngày nào ạ?` }; }
         pending = { kind: 'slot', at: Date.now(), act, part };
         const name = act.title.charAt(0).toLowerCase() + act.title.slice(1), when = act.date ? ' ' + partDay(act.date, part) : act.time ? ` lúc ${act.time}` : '';
-        return { reply: late ? `Dạ giờ đó hôm nay qua rồi. Sếp muốn ${name} lúc mấy giờ, ngày nào ạ?` : `Dạ, ${name}${when}. ${act.date ? 'Mấy giờ' : act.time ? 'Ngày nào' : 'Ngày nào, mấy giờ'} ạ?` };
+        return { reply: late ? `Dạ giờ đó hôm nay qua rồi. Sếp muốn ${name} lúc mấy giờ, ngày nào ạ?` : `Dạ, ${name}${when}. ${act.date ? 'Mấy giờ' : act.time ? 'Ngày nào' : 'Ngày nào, mấy giờ'} ạ?${act.date ? ThuKySched.hint(act.date, part, act.duration) : ''}` };
     }
     /** Những ngày bận trọn này đã có lịch họp nào chưa */
     function inside(a) {
@@ -571,7 +597,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             const f = fold(text).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
             if (pending.kind !== 'quick' || YES.test(f) || NO.test(f) || /^(?:cai |cuoc |so |chon |thu )*(?:nhat|dau tien|dau|mot|hai|ba|tu|bon|\d)$/.test(f) || pending.options.some(o => o.re?.test(f))) return { text, ask: false };
         }
-        return Local.fixHeard(text, { people: ctx.people, known: t => { const f = fold(Local.trim(t)).replace(/[^a-z0-9 ]+/g, ' ').trim(); return PH.has(f) || ThuKyOffice.knows(f, t) || ThuKyScout.knows(t) || ThuKyKnow.knows(t) || !!Local.understand(t, ctx); } });
+        return Local.fixHeard(text, { people: ctx.people, known: t => { const f = fold(Local.trim(t)).replace(/[^a-z0-9 ]+/g, ' ').trim(); return PH.has(f) || ThuKyOffice.knows(f, t) || ThuKyScout.knows(t) || ThuKyNudge.knows(t) || ThuKySched.knows(t) || ThuKyKnow.knows(t) || !!Local.understand(t, ctx); } });
     }
     function askHeard(was, fixed) {
         const ask = { voice: true, say: `Em nghe là "${fixed}", đúng không ạ?`, no: () => appendChatMessage('ai', 'Dạ, Sếp nói lại giúp em.', [], true, null, { local: true }), options: [
@@ -616,5 +642,5 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     }
     const CLAIM = /(?<!\p{L})(?:đã|vừa)(?: \p{L}+){0,2} (?:đặt|thêm|tạo|lên lịch|ghi|lưu|giao|dời|đổi|chuyển|xóa|xoá|hủy|huỷ|đánh dấu|cập nhật|sửa|chốt)(?!\p{L})/iu, ORDER = /^(?:đặt|sửa|chốt|thêm|tạo|lên|xếp|ghi|lưu|giao|nhờ|nhắc|dời|đổi|chuyển|hoãn|lùi|đẩy|xóa|xoá|hủy|huỷ|bỏ|đánh dấu)(?!\p{L})/iu;
     const emptyClaim = (reply, text) => CLAIM.test(reply) && ORDER.test(Local.trim(text));
-    window.ThuKyCommands = { truth, emptyClaim, buildContext, apply, transact, undo, renderAll, handleLocal, replayLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; } };
+    window.ThuKyCommands = { truth, emptyClaim, buildContext, apply, transact, edit, tool, TOOLS, toolText, undo, renderAll, handleLocal, replayLocal, agenda, score, expect, hearFix, askHeard, understand: t => Local.understand(t, localCtx()), get pending() { return pending; }, get last() { return undoLog[0] && Date.now() - undoLog[0].at < 6e5 ? undoLog[0].changes.filter(c => 'TDE'.includes(c.k) && c.after).map(c => ({ k: c.k, id: c.id })) : []; } };
 })();

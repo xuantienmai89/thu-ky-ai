@@ -47,17 +47,43 @@
         return out.join(' ');
     }
 
+    // ---------- Nhắc lại theo ý Sếp (js/nudge.js): snooze = 'YYYY-MM-DDTHH:MM', loop = nhắc mỗi mấy phút tới khi xong, quiet = thôi nhắc lại ----------
+    const NIGHT = 22 * 60, snoozed = r => /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(r.snooze || '') ? at(r.snooze.slice(0, 10), r.snooze.slice(11)) : 0;
+    /** Các lần nhắc thêm của một mục: [{at, n}]. n = 's' là lần Sếp hẹn, số là lần lặp thứ mấy. Nhắc lặp dừng lúc 22:00 */
+    function repeats(kind, r) {
+        if (r.status === 'done' || r.quiet) return []; const s = snoozed(r), out = s ? [{ at: s, n: 's' }] : [], loop = Math.round(+r.loop) || 0; if (kind !== 'T' || loop < 5) return out;
+        const time = r.dueDate && Core.timeInText(r.deadline), start = time ? at(r.dueDate, time) : 0, base = Math.max(start, s); if (!base) return out;
+        const d = new Date(base), end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, Math.max(NIGHT, d.getHours() * 60 + d.getMinutes())).getTime(); for (let n = 1, x = base + loop * 60000; x <= end && n < 200; n++, x += loop * 60000) out.push({ at: x, n }); return out;
+    }
+    const extraText = (kind, r, n) => { const what = hidden(r) ? (kind === 'D' ? 'một việc giao Mật' : 'một việc Mật') : r.title; return kind === 'D' ? `Đến lúc hỏi lại ${hidden(r) ? '' : r.assignee + ': '}${what}` : n === 's' ? `Sếp hẹn em nhắc lại: ${what}` : `Nhắc lần ${n + 1}: ${what}, em chưa thấy báo xong`; };
+    /** Các lời nhắc trong một khoảng, để trả lời "hôm nay còn nhắc gì nữa" */
+    function upcoming({ events = [], tasks = [], delegations = [], from, to, lead = 15, taskLead = 60, nag = NAG }) {
+        const out = [], put = (x, text) => { if (x > from && x <= to) { const d = new Date(x); out.push({ at: x, time: `${two(d.getHours())}:${two(d.getMinutes())}`, text }); } }, name = (r, k) => hidden(r) ? `một ${k} Mật` : r.title;
+        events.forEach(e => { if (!e.date || !/^\d{1,2}:\d{2}$/.test(e.time || '')) return; const s = at(e.date, e.time), go = trip(e.travel); leads(e, lead).forEach(m => put(s - m * 60000, m === go && go ? `Giờ đi: ${name(e, 'lịch')} (${e.time})` : m ? `Trước giờ: ${name(e, 'lịch')} (${e.time})` : name(e, 'lịch'))); });
+        tasks.forEach(t => { if (t.status === 'done') return; const time = t.dueDate && Core.timeInText(t.deadline), s = time && at(t.dueDate, time); if (time) { leads(t, taskLead, time).forEach(m => { if (!(m && Date.parse(t.createdAt || '') > s - m * 60000)) put(s - m * 60000, m ? `Trước giờ: ${name(t, 'việc')} (${time})` : name(t, 'việc')); }); if (nag && !t.loop && !t.quiet && !(snoozed(t) > s)) put(s + nag * 60000, `Nhắc lại nếu chưa xong: ${name(t, 'việc')}`); } repeats('T', t).forEach(x => put(x.at, `Nhắc lại: ${name(t, 'việc')}`)); });
+        delegations.forEach(d => repeats('D', d).forEach(x => put(x.at, extraText('D', d, 's')))); return out.sort((a, b) => a.at - b.at);
+    }
+    /** Việc đã tới giờ trong lúc app đóng mà chưa xong. Mỗi việc một dòng, lấy lần nhắc gần nhất */
+    function missed({ tasks = [], delegations = [], from, to }) {
+        const out = [], add = (kind, r, l) => { const x = l.filter(y => y.at > from && y.at <= to).pop(); if (!x) return; const d = new Date(x.at); out.push({ key: `${kind}|${r.id}|${x.at}|${x.n}`, kind, rec: r, at: x.at, day: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` }); };
+        tasks.forEach(t => { if (t.status === 'done' || t.quiet) return; const time = t.dueDate && Core.timeInText(t.deadline); add('T', t, [...(time ? [{ at: at(t.dueDate, time), n: 0 }] : []), ...repeats('T', t)].sort((a, b) => a.at - b.at)); });
+        delegations.forEach(d => add('D', d, repeats('D', d))); return out.sort((a, b) => a.at - b.at);
+    }
+
     // ---------- Nhắc khi app đang mở ----------
     const days = (ms, now) => { const a = new Date(ms), b = new Date(now); return Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()) - new Date(b.getFullYear(), b.getMonth(), b.getDate())) / 864e5); };
     /** Các lời nhắc đang tới lượt. Mỗi mốc có key riêng để chỉ nhắc một lần. now: mili giây. nag: số phút sau giờ thì nhắc lại việc chưa xong */
-    function due({ events = [], tasks = [], now, lead = 15, taskLead = 60, nag = NAG }) {
+    function due({ events = [], tasks = [], delegations = [], now, lead = 15, taskLead = 60, nag = NAG }) {
         const out = [];
+        // v8.7: "nhắc lại lúc…" và nhắc lặp tới khi xong
+        const more = (kind, r) => repeats(kind, r).forEach(x => { const left = (x.at - now) / 60000; if (left <= 0 && left > -LATE_MIN) out.push({ key: `${kind}|${r.id}|${x.at}|${x.n}`, kind, rec: r, now: true, nag: true, text: extraText(kind, r, x.n) }); });
+        tasks.forEach(t => more('T', t)); delegations.forEach(d => more('D', d));
         const add = (kind, r, date, time) => {
             const start = at(date, time), left = (start - now) / 60000, id = `${kind}|${r.id}|${date}|${time}`, made = Date.parse(r.createdAt || ''), put = (k, text, more) => out.push({ key: `${id}|${k}`, kind, rec: r, text, ...more });
             const what = hidden(r) ? (kind === 'E' ? 'một lịch Mật' : 'một việc Mật') : r.title, where = kind === 'E' && r.location && !hidden(r) ? ' — ' + r.location : '';
             if (left <= 0) {
-                if (left > -LATE_MIN) put(0, `Đến giờ (${time}): ${what}${where}`);
-                else if (kind === 'T' && nag >= LATE_MIN && left <= -nag && left > -nag - LATE_MIN) put('nag', `Nhắc lại: ${what} hẹn ${time}, em chưa thấy báo xong`, { nag: true });
+                if (left > -LATE_MIN) put(0, `Đến giờ (${time}): ${what}${where}`, { now: true });
+                else if (kind === 'T' && !(r.loop || r.quiet || snoozed(r) > start) && nag >= LATE_MIN && left <= -nag && left > -nag - LATE_MIN) put('nag', `Nhắc lại: ${what} hẹn ${time}, em chưa thấy báo xong`, { nag: true, now: true });
                 return;
             }
             const go = kind === 'E' ? trip(r.travel) : 0, m = Math.min(...leads(r, kind === 'E' ? lead : taskLead, time).filter(x => x > 0 && left <= x));
@@ -77,9 +103,9 @@
         const g = !push ? 'Google Calendar CHƯA kết nối nên app đóng hoặc khóa màn hình thì KHÔNG có nhắc nào'
             : waiting && !connected ? `Google Calendar đã kết nối nhưng còn ${waiting} mục CHƯA đẩy lên (cần chạm chip Google ở đầu app để đăng nhập lại), các mục đó sẽ không được nhắc khi app đóng`
                 : 'Google Calendar lo nhắc khi app đóng, với điều kiện điện thoại có cài ứng dụng lịch đang dùng tài khoản đó và cho phép thông báo';
-        return `CÁCH NHẮC GIỜ: lịch họp nhắc trước ${lead} phút và lúc tới giờ; việc có giờ nhắc trước ${taskLead} phút và đúng giờ${nag ? `, quá giờ ${nag} phút mà chưa đánh dấu xong thì nhắc lại một lần` : ''}. Đó là mức chung, đổi trong Cài đặt → Google Calendar. Mục nào có ghi "nhắc trước…" ở dữ liệu thì theo mức riêng đó; Sếp đặt riêng bằng lời ("họp này nhắc trước 1 tiếng", "nhắc từ tối hôm trước", "đi mất 40 phút" thì nhắc cả giờ phải đi) hoặc bấm Sửa ở lịch. App chỉ tự nhắc khi đang mở trên màn hình. ${g}. Số "dài ... phút" ở lịch họp là THỜI LƯỢNG, không phải giờ nhắc. Khi được hỏi vì sao chưa nhắc: chỉ trả lời theo các điều này, không đổ cho "lỗi hệ thống", không hứa sẽ kiểm tra hay tự sửa.`;
+        return `CÁCH NHẮC GIỜ: lịch họp nhắc trước ${lead} phút và lúc tới giờ; việc có giờ nhắc trước ${taskLead} phút và đúng giờ${nag ? `, quá giờ ${nag} phút mà chưa đánh dấu xong thì nhắc lại một lần` : ''}. Việc nào Sếp dặn "nhắc lại lúc…" hoặc "nhắc mỗi 30 phút tới khi xong" thì em nhắc thêm đúng như vậy. Đó là mức chung, đổi trong Cài đặt → Google Calendar. Mục nào có ghi "nhắc trước…" ở dữ liệu thì theo mức riêng đó; Sếp đặt riêng bằng lời ("họp này nhắc trước 1 tiếng", "nhắc từ tối hôm trước", "đi mất 40 phút" thì nhắc cả giờ phải đi) hoặc bấm Sửa ở lịch. App chỉ tự nhắc khi đang mở trên màn hình. ${g}. Số "dài ... phút" ở lịch họp là THỜI LƯỢNG, không phải giờ nhắc. Khi được hỏi vì sao chưa nhắc: chỉ trả lời theo các điều này, không đổ cho "lỗi hệ thống", không hứa sẽ kiểm tra hay tự sửa.`;
     }
-    const api = { due, facts, leads, clean, trip, leaveAt, words, say, span, nagAfter, EVE };
+    const api = { due, upcoming, missed, repeats, facts, leads, clean, trip, leaveAt, words, say, span, nagAfter, EVE };
     if (node) { module.exports = api; return; }
 
     /** iPhone chỉ cho hiện thông báo qua service worker; new Notification() ở đó luôn báo lỗi */
