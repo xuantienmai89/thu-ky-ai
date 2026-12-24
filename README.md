@@ -4,6 +4,11 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.2
+- **Báo lỗi / Góp ý** (`js/report.js`): nút ở cuối Cài đặt, nút **Báo lỗi** ngay trên thông báo khi app gặp sự cố, hoặc nói "báo lỗi", "góp ý", "app bị lỗi rồi". Người dùng ghi một câu, app điền sẵn số bản, loại máy, trạng thái đồng bộ và vài dòng lỗi gần nhất.
+- **Không tự gửi gì đi.** Khung có mục "Xem đúng những gì sẽ gửi", bỏ dấu tích là không kèm phần kỹ thuật. Chữ trong ngoặc kép (tên việc, tên lịch), email, đường link, khóa và dãy số dài được che ngay khi ghi lại. Câu có vẻ chứa dữ liệu khách hàng thì app hỏi lại trước khi gửi.
+- Nơi nhận nằm ở `FORM` đầu `js/report.js`: điền link biểu mẫu và tên hai ô thì nút Gửi mở biểu mẫu đã điền sẵn. Để trống thì nút Gửi mở bảng Chia sẻ của máy (Zalo, tin nhắn), máy không có thì chép để dán.
+
 ## Có gì mới ở v8.1
 Bản rà soát toàn bộ, chỉ sửa lỗi:
 - **Đồng bộ Google Calendar bền hơn** (`js/gcal-sync.js`, `js/glink.js`): Google lỗi đúng lúc hỏi danh sách lịch thì không còn tạo thêm lịch "Thư Ký" thứ hai (nguyên nhân bị nhắc đôi); mạng treo thì tự bỏ chờ rồi gửi lại; một mục hỏng không chặn các mục khác; việc lỗi đã đánh dấu xong thì hết báo lỗi; lỡ xóa lịch "Thư Ký" trên Google thì app tự tạo lại; kết nối trục trặc thoáng qua thì tự nối lại. Lịch mới chỉ gửi một lần; trước đây lần lưu sau lại đóng giờ sửa mới, nên khi dùng hai máy, bản cũ có thể đè bản vừa sửa ở máy kia.
@@ -275,6 +280,7 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 | `js/glink.js` | Kết nối Google Calendar vĩnh viễn qua Apps Script |
 | `js/daycal.js` | Lịch cả ngày, chọn lịch Google nào được đọc |
 | `js/twin.js` | Đồng bộ điện thoại với máy tính qua kho của đoạn mã Apps Script |
+| `js/report.js` | Báo lỗi / Góp ý, che dữ liệu riêng trước khi ghi lại |
 | `js/update.js` | Tự báo khi có bản mới, tải lại khi người dùng chạm |
 | `privacy.html` | Trang quyền riêng tư, Google đòi có thì mới cho công khai app |
 | `css/app.css` | Tailwind build sẵn (không phụ thuộc CDN) |
