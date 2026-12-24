@@ -340,6 +340,31 @@
     function timeFromDeadline(text) { return Core.timeInText(text); }
     function appLink() { return location.origin + location.pathname; }
 
+    const popups = list => ({ useDefault: false, overrides: list.slice(0, 5).map(minutes => ({ method: 'popup', minutes })) });   // Google nhận tối đa 5 mốc
+    const R = () => window.ThuKyRemind;
+    /** Sự kiện phụ "Nhắc lại" cho việc có giờ: Google chỉ nhắc được trước hoặc đúng giờ, nên quá giờ phải là một sự kiện riêng. Gỡ khi việc xong */
+    const againKey = key => key + ':again';
+    function buildAgain(rec, key) {
+        const nag = R().nagAfter(settings.nagMin), time = timeFromDeadline(rec.deadline); if (!nag || !time || !rec.dueDate) return null;
+        const [y, m, d] = rec.dueDate.split('-').map(Number), [hh, mm] = time.split(':').map(Number); if (new Date(y, m - 1, d, hh, mm + nag) <= new Date()) return null;
+        return {
+            id: eventIdFor(againKey(key)), status: 'confirmed', transparency: 'transparent',
+            summary: `🔁 Nhắc lại: ${isT3(rec) ? ((rec.calendarAlias || '').trim() || `Việc #${shortId(rec.id)}`) : rec.title} (nếu chưa xong)`,
+            description: `Hẹn ${time}. Đánh dấu xong trong Thư Ký thì nhắc này tự mất: ${appLink()}`,
+            extendedProperties: { private: { thukyId: againKey(key), app: 'thuky' } },
+            start: { dateTime: localDateTime(rec.dueDate, time, nag), timeZone: TZ }, end: { dateTime: localDateTime(rec.dueDate, time, nag + 15), timeZone: TZ }, reminders: popups([0])
+        };
+    }
+    /** was: true = đang có sự kiện phụ, false = chắc chắn không có, còn lại = chưa rõ (máy kia ghi) */
+    async function syncAgain(rec, key, base, was) {
+        const body = buildAgain(rec, key), url = `${base}/${eventIdFor(againKey(key))}`;
+        if (!body) { if (was !== false) await gapi('DELETE', url, null, [404, 410]); return false; }
+        let r = was ? await gapi('PUT', url, body, [404, 410]) : null;
+        if (!r || r.status !== 200) r = await gapi('POST', base, body, [409]);
+        if (r.status === 409) await gapi('PUT', url, body);
+        return true;
+    }
+
     function buildBody(coll, rec, key) {
         const t3 = isT3(rec);
         const alias = (rec.calendarAlias || '').trim();
@@ -358,18 +383,18 @@
                 summary: t3 ? (alias || `Lịch #${shortId(rec.id)}`) : rec.title,
                 location: t3 ? '' : (rec.location || ''),
                 start: { date: rec.date }, end: { date: `${end.getFullYear()}-${pad2(end.getMonth() + 1)}-${pad2(end.getDate())}` },
-                reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 240 }] }
+                reminders: popups(R().leads(rec))
             };
         }
         if (coll === 'events') {
-            const dur = Math.max(15, parseInt(rec.duration, 10) || 60);
+            const dur = Math.max(15, parseInt(rec.duration, 10) || 60), go = R().leaveAt(rec);
             return {
                 ...common,
-                summary: t3 ? (alias || `Lịch #${shortId(rec.id)}`) : rec.title,
+                summary: (t3 ? (alias || `Lịch #${shortId(rec.id)}`) : rec.title) + (go ? ` (đi lúc ${go})` : ''),   // thông báo của Google chỉ hiện tên, nên giờ phải đi nằm trong tên
                 location: t3 ? '' : (rec.location || ''),
                 start: { dateTime: localDateTime(rec.date, rec.time, 0), timeZone: TZ },
                 end: { dateTime: localDateTime(rec.date, rec.time, dur), timeZone: TZ },
-                reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: Number(settings.gcalReminderMin) || 15 }] }
+                reminders: popups(R().leads(rec, Number(settings.gcalReminderMin) || 15))
             };
         }
         if (coll === 'delegations') {
@@ -389,7 +414,7 @@
             summary: '⏰ Hạn: ' + (t3 ? (alias || `Việc #${shortId(rec.id)}`) : rec.title),
             start: { dateTime: localDateTime(rec.dueDate, time, 0), timeZone: TZ },
             end: { dateTime: localDateTime(rec.dueDate, time, 15), timeZone: TZ },
-            reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }, { method: 'popup', minutes: Number(settings.gcalTaskLeadMin) || 60 }] }
+            reminders: popups(R().leads(rec, Number(settings.gcalTaskLeadMin) || 60, time))
         };
     }
 
@@ -406,12 +431,12 @@
         const eid = body.id;
         const base = `/calendars/${encodeURIComponent(cid)}/events`;
         const known = rec.gcal && rec.gcal.calendarId === cid;   // sự kiện ghi ở lịch khác (bản sao lưu cũ) → coi như chưa có
-        let r;
+        let r, fresh = false;
         if (known) {
             r = await gapi('PUT', `${base}/${eid}`, body, [404, 410]);
             if (r.status !== 200) r = await gapi('POST', base, body, [404, 409]);
         } else {
-            r = await gapi('POST', base, body, [404, 409]);
+            r = await gapi('POST', base, body, [404, 409]); fresh = r.status !== 409;
             if (r.status === 409) r = await gapi('PUT', `${base}/${eid}`, body, [404]);   // đã tồn tại (tạo lặp, hoặc vừa Hoàn tác) → cập nhật
         }
         if (r.status === 404 && !calendarRecreated && await calendarGone(cid)) {
@@ -424,15 +449,16 @@
         }
         if (r.status === 404 || r.status === 409) throw Object.assign(new Error('Google chưa nhận mục này'), { code: r.status });
         if (/^[^@\s]+@(?!group\.calendar)[^@\s]+$/.test(r.data?.creator?.email || '') && !linked()) lsPut(HINT_KEY, r.data.creator.email);
-        const from = rec.gcal?.calendarId;
+        const from = rec.gcal?.calendarId, again = known ? rec.gcal.again : r.status === 200 && fresh ? false : undefined;
         rec.gcal = { calendarId: cid, eventId: eid, etag: r.data?.etag || '', updated: r.data?.updated || '' };
         pushed.set(key, cid);
+        if (coll === 'tasks') rec.gcal.again = await syncAgain(rec, key, base, again);
         if (from && from !== cid) await removeRemote(key, from).catch(e => { if (e.code === 401 || e.code === 0) throw e; });   // hai máy từng ghi vào hai lịch: chỉ giữ một, khỏi nhắc đôi
     }
 
-    async function removeRemote(key, cid = meta.calendarId) {
+    async function removeRemote(key, cid = meta.calendarId, again = key.startsWith('tasks:')) {
         if (!cid) return;
-        try { await gapi('DELETE', `/calendars/${encodeURIComponent(cid)}/events/${eventIdFor(key)}`, null, [404, 410]); }
+        try { for (const k of again ? [againKey(key), key] : [key]) await gapi('DELETE', `/calendars/${encodeURIComponent(cid)}/events/${eventIdFor(k)}`, null, [404, 410]); }
         catch (e) { if (cid === meta.calendarId || e.code !== 403 || e.rateLimited) throw e; }   // lịch cũ không còn quyền: bỏ qua
     }
 
@@ -443,8 +469,17 @@
         flushTimer = setTimeout(() => flush(), delay);
     }
 
+    /** v7.9: lịch đã nằm trên Google từ trước chỉ có một mốc nhắc. Đẩy lại một lần các mục còn ở phía trước, lúc đang có phiên để không phải xin đăng nhập */
+    function refreshReminders() {
+        if (!tokenValid() || meta.remindV === 79) return;
+        const d = new Date(), today = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        events.forEach(e => { if (e.gcal && !e.gext && !e.allDay && e.date >= today) e.gcalPending = true; });
+        tasks.forEach(t => { if (t.gcal && t.status !== 'done' && t.dueDate >= today && timeFromDeadline(t.deadline)) t.gcalPending = true; });
+        meta.remindV = 79; saveMeta();
+    }
     async function flush() {
         if (!meta || !enabled() || flushing) { renderChip(); return; }
+        refreshReminders();
         if (!pendingCount()) { settle(0); if (tokenValid()) { pullMain(); pushDigest().catch(() => {}); } return; }
         if (!tokenValid()) {
             setState('needs_auth');
@@ -475,7 +510,7 @@
                     if (isPushTarget(coll, rec)) {
                         await upsert(coll, rec);
                     } else if (rec.gcal) {
-                        await removeRemote(key, rec.gcal.calendarId || undefined);   // hoàn thành / bỏ ngày hạn → gỡ khỏi lịch
+                        await removeRemote(key, rec.gcal.calendarId || undefined, coll === 'tasks' && rec.gcal.again !== false);   // hoàn thành / bỏ ngày hạn → gỡ khỏi lịch
                         delete rec.gcal;
                         pushed.delete(key);
                     }
@@ -792,6 +827,6 @@
         get connected() { return tokenValid(); },
         get driveToken() { return popupValid() && driveOK ? token : null; },
         get meta() { return meta; },
-        _eventIdFor: eventIdFor, _buildBody: buildBody
+        _eventIdFor: eventIdFor, _buildBody: buildBody, _buildAgain: buildAgain
     };
 })();

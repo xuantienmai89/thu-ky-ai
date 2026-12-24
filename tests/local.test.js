@@ -220,3 +220,15 @@ test('v7.8: dời sang tuần sau, hỏi bận, báo đã làm', () => {
     for (const t of ['Lan đã nộp báo cáo chưa', 'Lan chưa nộp báo cáo', 'Tùng đã nộp báo cáo', 'Lan đã nộp']) assert.equal(u(t), null, t);
     for (const [v, t, want] of [['nộp', 'Nộp báo cáo', true], ['nộp', 'Làm báo cáo', true], ['nộp', 'Báo cáo tuần', true], ['soạn', 'Nộp báo cáo', false], ['gửi', 'Kiểm tra báo cáo', false], ['gọi', 'Gọi khách', true]]) assert.equal(L.settles(v, t), want, v + ' / ' + t);
 });
+
+test('mức nhắc riêng và giờ đi đường, nói bằng lời', () => {
+    const L = require('../js/local.js'), c = { today: '2026-12-24', now: '08:00', people: ['Lan', 'Minh'] }, u = t => L.understand(t, c), add = t => { const a = u(t)?.act; return a && [a.title, a.time ?? a.deadline, a.remind || 0, a.travel || 0]; }, sua = t => { const r = u(t); return r?.do === 'edit' && [r.last ? 'này' : r.q, r.patch.remind || 0, r.patch.travel || 0]; };
+    assert.deepEqual(add('đặt lịch họp với Minh 9h mai, nhắc trước 1 tiếng'), ['Họp với Minh', '09:00', [60], 0]); assert.deepEqual(add('đặt lịch họp với Minh 9 giờ sáng mai nhắc anh trước nửa tiếng nhé'), ['Họp với Minh', '09:00', [30], 0]);
+    assert.deepEqual(add('mai 9h họp với Lan, nhắc anh từ tối hôm trước'), ['Họp với Lan', '09:00', ['eve'], 0]); assert.deepEqual(add('mai 14h họp ở Thủ Đức, đi mất 40 phút'), ['Họp ở Thủ Đức', '14:00', 0, 40]);
+    assert.deepEqual(add('đặt lịch họp ở chi nhánh Thủ Đức 14h mai đi mất khoảng 1 tiếng rưỡi, nhắc trước 1 ngày'), ['Họp ở chi nhánh Thủ Đức', '14:00', [1440], 90]); assert.deepEqual(add('nhắc anh nộp báo cáo 3h chiều mai, nhắc trước 2 tiếng'), ['Nộp báo cáo', '15:00', [120], 0]); assert.deepEqual(add('nhắc anh gọi Lan 9h mai trước 30 phút'), ['Gọi Lan', '09:00', [30], 0]);
+    assert.deepEqual(sua('họp này nhắc trước 1 tiếng'), ['này', [60], 0]); assert.deepEqual(sua('họp này nhắc từ tối hôm trước'), ['này', ['eve'], 0]); assert.deepEqual(sua('đi mất 40 phút'), ['này', 0, 40]); assert.deepEqual(sua('nhắc trước 1 ngày và 30 phút cuộc họp giao ban'), ['họp giao ban', [1440, 30], 0]);
+    for (const t of ['nhắc anh trước 30 phút họp với Minh', 'nhắc anh 30 phút trước khi họp với Minh', 'nhắc anh họp với Minh trước 30 phút', 'họp với Minh nhắc trước ba mươi phút']) assert.deepEqual(sua(t), ['họp với Minh', [30], 0], t);
+    // "trước 5 giờ" là hạn 5 giờ, không phải 5 tiếng; hai nghĩa thì để AI hỏi
+    assert.deepEqual(add('nhắc anh trước 5 giờ nộp báo cáo'), ['Nộp báo cáo', '17:00', 0, 0]);
+    for (const t of ['nhắc anh trước 5 giờ', 'nhắc anh trước 3h họp với Minh', 'nhắc Lan trước 30 phút', 'giao Lan nộp báo cáo mai, nhắc trước 1 ngày', 'gửi tin nhắc trước 1 ngày cho khách', 'hôm qua đi mất 40 phút', 'đi bộ 30 phút', 'đi Hà Nội mất 2 tiếng', 'nhắc trước 1 tiếng được không', 'sao em không nhắc trước 1 tiếng', 'thêm việc nộp hồ sơ thứ sáu, nhắc trước 1 tiếng', 'đi Hải Phòng từ 26 đến 28, nhắc trước 30 phút', 'xóa lịch họp với Minh, nhắc trước 1 tiếng']) assert.equal(u(t), null, t);
+});

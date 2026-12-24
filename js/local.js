@@ -268,7 +268,9 @@
         let raw = trim(text); if (!raw || wordsN(raw) > 26) return null;
         if (/^Mai (?=\d|\p{Ll})/u.test(raw) && !(ctx.people || []).some(p => /(?:^| )mai$/iu.test(p))) raw = 'm' + raw.slice(1);   // bàn phím tự viết hoa đầu câu; danh bạ có người tên Mai thì để AI lo
         const q = question(raw, ctx); if (q) return q;
-        if (ASKING.test(raw) || MANY.test(raw)) return null;
+        if (ASKING.test(raw)) return null;
+        const pr = pickRemind(raw), pw = pr && withRemind(pr, ctx); if (pw !== undefined && pr) return pw;
+        if (MANY.test(raw)) return null;
         const cmd = command(raw, ctx), r = cmd || !/(?:cho|giúp|hộ) (?:anh|tôi|mình|sếp)(?!\p{L})/iu.test(nfc(text)) && bare(raw, ctx) || null, part = r && r.do !== 'all' && (r.act ? r.act.title : r.q);
         return part && DANGLE.test(part) || r?.do === 'edit' && / (?:và|rồi) /iu.test(r.q) ? null : r;
     }
@@ -399,7 +401,8 @@
             if (w.time && !w.date && w.time > ctx.now) w.date = ctx.today;
             const late = !!w.time && w.date === ctx.today && w.time < ctx.now; if (late) w.time = '';   // giờ đã qua: hỏi lại
             let title = w.rest, location = ''; const l = title.match(/^(.+?) (?:ở|tại) (.+)$/iu); if (l) { title = l[1]; location = cap(l[2]); }
-            title = tidyTitle(title); if (!title || /^(?:Họp|Hẹn|Gặp)?$/.test(title) || /^(?:Với|Cho|Để)(?: |$)/.test(title) || /(?<!\p{L})từ \d+ (?:đến|tới) \d+$/iu.test(title)) { if (!/^(?:Với) /.test(title)) return null; title = 'Hẹn ' + title.charAt(0).toLowerCase() + title.slice(1); }
+            title = tidyTitle(title); if (l && /^(?:Họp|Hẹn|Gặp)$/.test(title)) title += ' ở ' + l[2];   // "họp ở Thủ Đức"
+            if (!title || /^(?:Họp|Hẹn|Gặp)?$/.test(title) || /^(?:Với|Cho|Để)(?: |$)/.test(title) || /(?<!\p{L})từ \d+ (?:đến|tới) \d+$/iu.test(title)) { if (!/^(?:Với) /.test(title)) return null; title = 'Hẹn ' + title.charAt(0).toLowerCase() + title.slice(1); }
             const act = { type: 'create_event', title, date: w.date, time: w.time, duration: w.dur || 60, location, ...(ev ? { repeat: ev.rule } : {}) };
             return w.time && w.date ? { do: 'add', act } : { do: 'slot', act, part: w.part || w.meal || '', late };   // chỉ thiếu ngày hoặc giờ: hỏi lại ngay, không cần AI
         }
@@ -460,6 +463,41 @@
     const SENT = /^(?:nộp|gửi|trình|chuyển|hoàn thành|hoàn thiện|hoàn tất)$/, MADE = /^(?:nộp|gửi|trình|chuyển|làm|soạn|lập|viết|hoàn thành|hoàn thiện|hoàn tất|chuẩn bị|tổng hợp)$/;
     /** Việc tên này có xong khi người ta báo đã làm động từ v không? Nộp rồi thì coi như làm rồi; mới soạn thì chưa phải đã nộp */
     function settles(v, title) { const t = nfc(title).toLowerCase().match(rx(`^${VERB}${E}`))?.[0]; return !t || t === 'báo cáo' ? MADE.test(v) : t === v || SENT.test(v) && MADE.test(t); }
+
+    // ---------- Mức nhắc riêng và giờ đi đường ----------
+    const AMT = `(?:nửa tiếng|(?:\\d{1,3}|${NS}) (?:phút|p|ph|tiếng|giờ đồng hồ|ngày|hôm|tuần)(?: rưỡi| (?:\\d{1,2}|${NS}) phút)?)`, AMTH = `(?:${AMT}|[1-6] ?(?:h|giờ))`, ABOUT = '(?:(?:khoảng|tầm|chừng|cỡ|độ|cả|gần) )?';
+    function amount(t) {
+        const s = nfc(t).toLowerCase(); if (s === 'nửa tiếng') return 30;
+        const m = s.match(rx(`^(\\d{1,3}|${NS}) ?(phút|ph|p|tiếng|giờ đồng hồ|giờ|h|ngày|hôm|tuần)(?: (rưỡi)| (\\d{1,2}|${NS}) phút)?$`)); if (!m) return 0;
+        const n = x => /^\d/.test(x) ? +x : num(x), u = /^p/.test(m[2]) ? 1 : /^(?:tiếng|giờ|h)/.test(m[2]) ? 60 : m[2] === 'tuần' ? 10080 : 1440; if (m[3] && u !== 60) return 0;
+        return n(m[1]) * u + (m[3] ? 30 : 0) + (m[4] ? n(m[4]) : 0) || 0;
+    }
+    const ME = '(?: (?:cho )?(?:anh|tôi|mình|sếp))?', EVES = '(?:từ |vào )?(?:buổi )?tối (?:ngày |hôm )?(?:hôm )?trước';
+    const AHEAD = `(?:(?:từ )?(?:trước|sớm)(?: hơn| trước)?(?: đó| giờ họp)? ${ABOUT}(${AMTH})(?:(?: và|,)(?: trước)? ${ABOUT}(${AMT}|${EVES}))?|(?:từ )?(${AMT}) trước(?: đó)?|(${EVES})(?:(?: và|,)(?: trước)? (${AMT}))?)`;
+    const R_AHEAD = rx(`(?:^|,? (?:và |rồi |thì |nhớ |em )*)(?:nhắc|báo)(?: (?:lịch|họp))?${ME}(?: (?:lịch|họp) (?:này|đó))? ${AHEAD}${E}`), R_AFTER = rx(`^(?:nhắc|báo)${ME} (.+?) trước ${ABOUT}(${AMT})$`);
+    const THERE = '(?: (?:đến|tới|ra|sang|lên|xuống|qua) (?:đó|nơi|chỗ đó|chỗ họp))?', R_TRIP = rx(`(?:^|,? (?:và |mà |vì )*)(?:(?:anh|tôi|mình|sếp) )?(?:(?:phải|sẽ|cũng) )*(?:(?:đi lại|đi đường|đường đi|đi xe|đi taxi|đi|di chuyển|lái xe|chạy xe|chạy|(?:ra|đến|tới|sang|qua|lên|xuống) (?:đó|nơi))${THERE}(?: cũng)? (?:mất|hết|tốn) ${ABOUT}(${AMTH})|(?:đi đường|đường đi|di chuyển) ${ABOUT}(${AMT})|mất ${ABOUT}(${AMTH}) (?:đi đường|đi xe|đi lại|di chuyển|lái xe|chạy xe))(?: (?:đi đường|đi xe|di chuyển|đường|lận))?${E}`);
+    /** "…, nhắc anh trước 1 tiếng", "nhắc từ tối hôm trước", "đi mất 40 phút" → {rest, remind, travel}. head: câu mở đầu bằng lời nhắc. hour: nói "trước 2h", có thể là 2 giờ chiều */
+    function pickRemind(text) {
+        let s = nfc(text), m, out = { rest: '', remind: null, travel: 0, head: false, hour: false }; const val = x => !x ? null : rx(`^${EVES}$`).test(x) ? 'eve' : amount(x), cut = () => { s = nfc(`${s.slice(0, m.index)} ${s.slice(m.index + m[0].length)}`).replace(/ +,/g, ',').replace(/^[ ,]+|[ ,]+$/g, ''); };
+        if ((m = s.match(R_AHEAD))) { const l = m.slice(1, 6).map(val).filter(x => x !== null); if (l.some(x => !x)) return null; out.remind = l; out.head = !m.index; out.hour = /\d ?(?:h|giờ)$/iu.test(m[1] || ''); cut(); }
+        else if ((m = s.match(R_AFTER)) && amount(m[2])) { const e = rx(`^(?:họp|hẹn|lịch|cuộc|buổi)${E}`).test(m[1]); out.remind = [amount(m[2])]; out.head = e; out.weak = !e; s = e ? m[1] : 'nhắc anh ' + m[1]; }
+        if ((m = s.match(R_TRIP))) { const n = amount(m[1] || m[2] || m[3]); if (n < 5 || n > 720) return null; out.travel = n; cut(); }
+        if (!out.remind && !out.travel) return null;
+        out.rest = s.replace(/^(?:khi|giờ|lúc|của|cho|về|là|có|để|thì|nhé|và) (?!\d)/iu, '').replace(/,? (?:nhé|nha|và|thì|nhớ|em)$/iu, '').trim(); return out;
+    }
+    const THIS = rx(`^(?:(?:cái )?(?:(?:cuộc|buổi|lịch|việc) )?(?:họp|hẹn|gặp|lịch|cuộc|buổi|việc|cái)?(?: (?:này|đó|đấy|ấy|vừa rồi|vừa đặt|vừa xong|vừa ghi|mới đặt))+)?$`);
+    /** undefined = lời nhắc này không chắc là mức nhắc ("nhắc anh trước 5 giờ nộp báo cáo" là hạn 5 giờ), để phần sau hiểu như thường */
+    function withRemind(p, ctx) {
+        const set = { ...(p.remind ? { remind: p.remind } : {}), ...(p.travel ? { travel: p.travel } : {}) }, edit = x => ({ do: 'edit', type: 'update', at: {}, q: '', kinds: ['E', 'T'], patch: set, ...x });
+        if (THIS.test(p.rest)) return p.hour && !p.rest ? undefined : edit({ last: true });
+        if (ASKING.test(p.rest) || MANY.test(p.rest) || pickRemind(p.rest)) return null;
+        const u = understand(p.rest, ctx), a = u?.act, far = p.remind?.every(x => x === 'eve' || x >= 1440);
+        const fits = a && (u.do === 'add' || u.do === 'slot') && (a.type === 'create_event' ? !a.allDay || far && !p.travel : a.type === 'create_task' && !p.travel && !p.hour && a.dueDate && (Core.timeInText(a.deadline) || far));
+        const w = when(p.rest, ctx), k = !w.bad && !w.dur && kindOf(w.rest), old = k && (p.head || k.kinds.length < 3) && (k.q || w.date || w.time) && !(p.hour && (k.kinds.length > 1 || k.kinds[0] !== 'E')) ? edit({ ...k, at: { date: w.date, time: w.time, part: w.part } }) : null;
+        if (fits) return { ...u, act: { ...a, ...set }, ...(u.bare && old ? { old } : {}) };
+        if (p.hour && p.head && old) return null;   // "nhắc anh trước 3h họp với Minh": 3 tiếng hay 3 giờ chiều, để AI hỏi
+        return p.weak || p.hour && !old ? undefined : u ? null : old;
+    }
 
     // ---------- Câu hỏi trả lời được từ dữ liệu trên máy ----------
     const only = (s, list) => s.split(' ').filter(Boolean).every(w => list.has(w));
@@ -545,7 +583,7 @@
         return { text: cap(a.p), ask: a.s < .8 || a.low < .5 || !!(a.n && a.s < 1) || RISKY.has(a.p), was: s };
     }
 
-    const calc = { span, every, monthEnd, settles, wholeEvent, asking, saysDay, repairDue, clocks, repairTime, amend, cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
+    const calc = { pickRemind, span, every, monthEnd, settles, wholeEvent, asking, saysDay, repairDue, clocks, repairTime, amend, cleanTitle, repairEvent, understand, slotFill, when, digits, trim, personAt, sound, near, likeName, fixNames, fixHeard, phrases, inPart, addDays, PART };
     if (typeof module !== 'undefined' && module.exports) { module.exports = calc; return; }
     root.ThuKyLocal = calc;
 })(typeof window !== 'undefined' ? window : globalThis);

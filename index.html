@@ -1107,7 +1107,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v7.8</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v7.9</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1184,6 +1184,11 @@
                         <div>
                             <label class="block text-slate-500 mb-1">Nhắc hạn chót trước</label>
                             <select id="set-gcal-lead" class="w-full flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"><option value="30">30 phút</option><option value="60">1 giờ</option><option value="120">2 giờ</option><option value="1440">1 ngày</option></select>
+                        </div>
+                        <div class="col-span-2">
+                            <label for="set-nag" class="block text-slate-500 mb-1">Việc quá giờ mà chưa xong</label>
+                            <select id="set-nag" class="w-full flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2"><option value="15">Nhắc lại sau 15 phút</option><option value="30">Nhắc lại sau 30 phút</option><option value="60">Nhắc lại sau 1 giờ</option><option value="0">Không nhắc lại</option></select>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Đây là mức chung. Lịch nào cần khác thì nói "họp này nhắc trước 1 tiếng", "đi mất 40 phút", hoặc bấm Sửa ở lịch đó.</p>
                         </div>
                     </div>
                     <p id="set-gcal-status" class="text-[11px] font-semibold text-sky-800 dark:text-sky-300">Chưa kết nối</p>
@@ -1857,7 +1862,7 @@
             showToast('Đã thêm công việc mới!', 'success');
         }
 
-        function addTaskItem({ title, category = 'Tín dụng/Dự án', priority = 'medium', deadline = '', dueDate = '', isConfidential = false, repeat = '', promisedTo = '', sourceId = '' }) {
+        function addTaskItem({ title, category = 'Tín dụng/Dự án', priority = 'medium', deadline = '', dueDate = '', isConfidential = false, repeat = '', promisedTo = '', sourceId = '', remind = null }) {
             const promised = String(promisedTo || '').replace(/^@/, '').trim();
             if (promised) ensureContactExists(promised);
             tasks.unshift({
@@ -1871,7 +1876,7 @@
                 rescheduleCount: 0,
                 isConfidential: !!isConfidential,
                 ...(ThuKyPlanner.RULES[repeat] && normalizeISODate(dueDate) ? { repeat } : {}),
-                ...(promised ? { promisedTo: promised } : {}), ...(sourceId ? { sourceId } : {}),
+                ...(promised ? { promisedTo: promised } : {}), ...(sourceId ? { sourceId } : {}), ...(normalizeISODate(dueDate) && ThuKyRemind.clean(remind) ? { remind: ThuKyRemind.clean(remind) } : {}),
                 subtasks: [],
                 createdAt: new Date().toISOString(),
                 completedAt: ''
@@ -2738,16 +2743,17 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
         }
         function sortEvents() { events.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); }
 
-        function addEventItem({ title, date = todayISO, time = '09:00', location = 'Phòng họp / Trực tuyến', duration = 60, repeat = '', allDay = false, to = '' }) {
+        function addEventItem({ title, date = todayISO, time = '09:00', location = 'Phòng họp / Trực tuyến', duration = 60, repeat = '', allDay = false, to = '', remind = null, travel = 0 }) {
+            const own = ThuKyRemind.clean(remind)?.filter(x => !allDay || x === ThuKyRemind.EVE || x >= 1440), go = allDay ? 0 : ThuKyRemind.trip(travel), extra = { ...(own?.length ? { remind: own } : {}), ...(go ? { travel: go } : {}) };
             const day = normalizeISODate(date) || todayISO, end = normalizeISODate(to);
-            if (allDay) events.push({ id: uid('e'), title: String(title || '').trim() || 'Lịch cả ngày', date: day, to: end > day ? end : day, allDay: true, time: '', location: String(location || '').trim(), ...(ThuKyPlanner.RULES[repeat] ? { repeat } : {}) });
+            if (allDay) events.push({ id: uid('e'), title: String(title || '').trim() || 'Lịch cả ngày', date: day, to: end > day ? end : day, allDay: true, time: '', location: String(location || '').trim(), ...extra, ...(ThuKyPlanner.RULES[repeat] ? { repeat } : {}) });
             else events.push({
                 id: uid('e'),
                 title: String(title || '').trim() || 'Cuộc họp',
                 date: day,
                 time: normalizeTime(time) || '09:00',
                 location: String(location || '').trim(),
-                duration: Math.max(15, parseInt(duration, 10) || 60),
+                duration: Math.max(15, parseInt(duration, 10) || 60), ...extra,
                 ...(ThuKyPlanner.RULES[repeat] ? { repeat } : {})
             });
             if (repeat) ThuKyPlanner.extendSeries();
@@ -2797,10 +2803,10 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
 
         // Nhắc giờ khi app đang mở (js/remind.js): thông báo trong app, trong màn hình trò chuyện, và thông báo hệ thống nếu được cấp quyền
         function checkMeetingReminders() {
-            const list = ThuKyRemind.due({ events: meetings(), tasks, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60 });
+            const list = ThuKyRemind.due({ events: meetings(), tasks, now: Date.now(), lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: ThuKyRemind.nagAfter(settings.nagMin) });
             list.filter(x => !notifiedEventIds.has(x.key)).forEach(x => {
                 notifiedEventIds.add(x.key);
-                showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : null);
+                showToast('🔔 ' + x.text, 'info', x.kind === 'E' ? { label: 'Chuẩn bị', fn: () => ThuKyOffice.prep(x.rec) } : x.nag ? { label: 'Đã xong', fn: () => setTaskStatus(x.rec.id, 'done') } : null);
                 ThuKyVoice.remind(x.text);
                 if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
                 if (settings.meetingNotify) ThuKyRemind.notify('Orion nhắc Sếp', x.text, x.key);
@@ -2836,7 +2842,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const now = new Date();
             const tomorrowISO = getOffsetDateISO(1);
             const dayCard = x => {
-                const at = !showPastEvents && x.date < todayISO ? todayISO : x.date, now = x.date <= todayISO && x.to >= todayISO;
+                const own = x.mine ? ThuKyRemind.words(events.find(e => e.id === x.id) || {}) : '', at = !showPastEvents && x.date < todayISO ? todayISO : x.date, now = x.date <= todayISO && x.to >= todayISO;
                 return { at, html: `
                     <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl border ${now ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70' : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'} ${x.to < todayISO ? 'opacity-60' : ''}" data-day="${escapeHTML(x.id)}">
                         <div class="flex items-center gap-3 min-w-0">
@@ -2847,6 +2853,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                             <div class="min-w-0">
                                 <p class="text-sm font-bold text-slate-800 dark:text-slate-100 sm:truncate">${escapeHTML(x.title)}</p>
                                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${x.to > at ? `Đến hết ${fmtDateVN(x.to)} • ` : ''}${x.fest ? 'Ngày lễ' : x.look ? `Lịch của ${escapeHTML(x.name || 'người khác')}` : x.name ? escapeHTML(x.name) : x.mine ? 'Lịch của Sếp' : 'Lịch Google, chỉ xem'}</p>
+                                ${own ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">🔔 ${escapeHTML(own)}</p>` : ''}
                             </div>
                         </div>
                         ${x.mine ? `<div class="flex items-center gap-1.5 flex-shrink-0"><button onclick="ThuKyScout.editEvent('${x.id}')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition"><i data-lucide="pencil" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i> Sửa</button><button onclick="deleteEvent('${x.id}')" aria-label="Xóa lịch này" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>` : ''}
@@ -2872,6 +2879,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                                     ${ev.gext && !ev.location ? '' : `<i data-lucide="map-pin" class="w-3 h-3"></i> ${escapeHTML(ev.location || 'Phòng họp / Trực tuyến')}
                                     <span class="mx-1">•</span>`}<i data-lucide="timer" class="w-3 h-3"></i> ${durationLabel(ev.duration)}${ev.gext ? '<span class="mx-1">•</span>' + (ThuKyCore.isLook(ev) ? `Lịch của ${escapeHTML(ev.gext.name || 'người khác')}, chỉ xem` : isNews(ev) ? '📰 Tin theo dõi' : `${ev.gext.name ? escapeHTML(ev.gext.name) : 'Lịch Google'}, chỉ xem`) : ''}
                                 </p>
+                                ${ThuKyRemind.words(ev) ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">🔔 ${escapeHTML(ThuKyRemind.words(ev))}</p>` : ''}
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
@@ -2918,11 +2926,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
                 `DTEND;TZID=Asia/Ho_Chi_Minh:${formatICSLocalDateTime(ev.date, ev.time, dur)}`,
                 `SUMMARY:${escapeICS(ev.title)}`,
                 `LOCATION:${escapeICS(ev.location || 'Văn phòng / Trực tuyến')}`,
-                'BEGIN:VALARM',
-                'TRIGGER:-PT15M',
-                'ACTION:DISPLAY',
-                `DESCRIPTION:Nhắc lịch họp sau 15 phút: ${escapeICS(ev.title)}`,
-                'END:VALARM',
+                ...ThuKyRemind.leads(ev, settings.gcalReminderMin || 15).flatMap(m => ['BEGIN:VALARM', `TRIGGER:-PT${m}M`, 'ACTION:DISPLAY', `DESCRIPTION:${escapeICS(m ? `Còn ${ThuKyRemind.span(m)}: ${ev.title}` : `Đến giờ: ${ev.title}`)}`, 'END:VALARM']),
                 'END:VEVENT'
             ].join('\r\n');
         }
@@ -2944,7 +2948,7 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const ev = events.find(e => e.id === id);
             if (!ev) return;
             downloadICSFile([buildVEventBlock(ev)], `LichHop_${ev.date}_${ev.time.replace(':', '')}.ics`);
-            showToast('Đã tải file lịch .ics (kèm báo thức 15 phút)!', 'success');
+            showToast('Đã tải file lịch .ics (kèm giờ nhắc)!', 'success');
         }
 
         function exportAllEventsICS() {
@@ -3651,14 +3655,14 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                     addDelegationItem({ title: act.title, assignee, dueDate, priority: act.priority, channel: act.channel === 'Email' ? 'Email' : 'Zalo', note: act.content || '', sourceId: act.sourceId });
                     badges.push(`🤝 Đã giao cho @${assignee}: "${act.title}" (hạn ${fmtDateVN(dueDate)}${said ? '' : ', em tạm đặt'})`);
                 } else if (act.type === 'create_task') {
-                    addTaskItem({ title: act.title, category: act.category, priority: act.priority, dueDate: act.dueDate || act.date, deadline: act.deadline || '', repeat: act.repeat, promisedTo: act.promisedTo, sourceId: act.sourceId, isConfidential: act.isConfidential });
+                    addTaskItem({ title: act.title, category: act.category, priority: act.priority, dueDate: act.dueDate || act.date, deadline: act.deadline || '', repeat: act.repeat, promisedTo: act.promisedTo, sourceId: act.sourceId, isConfidential: act.isConfidential, remind: act.remind });
                     badges.push(`${tasks[0].promisedTo ? `🤝 Đã ghi lời hứa với ${tasks[0].promisedTo}` : `✅ Đã thêm việc${act.isConfidential ? ' Mật' : ''}`}: "${act.title}"${tasks[0].dueDate ? ` (hạn ${fmtDateVN(tasks[0].dueDate)}${tasks[0].repeat ? ', lặp ' + ThuKyPlanner.RULES[tasks[0].repeat] : ''})` : ''}`);
                     if (tasks[0].promisedTo && !tasks[0].dueDate) badges.push(`❓ Lời hứa này chưa có hạn, ${settings.userTitle} cho em ngày để em nhắc.`);
                     if (ThuKyPlanner.RULES[act.repeat] && !tasks[0].repeat) badges.push(`❓ "${act.title}" chưa lặp được vì chưa có ngày bắt đầu.`);
                 } else if (act.type === 'create_event') {
                     const date = normalizeISODate(act.date), time = normalizeTime(act.time);
                     if (date && act.allDay === true && !time) {
-                        const to = normalizeISODate(act.to || act.endDate); addEventItem({ title: act.title, date, to, allDay: true, location: act.location, repeat: act.repeat });
+                        const to = normalizeISODate(act.to || act.endDate); addEventItem({ title: act.title, date, to, allDay: true, location: act.location, repeat: act.repeat, remind: act.remind });
                         badges.push(`📅 Đã đặt lịch cả ngày: ${fmtDateVN(date)}${to > date ? ` đến ${fmtDateVN(to)}` : ''} — "${act.title}"${ThuKyPlanner.RULES[act.repeat] ? `, lặp ${ThuKyPlanner.RULES[act.repeat]}` : ''}`);
                         return;
                     }
@@ -3666,8 +3670,9 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                         badges.push(`❓ Chưa đặt lịch "${act.title}": em chưa rõ ${!date && !time ? 'ngày giờ' : (!date ? 'ngày' : 'giờ')}. ${settings.userTitle} nói lại giúp em.`);
                         return;
                     }
-                    addEventItem({ title: act.title, date, time, duration: act.duration || 60, location: act.location || 'Phòng họp', repeat: act.repeat });
-                    badges.push(`📅 Đã đặt lịch: ${time} ${fmtDateVN(date)} — "${act.title}"${ThuKyPlanner.RULES[act.repeat] ? `, lặp ${ThuKyPlanner.RULES[act.repeat]}` : ''}`);
+                    addEventItem({ title: act.title, date, time, duration: act.duration || 60, location: act.location || 'Phòng họp', repeat: act.repeat, remind: act.remind, travel: act.travel });
+                    const own = ThuKyRemind.words({ ...act, time, allDay: false });
+                    badges.push(`📅 Đã đặt lịch: ${time} ${fmtDateVN(date)} — "${act.title}"${own ? ', ' + own : ''}${ThuKyPlanner.RULES[act.repeat] ? `, lặp ${ThuKyPlanner.RULES[act.repeat]}` : ''}`);
                 } else if (act.type === 'create_note') {
                     addNoteItem({ title: act.title, content: act.content || act.title, tags: 'AI' });
                     badges.push(`📝 Đã lưu ghi chú: "${act.title}"`);
@@ -3782,7 +3787,7 @@ Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.${opt.replay 
 Lịch 8 ngày tới: ${buildDateContext()}.
 Nhân sự đã có hồ sơ: ${contacts.map(c => c.name).join(', ') || 'chưa có'}.
 ${dataContext}
-${ThuKyRemind.facts({ lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, push: !!settings.gcalPush, connected: ThuKySync.connected, waiting: ThuKySync.pendingCount() })}
+${ThuKyRemind.facts({ lead: settings.gcalReminderMin || 15, taskLead: settings.gcalTaskLeadMin || 60, nag: ThuKyRemind.nagAfter(settings.nagMin), push: !!settings.gcalPush, connected: ThuKySync.connected, waiting: ThuKySync.pendingCount() })}
 
 NHIỆM VỤ:
 Phân tích yêu cầu MỚI NHẤT của ${settings.userTitle} (dùng ngữ cảnh các lượt trước nếu cần). CHỈ trả lời đúng câu mới nhất; tuyệt đối không trả lời lại hay chèn nội dung của các câu hỏi cũ. Chỉ tạo action khi ${settings.userTitle} thể hiện rõ ý muốn; với câu hỏi, tra cứu, soạn thảo, phân tích, tâm sự thì để actions rỗng.
@@ -3797,6 +3802,7 @@ SỬA MỤC ĐÃ CÓ: dùng đúng mã đứng đầu mục ở trên (T1, E2, D
 1b. ${settings.userTitle} TỰ HỨA hoặc nhận làm gì cho người khác ("anh hứa gửi Lan...", "anh nhận với Hùng sẽ...") -> type="create_task" với promisedTo = tên người được hứa, title = việc ${settings.userTitle} phải làm, dueDate = hạn đã hứa. KHÔNG dùng create_delegation cho trường hợp này.
 2. Việc cá nhân -> type="create_task": title, category (Tín dụng/Dự án | Nội bộ | Cá nhân | Khẩn cấp), priority, dueDate (YYYY-MM-DD nếu xác định được), deadline (giờ/ghi chú ngắn, VD "17:00").
 3. Lịch họp/sự kiện -> type="create_event": title (tên ngắn 2 đến 10 chữ), BẮT BUỘC có date (YYYY-MM-DD), time (HH:MM 24h), duration (số phút, mặc định 60), location. Riêng lịch cả ngày hoặc kéo dài nhiều ngày (đi công tác, nghỉ phép, tiếp đoàn cả ngày): allDay=true, date = ngày đầu, endDate = ngày cuối (một ngày thì bỏ trống), không điền time.
+3b. Mức nhắc riêng, CHỈ điền khi ${settings.userTitle} nói rõ, dùng cho create_event, create_task và update: "nhắc trước 1 tiếng" -> remindBefore=60 (số phút); "nhắc từ tối hôm trước" -> remindBefore=-1; "đi mất 40 phút", "cách đó 40 phút đi xe" -> travelMinutes=40 (chỉ cho lịch). Đừng nhầm với duration là thời lượng cuộc họp.
 4. Ghi chú/biên bản -> type="create_note": title, content.
 Mỗi trường chỉ ghi GIÁ TRỊ CUỐI CÙNG. Tuyệt đối không ghi suy luận, phương án, trích lời Sếp hay tên trường khác vào title.
 ${memoryPromptBlock()}${memoryInstructionBlock()}
@@ -3845,6 +3851,8 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                                             priority: { type: "STRING" },
                                             deadline: { type: "STRING" },
                                             duration: { type: "INTEGER" },
+                                            remindBefore: { type: "INTEGER", description: "Nhắc trước bao nhiêu phút, -1 là từ tối hôm trước. Không nói thì bỏ trống" },
+                                            travelMinutes: { type: "INTEGER", description: "Số phút đi đường tới nơi họp. Không nói thì bỏ trống" },
                                             location: { type: "STRING" },
                                             channel: { type: "STRING" },
                                             content: { type: "STRING" }
@@ -5169,6 +5177,7 @@ ${pending || 'Trống'}
             document.getElementById('set-gcal-client').value = settings.gcalClientId || '';
             document.getElementById('set-gcal-remind').value = String(settings.gcalReminderMin || 15);
             document.getElementById('set-gcal-lead').value = String(settings.gcalTaskLeadMin || 60);
+            document.getElementById('set-nag').value = String(ThuKyRemind.nagAfter(settings.nagMin));
             if (window.ThuKySync) ThuKySync.renderSettingsStatus();
             setAIStatus(getProviderKey(getProvider()) ? 'Đã lưu key' : 'Chưa có key', getProviderKey(getProvider()) ? 'idle' : 'err');
             document.getElementById('set-pin-enabled').checked = !!settings.pinEnabled;
@@ -5216,9 +5225,11 @@ ${pending || 'Trống'}
             saveGcalClientIdQuick();
             const newRemind = parseInt(document.getElementById('set-gcal-remind').value, 10) || 15;
             const newLead = parseInt(document.getElementById('set-gcal-lead').value, 10) || 60;
-            const remindChanged = newRemind !== (settings.gcalReminderMin || 15) || newLead !== (settings.gcalTaskLeadMin || 60);
+            const newNag = parseInt(document.getElementById('set-nag').value, 10) || 0, nagChanged = newNag !== ThuKyRemind.nagAfter(settings.nagMin);
+            const remindChanged = nagChanged || newRemind !== (settings.gcalReminderMin || 15) || newLead !== (settings.gcalTaskLeadMin || 60);
             settings.gcalReminderMin = newRemind;
             settings.gcalTaskLeadMin = newLead;
+            settings.nagMin = newNag;
             if (remindChanged && settings.gcalPush && window.ThuKySync) ThuKySync.markAllPending();
             updateAISubtitle();
             const pinOn = document.getElementById('set-pin-enabled').checked;
@@ -5471,18 +5482,18 @@ ${pending || 'Trống'}
     <!-- Đồng bộ Google Calendar (Phase 1a) — xem js/gcal-sync.js -->
     <script src="js/glink.js?v=b1462e47"></script>
     <script src="js/daycal.js?v=d3998194"></script>
-    <script src="js/gcal-sync.js?v=14f997f3"></script>
+    <script src="js/gcal-sync.js?v=4c2e35ae"></script>
     <script src="js/ear.js?v=f6286bd2"></script>
     <script src="js/lunar.js?v=cc50872c"></script>
-    <script src="js/remind.js?v=908d3feb"></script>
+    <script src="js/remind.js?v=23a03928"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
     <script src="js/voice.js?v=83712927"></script>
-    <script src="js/local.js?v=d1bf47f0"></script>
-    <script src="js/commands.js?v=9ebc9000"></script>
+    <script src="js/local.js?v=04fe7e13"></script>
+    <script src="js/commands.js?v=b04e96c2"></script>
     <script src="js/vault.js?v=ee6090c7"></script>
     <script src="js/planner.js?v=d0c13877"></script>
     <script src="js/office.js?v=b1544973"></script>
-    <script src="js/scout.js?v=ec9ce2a7"></script>
+    <script src="js/scout.js?v=534e9b29"></script>
     <script src="js/meet.js?v=4eadf805"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
     <script src="js/inbox.js?v=f2d62186"></script>
