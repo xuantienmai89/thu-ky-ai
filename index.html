@@ -1112,7 +1112,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.4</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v8.5</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -3797,7 +3797,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
                 const dataContext = ThuKyCommands.buildContext(promptText);
                 const talking = ThuKyVoice.active;
 
-                const webOn = settings.webSearch !== 'off';
+                const webOn = settings.webSearch !== 'off', askKho = !opt.quiet && !opt.noLocal && !currentImg && ThuKyKnow.wants(userText);
                 const place = (settings.userLocation || 'Hà Nội').trim();
                 const systemPrompt = `Bạn tên là Orion, thư ký riêng của ${settings.userTitle} trong app Thư Ký. Khi được hỏi tên thì xưng là Orion. Câu của người dùng có thể do máy nghe chép lại nên sai vài chữ gần âm (ví dụ "rời" là "dời", "khi chú" là "ghi chú"): hiểu theo ngữ cảnh, không rõ thì hỏi lại, nhất là khi xóa. Giọng nói nhận dạng có thể ghi tên bạn thành "Ô ri ông", "O Ryan", "ori ơn": hiểu là đang gọi bạn. Xưng "em", gọi "${settings.userTitle}". Phong cách: ${personaDesc}.
 Thời điểm hiện tại: ${new Date().toLocaleString('vi-VN')}.${opt.replay && opt.at ? `\nCÂU MỚI NHẤT được nói lúc ${new Date(opt.at).toLocaleString('vi-VN')} nhưng bây giờ mới gửi được. Mọi mốc như "mai", "chiều nay", "2 tiếng nữa" tính từ LÚC NÓI. Nếu giờ đó đã qua thì không tạo, hỏi lại.` : ''}
@@ -3825,7 +3825,8 @@ Mỗi trường chỉ ghi GIÁ TRỊ CUỐI CÙNG. Tuyệt đối không ghi suy
 ${memoryPromptBlock()}${memoryInstructionBlock()}
 TRỢ LÝ ĐA NĂNG: ngoài quản lý công việc, hãy trả lời ĐẦY ĐỦ mọi câu hỏi khác như một chuyên gia (kiến thức chung, tài chính – đầu tư, tín dụng ngân hàng, pháp luật, sức khỏe, nấu ăn, học tập, dịch thuật, viết email/văn bản, tính toán, lên kế hoạch...). Không từ chối vì "ngoài phạm vi"; không lái câu trả lời về lịch/công việc khi không được hỏi. Câu cần phân tích sâu thì trả lời có cấu trúc (kết luận trước, rồi gạch đầu dòng).
 Quy đổi mốc tương đối theo lịch 8 ngày ở trên ("sáng mai" = 09:00 ngày mai, "chiều nay" = 14:00 hôm nay, "cuối tuần" = Thứ Sáu tuần này nếu là hạn chót). Một câu có thể sinh nhiều action.
-Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, được dùng markdown (**đậm**, gạch đầu dòng). Nếu đã tạo action thì xác nhận lại ngắn gọn ngày giờ đã hiểu.${webOn ? `
+Trường reply: trả lời tự nhiên bằng tiếng Việt, ngắn gọn, được dùng markdown (**đậm**, gạch đầu dòng). Nếu đã tạo action thì xác nhận lại ngắn gọn ngày giờ đã hiểu.${askKho ? `
+TRA KHO: máy của ${settings.userTitle} có kho tài liệu riêng mà bạn không thấy. Nếu câu mới nhất hỏi về quy định, sản phẩm, thủ tục, hướng dẫn hay kiến thức, điền librarySearch = 3 đến 5 cụm ngắn (2 đến 6 chữ) mà VĂN BẢN CHÍNH THỨC hay dùng cho đúng ý đó, cụm sát nhất đứng trước (ví dụ hỏi "bảo lãnh thì phải để lại bao nhiêu tiền" thì điền "tỷ lệ ký quỹ bảo lãnh", "mức ký quỹ tối thiểu", "ký quỹ"). Vẫn trả lời ở reply như thường, đừng nhắc tới kho.` : ''}${webOn ? `
 TRA CỨU WEB: nếu trả lời đúng cần thông tin thời gian thực hoặc mới hơn hiểu biết của bạn (thời tiết, tin tức, giá vàng, tỷ giá, lãi suất, giá cổ phiếu/VN-Index, kết quả thể thao, giờ mở cửa, sự kiện gần đây, văn bản pháp luật mới, thông tin doanh nghiệp/người cụ thể...) thì điền webSearch = câu truy vấn Google ngắn gọn (tiếng Việt, kèm địa điểm "${place}" nếu hỏi thời tiết mà không nêu nơi, kèm ngày nếu cần) và để reply = "Em đang tra cứu...". KHÔNG được bịa số liệu thời gian thực. Câu hỏi không cần tra cứu thì để webSearch rỗng.` : ''}
 THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng, có nên mang áo mưa/áo ấm... thì điền weatherPlace = tên địa điểm (không nêu nơi thì dùng "${place}"), để webSearch rỗng, reply = "Em đang xem thời tiết...". Câu khác để weatherPlace rỗng.${talking ? `
 ĐANG TRÒ CHUYỆN BẰNG GIỌNG NÓI: reply sẽ được đọc thành tiếng. Nói như một người thư ký thân tín đang ngồi cạnh: tự nhiên, ấm áp, 1–4 câu ngắn, KHÔNG markdown, KHÔNG gạch đầu dòng, không đọc đường link. Biết hưởng ứng, góp ý thẳng thắn khi thấy chưa ổn, thi thoảng hỏi lại một câu để hiểu thêm, không nịnh. Câu nói nhận bằng giọng nên có thể sai chữ: tự hiểu theo ngữ cảnh, chỗ nào quan trọng mà mơ hồ thì hỏi lại. Câu hỏi cần giải thích dài thì nói ý chính trước rồi hỏi có muốn nghe kỹ hơn không.` : ''}`;
@@ -3845,6 +3846,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                             properties: {
                                 reply: { type: "STRING" },
                                 webSearch: { type: "STRING" },
+                                ...(askKho ? { librarySearch: { type: "ARRAY", items: { type: "STRING" } } } : {}),
                                 weatherPlace: { type: "STRING" },
                                 remember: { type: "ARRAY", items: { type: "OBJECT", properties: { text: { type: "STRING" }, kind: { type: "STRING", enum: ["pref", "person", "invest", "fact", "lesson"] } }, required: ["text"] } },
                                 forget: { type: "ARRAY", items: { type: "STRING" } },
@@ -3902,6 +3904,8 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     if (settings.autoSpeak && !talking) speakText(done.say);
                     return true;
                 }
+                const kho = askKho && !badges.length && ThuKyKnow.meant(userText, parsed.librarySearch, parsed.webSearch || parsed.weatherPlace ? '' : parsed.reply);
+                if (kho) { ThuKyCommands.expect(kho.ask); appendChatMessage('ai', kho.reply, [], true, null, { local: true, priv: kho.priv, ask: kho.ask }); if (settings.autoSpeak && !talking) speakText(kho.reply); return true; }
                 const wPlace = typeof parsed.weatherPlace === 'string' ? parsed.weatherPlace.trim() : '';
                 if (wPlace) {
                     if (badges.length) appendChatMessage('ai', 'Dạ em đã ghi nhận.', badges, true, null, { txId: done.txId });
@@ -5538,7 +5542,7 @@ ${pending || 'Trống'}
     <script src="js/office.js?v=b1544973"></script>
     <script src="js/scout.js?v=c9067d3f"></script>
     <script src="js/meet.js?v=221fd7d1"></script>
-    <script src="js/know.js?v=03baae67"></script>
+    <script src="js/know.js?v=0c868b83"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
     <script src="js/inbox.js?v=f2d62186"></script>
     <script src="js/robot.js?v=9b1248a6"></script>

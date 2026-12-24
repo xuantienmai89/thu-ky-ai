@@ -1,7 +1,7 @@
 /*!
  * Orion — Kho tri thức trên máy (v8.4). Hỏi trong phạm vi kho thì lấy nguyên văn đoạn đó ra, có nguồn, không cần mạng, không gọi AI.
  *  - Nạp: dán chữ, file Word (.docx), PDF có chữ, .txt; "nhớ giúp anh…". Đọc file ngay trên máy, không gửi đi đâu.
- *  - Tìm theo chữ, không đoán nghĩa. Chắc thì trả lời luôn; lưng chừng thì đưa đoạn gần nhất kèm nút Hỏi AI; không khớp thì để AI lo.
+ *  - Tìm theo chữ, cộng với bảng cách nói khác (v8.5). Vẫn không thấy thì AI chỉ gợi ý chữ hay dùng trong văn bản, máy tự tìm lại; AI không thấy tài liệu. Chắc thì trả lời luôn; lưng chừng thì đưa đoạn gần nhất kèm nút Hỏi AI; không khớp thì để AI lo.
  *  - Nội dung trong kho không bao giờ được gửi cho AI: đoạn đã hiện trong khung chat cũng được đánh dấu để các câu sau không kèm theo.
  */
 (function (root) {
@@ -33,8 +33,10 @@
     // ---------- Tìm ----------
     // Chữ chỉ để hỏi hoặc nối câu: không tính khi so khớp
     const STOP = new Set(('là thì mà và của cho với các những một này đó kia thế nào gì ở được bị làm sao khi như về trong ra vào em anh tôi sếp mình ạ nhé nhỉ vậy à ơi đi có không phải cần muốn hay hoặc bao nhiêu mấy ai đâu vì tại theo từ đến để cũng đã đang sẽ rồi còn nữa chỉ trên dưới bằng do nên nếu người ta hãy giúp hỏi biết xem thử tra tìm kho nói điều cái việc sự lại cách hơn nhất rất quá lúc đây đấy nó họ chúng loại nhiều ít bởi giữa sau trước cùng').split(' '));
+    // Câu gõ không dấu: bỏ những chữ trùng với chữ có nghĩa (vậy/vay, nó/nợ, thế/thẻ, lại/lãi…)
+    const STOP0 = new Set([...STOP].map(x => Core.fold(x)).filter(x => !/^(?:vay|no|tra|lai|the|bao|hoi|can|ban|tim|loai|nhat|gi[au]|mot)$/.test(x)));
     function terms(q) {
-        const w = low(q).split(/[^\p{L}\p{N}]+/u).filter(Boolean), f = w.map(x => Core.fold(x)), keep = w.map(x => !STOP.has(x)), uni = new Map(), bi = new Set();
+        const w = low(q).split(/[^\p{L}\p{N}]+/u).filter(Boolean), f = w.map(x => Core.fold(x)), bare = w.every((x, i) => x === f[i]), keep = w.map(x => !(bare ? STOP0 : STOP).has(x)), uni = new Map(), bi = new Set();
         w.forEach((x, i) => { if (keep[i]) { if (!uni.has(f[i])) uni.set(f[i], x); if (i && keep[i - 1]) bi.add(f[i - 1] + ' ' + f[i]); } });
         return { uni, bi, marked: w.some((x, i) => x !== f[i]) };
     }
@@ -58,6 +60,72 @@
             return { ...h.x, cov, pair, n: us.length, head: us.every(u => hd.includes(` ${u} `)), s: h.s * (.4 + .6 * cov) };
         });
         return top.sort((a, b) => b.s - a.s).slice(0, n);
+    }
+
+    // ---------- Nói khác chữ mà cùng ý ----------
+    // Chữ của văn bản đứng trước (tối đa hai cách, ngăn bằng /), các cách nói thường ngày đứng sau
+    const SAME = `ký quỹ/tiền ký quỹ|đặt cọc|tiền cọc|để lại (?:bao nhiêu )?tiền|giữ lại (?:bao nhiêu )?tiền|bỏ ra (?:bao nhiêu )?tiền
+tài sản bảo đảm/tài sản thế chấp|tài sản đảm bảo|tsbđ|tsđb|đồ thế chấp|vật thế chấp|thế chấp (?:cái )?gì|cầm cố (?:cái )?gì
+không có tài sản bảo đảm/tín chấp|không (?:cần )?thế chấp|vay tín chấp
+thời hạn/kỳ hạn|(?:trong|được) bao lâu|bao lâu|mấy ngày|mấy tháng|mấy năm|bao nhiêu ngày|bao nhiêu tháng|đến khi nào|đến bao giờ
+hiệu lực/ngày có hiệu lực|áp dụng từ (?:khi nào|ngày nào|bao giờ)|bắt đầu áp dụng
+phí/biểu phí|tốn bao nhiêu(?: tiền)?|mất bao nhiêu(?: tiền)?|tốn tiền|mất tiền|tiền công|cước
+miễn phí/miễn giảm phí|không mất (?:tiền|phí)|không tốn (?:tiền|phí)|khỏi trả phí
+lãi suất/mức lãi suất|tiền lãi|lãi (?:bao nhiêu|mấy|thế nào|ra sao)|phần trăm lãi
+hồ sơ/danh mục hồ sơ|giấy tờ|cần (?:nộp|mang|chuẩn bị)(?: (?:những )?(?:giấy tờ )?gì)?|chứng từ gì
+điều kiện/tiêu chuẩn|ai được|ai thì được|những ai|đối tượng nào|cần đáp ứng gì|yêu cầu gì
+trình tự/quy trình|các bước|làm (?:như )?thế nào|làm sao|cách làm|thủ tục|làm kiểu gì
+thẩm quyền/thẩm quyền phê duyệt|ai duyệt|ai ký|ai quyết(?: định)?|ai có quyền|cấp nào duyệt|trình ai
+hạn mức/mức tối đa|tối đa bao nhiêu|được bao nhiêu tiền|nhiều nhất (?:là )?bao nhiêu|trần bao nhiêu
+tối thiểu/mức tối thiểu|ít nhất|thấp nhất
+tối đa/mức tối đa|nhiều nhất|cao nhất|lâu nhất|không quá
+trả nợ trước hạn/tất toán trước hạn|trả (?:nợ )?sớm|tất toán sớm|trả hết sớm
+quá hạn/chậm trả|trễ hạn|trả (?:nợ )?chậm|trả (?:nợ )?muộn|trả trễ|không trả đúng hạn
+cơ cấu lại thời hạn trả nợ/gia hạn nợ|giãn nợ|hoãn trả nợ|khất nợ
+giải ngân/rút vốn|nhận tiền vay|tiền (?:vay )?về tài khoản|lấy tiền vay
+trả thay/thực hiện nghĩa vụ bảo lãnh|trả hộ|trả giùm|đứng ra trả
+chấm dứt/thanh lý hợp đồng|kết thúc hợp đồng|hủy hợp đồng|cắt hợp đồng
+xử lý vi phạm/chế tài|bị phạt|phạt (?:bao nhiêu|thế nào|ra sao|gì)|sai thì sao|vi phạm thì sao
+phạm vi điều chỉnh/đối tượng áp dụng|áp dụng cho ai|dùng cho ai
+trách nhiệm/nghĩa vụ|phải làm (?:những )?gì|việc của ai|ai lo
+bảo mật thông tin/giữ bí mật|lộ thông tin|tiết lộ
+nghỉ phép/ngày nghỉ hằng năm|xin nghỉ|nghỉ mấy ngày
+thử việc/thời gian thử việc|làm thử
+lương/tiền lương|thu nhập|được trả bao nhiêu
+công tác phí/phụ cấp công tác|tiền đi công tác|đi công tác được (?:trả )?bao nhiêu
+khách hàng cá nhân/cá nhân|khcn|người dân
+khách hàng doanh nghiệp/doanh nghiệp|khdn|công ty|pháp nhân
+tổ chức tín dụng/ngân hàng|tctd|nhà băng
+giấy chứng nhận quyền sử dụng đất/quyền sử dụng đất|sổ đỏ|sổ hồng
+căn cước công dân/giấy tờ tùy thân|cccd|cmnd|chứng minh thư|chứng minh nhân dân
+chuyển tiền/chuyển khoản|gửi tiền cho|bắn tiền|ck
+khóa thẻ/ngừng sử dụng thẻ|mất thẻ|rơi thẻ|bị nuốt thẻ
+khôi phục/chuyển dữ liệu|đổi (?:điện thoại|máy)(?: mới)?
+hoàn tác/lấy lại|lỡ tay|bấm nhầm|xóa nhầm`.split('\n').map(l => { const [a, ...b] = l.split('|'), to = a.split('/'); const src = [...to, ...b]; return { to, r: rx(`${B}(?:${src.slice().sort((x, y) => y.length - x.length).join('|')})${E}`), f: rx(`${B}(?:${src.map(x => Core.fold(x)).sort((x, y) => y.length - x.length).join('|')})${E}`) }; });
+    /** Các cách nói khác của một câu, gần văn bản hơn. Câu gõ không dấu thì so bản không dấu */
+    function variants(q) {
+        const t = low(q).replace(/\d+(?:[.,]\d+)* ?(?:tỷ|tỉ|triệu|nghìn|ngàn|đồng|ty|trieu|nghin|ngan|dong)(?!\p{L})/gu, ' ').trim(), bare = Core.fold(t) === t, out = [], hit = [];
+        for (const g of SAME) { const m = t.match(bare ? g.f : g.r); if (m) hit.push([new RegExp((bare ? g.f : g.r).source, 'giu'), g.to.map(x => bare ? Core.fold(x) : x).filter(x => x !== m[0])]); }
+        const pickTo = ([, to], i) => to[Math.min(i, to.length - 1)], add = (l, i) => { let s = t; const need = []; for (const h of l) { const x = pickTo(h, i); if (x) { let k = 0; s = s.replace(h[0], () => k++ ? ' ' : ` ${x} `); need.push(flat(x)); } } s = s.replace(/\s+/g, ' ').trim(); if (s !== t && !out.some(o => o.q === s)) out.push({ q: s, need }); };
+        if (hit.length > 1) for (const i of [0, 1]) add(hit, i);
+        for (const h of hit.slice(0, 3)) for (const i of [0, 1]) add([h], i);
+        return out.slice(0, 7);
+    }
+    const RANK = { sure: 2, near: 1, '': 0 };
+    /** Tìm bằng câu gốc, chưa chắc thì thử thêm các cách nói khác. extra: cụm đã học từ lần trước */
+    function find(items, q, n = 5, extra = []) {
+        const first = search(items, q, n); if (level(first[0]) === 'sure') return first;
+        const best = new Map(), put = (l, k) => l.forEach(r => { const x = { ...r, s: r.s * k, w: RANK[level(r)] }, o = best.get(r.i ?? r.t); if (!o || x.w > o.w || x.w === o.w && x.s > o.s) best.set(r.i ?? r.t, x); });
+        put(first, 1); extra.forEach(v => put(search(items, v, n), .95)); variants(q).forEach(v => put(search(items, v.q, n).filter(r => v.need.some(x => r.f.includes(x))), .85));   // đoạn phải có đúng chữ vừa thay vào
+        return [...best.values()].sort((a, b) => b.w - a.w || b.s - a.s).slice(0, n);
+    }
+    /** AI gợi ý các cụm chữ văn bản hay dùng; máy tự tìm từng cụm. Đoạn được nhiều cụm trỏ tới, cụm đứng trước nặng hơn, thì đứng đầu */
+    function byPhrases(items, list) {
+        const by = new Map(); (Array.isArray(list) ? list : []).map(x => nfc(x).trim()).filter(x => x.length > 3 && x.length < 90).slice(0, 5).forEach((p, i) => search(items, p, 4).forEach((r, k) => {
+            const w = level(r) === 'sure' ? 1 : r.n === 2 && r.cov === 1 && r.pair === 1 ? .7 : level(r) ? .5 : 0; if (!w) return;
+            const o = by.get(r.i) || { r, v: 0, p }; o.v += w * (1 - i * .1) * (1 - k * .15); by.set(r.i, o);
+        }));
+        return [...by.values()].sort((a, b) => b.v - a.v).map(o => ({ ...o.r, v: o.v, p: o.r.p, mean: o.p }));
     }
 
     // ---------- Câu nào thì tra kho ----------
@@ -144,7 +212,7 @@
         });
     }
 
-    const calc = { chunk, terms, search, flat, isHead, level, article, asksLibrary, command, fact, garbled, dateOf, pdfLines, pdfPages };
+    const calc = { chunk, terms, search, variants, find, byPhrases, flat, isHead, level, article, asksLibrary, command, fact, garbled, dateOf, pdfLines, pdfPages };
     if (node) { module.exports = calc; return; }
 
     /** Lấy một file trong gói .docx (là file zip) */
@@ -223,27 +291,42 @@
     // Giữ nguyên số khoản "2." và dấu * của văn bản, không để khung chat hiểu thành định dạng
     const plain = t => t.split('\n').map(l => '\u2060' + l.replace(/\*/g, '∗').replace(/`/g, 'ˋ')).join('\n');
     const near = q => article(pool(false).filter(x => x.d), q);
-    const lookup = (q, wide) => near(q) || search(pool(wide), q, 5);
+    const lookup = (q, wide) => near(q) || find(pool(wide), q, 5, learned(q));
+    // Cách hỏi đã hiểu đúng một lần thì nhớ trên máy: lần sau hỏi tương tự ra ngay, kể cả mất mạng
+    const LS_WAY = 'thuky_know_y', ways = () => { try { const l = JSON.parse(localStorage.getItem(LS_WAY)); return Array.isArray(l) ? l : []; } catch (e) { return []; } }, saveWays = l => { try { localStorage.setItem(LS_WAY, JSON.stringify(l.slice(0, 200))); } catch (e) { /* bộ nhớ bị khóa */ } };
+    const keyOf = q => [...terms(q).uni.keys()].sort(), alike = (a, b) => { const n = a.filter(x => b.includes(x)).length; return n && n / (a.length + b.length - n) >= .75; };
+    const learned = q => { const k = keyOf(q); return ways().filter(w => alike(w.k, k)).map(w => w.p); };
+    const learn = (q, p) => { const k = keyOf(q); if (k.length) saveWays([{ k, p }, ...ways().filter(w => !alike(w.k, k))]); }, unlearn = q => { const k = keyOf(q); saveWays(ways().filter(w => !alike(w.k, k))); };
 
-    function show(list, sure, q, named) {
+    function show(list, sure, q, named, got) {
         const r = list[0], talk = root.ThuKyVoice?.active, short = talk && r.t.length > 420 ? r.t.slice(0, 420).replace(/\s\S*$/, '') + '…' : r.t, small = r.m || r.d?.kind === 'nho';
         const more = list.slice(1).filter(x => named || level(x)), opts = [];
         const askAI = { label: 'Hỏi AI', re: /^(?:hoi|nho|de) (?:ai|gemini)/, run: () => handleChatSubmit(null, { text: q, noLocal: true }) }, view = r.d && !small ? { label: 'Xem trong tài liệu', run: () => openDoc(r.d.id, r.k) } : r.note ? { label: 'Mở ghi chú', run: () => { switchWorkspaceTab('notes'); openNoteEditorById(r.note); } } : null;
         const next = more.length && { label: 'Đoạn khác trong kho', re: /^(?:doan|cau) khac/, run: () => { const x = show(more, false, q, named); root.ThuKyCommands.expect(x.ask); appendChatMessage('ai', x.reply, [], true, null, { local: true, priv: x.priv, ask: x.ask }); } };
-        const ai = hasAIAccess() && askAI; (sure ? [view, next, ai] : [ai, view, next]).forEach(o => o && opts.push(o));
-        const head = small ? `Dạ, ${who()} từng dặn em:` : sure ? 'Dạ, trong kho có ghi:' : 'Dạ em chưa chắc đúng ý, đoạn gần nhất trong kho là:';
+        const ai = got?.ai ? { label: 'Xem AI trả lời', re: /^(?:xem |nghe )?(?:cau )?(?:ai|gemini)(?: tra loi)?/, run: () => { unlearn(q); appendChatMessage('ai', got.ai); } } : hasAIAccess() && askAI; (sure ? [view, next, ai] : [ai, view, next]).forEach(o => o && opts.push(o));
+        const head = got ? `Dạ em hiểu ý ${who()} là "${got.mean}", trong kho có ghi:` : small ? `Dạ, ${who()} từng dặn em:` : sure ? 'Dạ, trong kho có ghi:' : 'Dạ em chưa chắc đúng ý, đoạn gần nhất trong kho là:';
         return { reply: `${head}\n**${from(r).replace(/\*/g, '')}**\n\n${plain(short)}`, priv: !!r.d, ask: opts.length ? { voice: true, say: '', options: opts } : null };
     }
     const online = () => navigator.onLine !== false && hasAIAccess();
+    const loose = r => r.n > 1 && r.cov >= .3 && r.pair >= .2;
+    /** Hỏi AI thì xin luôn vài cụm chữ để tìm lại trong kho. Trả '' khi không cần */
+    const wants = text => docs.length > 0 && !!text && asksLibrary(text) && ASKS.test(nfc(text));
+    /** AI đã gợi ý chữ: tìm lại, thấy thì trả đoạn trong kho thay cho lời AI (lời AI vẫn xem được bằng một nút) */
+    function meant(text, phrases, ai) {
+        if (!wants(text)) return null; const l = byPhrases(pool(false).filter(x => x.d && x.d.kind !== 'nho'), phrases); if (!l.length || l[0].v < .85) return null;
+        learn(text, l[0].mean); return show(l, true, text, true, { mean: l[0].mean, ai });
+    }
     /** Câu này AI trả lời, nhưng kho có đoạn dính tới: đưa thêm một nút để Sếp đối chiếu */
     function hint(text) {
         if (!docs.length || !text || !asksLibrary(text) || !ASKS.test(nfc(text))) return null;
-        const l = lookup(text).filter(r => r.d && r.n > 1 && r.cov >= .3 && r.pair >= .2); if (!l.length) return null;
+        const l = lookup(text).filter(r => r.d && loose(r)); if (!l.length) return null;
         return { label: `📚 Kho có đoạn liên quan: ${l[0].d.title.slice(0, 40)}`, run: () => { const x = show(l, false, text, true); const o = (x.ask?.options || []).filter(o => o.label !== 'Hỏi AI'); said(x.reply, { priv: x.priv, ask: o.length ? { ...x.ask, options: o } : null }); } };
     }
     /** Câu hỏi thường: trả lời từ kho nếu khớp. Không có mạng thì tra luôn cả Sổ tay */
     function answer(text) {
-        if (!asksLibrary(text)) return null; const off = !online(), l = lookup(text, off).filter(level); if (!l.length) return null;
+        if (!asksLibrary(text)) return null; const off = !online(), ask = askFirst() && root.ThuKyCore.needsConfirm(text), all = lookup(text, off); let l = all.filter(level);
+        if (!l.length && (off || ask) && ASKS.test(nfc(text))) l = all.filter(r => r.d && loose(r));   // AI không giúp được ngay: đưa đoạn gần nhất, nói rõ là chưa chắc
+        if (!l.length) return null;
         if (!ASKS.test(nfc(text)) && !(text.length < 70 && level(l[0]) === 'sure' && l[0].cov >= .9 && l[0].pair >= .8)) return null;   // không phải câu hỏi: chỉ nhận khi trùng gần hết, như "Phí chuyển tiền ngoài hệ thống"
         const lv = level(l[0]); if (lv === 'near' && !off && !l[0].d) return null;   // trí nhớ chỉ khớp lờ mờ: AI cũng đang có, để AI nói
         return show(l, lv === 'sure', text);
@@ -325,6 +408,6 @@
     // ---------- Sao lưu và xóa sạch ----------
     const texts = async () => docs.map(bare);
     async function addTexts(list) { const have = new Set(docs.map(d => d.id)); for (const d of list) if (d && typeof d.id === 'string' && Array.isArray(d.chunks) && d.chunks.every(c => typeof c?.t === 'string') && !have.has(d.id)) await put({ ...bare(d), title: String(d.title || 'Tài liệu'), kind: KIND[d.kind] ? d.kind : 'text', at: +d.at || Date.now() }); }
-    async function wipe() { const l = docs.map(bare); await tx('readwrite', s => s.clear()); docs = []; items = null; badge(); return l; }
-    root.ThuKyKnow = { ...calc, init, open, paste, load, readFile, openDoc, add, answer, hint, can, quotes, handleLocal, knows: t => !!(command(t) || fact(t, settings.userTitle)), texts, addTexts, wipe, get docs() { return docs; } };
+    async function wipe() { const l = docs.map(bare); await tx('readwrite', s => s.clear()); docs = []; items = null; saveWays([]); badge(); return l; }
+    root.ThuKyKnow = { ...calc, init, open, paste, load, readFile, openDoc, add, answer, hint, wants, meant, can, quotes, handleLocal, knows: t => !!(command(t) || fact(t, settings.userTitle)), texts, addTexts, wipe, get docs() { return docs; } };
 })(typeof window !== 'undefined' ? window : globalThis);

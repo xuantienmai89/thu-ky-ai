@@ -4,6 +4,13 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.5
+- **Kho tri thức hiểu cách nói thường ngày** (`js/know.js`), không cần hỏi đúng chữ trong văn bản. Có hai lớp:
+  - Trên máy, không cần mạng: bảng khoảng 35 nhóm cách nói cùng ý, như "để lại bao nhiêu tiền" là ký quỹ, "trả sớm" là trả nợ trước hạn, "ai ký" là thẩm quyền.
+  - Máy vẫn không thấy thì câu hỏi đi AI như trước, nhưng AI kèm thêm vài cụm chữ văn bản hay dùng cho ý đó, rồi **máy tự tìm lại trong kho**. AI chỉ thấy câu hỏi, không thấy tài liệu. Tìm ra thì hiện đoạn trong kho, ghi rõ "em hiểu ý Sếp là …", kèm nút **Xem AI trả lời**. Không tốn thêm lượt gọi AI.
+- **Hiểu một lần thì nhớ**: lần sau hỏi tương tự ra ngay, kể cả mất mạng. Bấm "Xem AI trả lời" thì app bỏ cách hiểu đó.
+- Mất mạng, hoặc câu có chữ nhạy cảm chưa được gửi AI, thì app đưa đoạn gần nhất và nói rõ là chưa chắc.
+
 ## Có gì mới ở v8.4
 - **📚 Kho tri thức trên máy** (`js/know.js`): nạp file Word (.docx), PDF có chữ, .txt hoặc dán chữ, rồi hỏi như bình thường. Khớp rõ thì app hiện **nguyên văn** đoạn đó, kèm tên tài liệu, số trang và ngày văn bản, không cần mạng, không gọi AI. Chưa chắc thì đưa đoạn gần nhất kèm nút **Hỏi AI**. Không khớp thì AI trả lời như trước; nếu kho có đoạn dính tới thì dưới câu trả lời có thêm nút mở đoạn đó.
 - Nói "tra trong kho…" để chỉ tìm trong kho, kể cả ghi chú và biên bản trong Sổ tay (trừ mục Mật). Nói "Điều 12 nói gì" để tìm thẳng theo số điều. Mất mạng thì app tự tra cả kho lẫn Sổ tay.

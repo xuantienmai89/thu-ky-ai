@@ -48,3 +48,9 @@ test('PDF: nối dòng, bỏ đầu trang và số trang', () => {
     const p = K.pdfPages([page(1, [it('Thời hạn tối đa', 50, 700), it('là', 110, 700), it('180 ngày kể từ', 50, 685), it('ngày phát hành.', 50, 670), it('- Trừ khi có thỏa thuận', 50, 655)]), page(2, [it('Trang hai', 50, 700)]), page(3, [it('Trang ba', 50, 700)])]);
     assert.deepEqual(p, ['Thời hạn tối đa là 180 ngày kể từ ngày phát hành.\n- Trừ khi có thỏa thuận', 'Trang hai', 'Trang ba']);
 });
+test('nói khác chữ mà cùng ý', () => {
+    const it = make({ 'Quy định cho vay': 'Điều 3. Hồ sơ vay vốn\nDanh mục hồ sơ gồm giấy đề nghị vay vốn và hợp đồng lao động.\nĐiều 6. Trả nợ trước hạn\nKhách hàng trả nợ trước hạn chịu phí bằng 2% số tiền.\nĐiều 7. Nợ quá hạn\nKhoản nợ quá hạn chịu 150% lãi suất trong hạn.\nĐiều 8. Thẩm quyền phê duyệt\nGiám đốc chi nhánh phê duyệt đến 2 tỷ đồng.', 'Quy chế bảo lãnh': 'Điều 6. Tài sản bảo đảm\nKý quỹ tối thiểu 10% giá trị bảo lãnh.' });
+    for (const [q, m] of [['Bảo lãnh thì phải để lại bao nhiêu tiền', /10%/], ['Muốn vay thì cần mang giấy tờ gì', /Danh mục/], ['Trả sớm có bị phạt không', /2%/], ['Khoản vay 1 tỷ thì ai ký', /Giám đốc/], ['tra som co bi phat khong', /2%/]]) { const r = K.find(it, q)[0]; assert.ok(K.level(r) && m.test(r.t), q); }
+    for (const q of ['Thủ đô nước Pháp là gì', 'Người lớn cần ngủ bao lâu', 'Ai phát minh ra bóng đèn']) assert.equal(K.level(K.find(it, q)[0]), '', q);
+    assert.match(K.byPhrases(it, ['mức phạt khi thanh toán sớm', 'trả nợ trước hạn'])[0].t, /2%/); assert.deepEqual(K.byPhrases(it, ['thủ đô nước Pháp']), []); for (const x of [null, 'a', {}, [null, 3]]) assert.deepEqual(K.byPhrases(it, x), []);
+});
