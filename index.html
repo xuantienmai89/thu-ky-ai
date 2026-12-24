@@ -29,6 +29,7 @@
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
     <script src="js/core.js?v=e1e4cca1"></script>
+    <script src="js/report.js?v=3e056c27"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
     <!-- CSS Giai đoạn 4: Privacy Shield (Che màn hình nhanh), Nhãn Mật & Hiệu ứng rung PIN -->
@@ -1110,7 +1111,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.1</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v8.2</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1366,6 +1367,7 @@
                         Lưu cài đặt
                     </button>
                 </div>
+                <button type="button" id="btn-report" onclick="closeModal('settings-modal'); ThuKyReport.open()" class="w-full px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200">Báo lỗi / Góp ý</button>
                 <p class="text-slate-500"><a href="privacy.html" target="_blank" rel="noopener" class="underline">Quyền riêng tư</a></p>
             </div>
         </div>
@@ -4745,6 +4747,7 @@ ${pending || 'Trống'}
         function showToast(message, type = 'info', action = null) {
             const container = document.getElementById('toast-container');
             if (!container) return;
+            if (type === 'error') { ThuKyReport.note(message); if (!action && ThuKyReport.broken(message)) action = { label: 'Báo lỗi', fn: () => ThuKyReport.open() }; }
             const colors = {
                 success: 'bg-emerald-800 text-white border-emerald-500',
                 error: 'bg-rose-700 text-white border-rose-400',
@@ -5419,7 +5422,7 @@ ${pending || 'Trống'}
             const backup = JSON.parse(JSON.stringify(window.getWorkspaceSnapshot()));
             const vaultSaved = ThuKyVault.wipe().catch(() => null);
             window.applyWorkspaceSnapshot({ tasks: [], events: [], notes: [], delegations: [], contacts: [], weeklyReviews: [], chatHistory: [] });
-            ThuKyDayCal.clear(); ThuKyInbox.clear(); saveAllData();
+            ThuKyDayCal.clear(); ThuKyInbox.clear(); ThuKyReport.clear(); saveAllData();
             const paired = window.ThuKyTwin?.leave();   // chỉ xóa máy này, máy kia giữ nguyên
             closeModal('settings-modal');
             showToast(paired ? 'Đã xóa dữ liệu trên máy này. Máy kia giữ nguyên, đồng bộ đã tắt.' : 'Đã xóa toàn bộ dữ liệu công việc.', 'info', { label: 'Hoàn tác', fn: () => { window.applyWorkspaceSnapshot(backup); saveAllData(); if (paired) ThuKyTwin.join(); vaultSaved.then(v => v && ThuKyVault.putBack(v)); showToast('Đã khôi phục lại dữ liệu.', 'success'); } });
@@ -5490,9 +5493,9 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=23a03928"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=83712927"></script>
+    <script src="js/voice.js?v=e66f4174"></script>
     <script src="js/local.js?v=7034c887"></script>
-    <script src="js/commands.js?v=c9e4bd55"></script>
+    <script src="js/commands.js?v=093617f8"></script>
     <script src="js/vault.js?v=d195afdf"></script>
     <script src="js/planner.js?v=54cf72b2"></script>
     <script src="js/office.js?v=b1544973"></script>

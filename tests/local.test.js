@@ -239,3 +239,13 @@ test('v8.1: ngày mốt, buổi khi giao việc, lịch hôm nay không nói ng�
     for (const [t, h] of [['14h họp thử', '14:00'], ['14h00 họp thử', '14:00'], ['7h tối họp online', '19:00']]) assert.deepEqual([a(t)?.date, a(t)?.time], [c.today, h], t);
     for (const t of ['7h họp online', '11h họp thử', 'thêm ghi chú vào họp thử mang theo hợp đồng', '14h họp thử được không']) assert.equal(L.understand(t, c), null, t);
 });
+test('v8.2: báo lỗi che dữ liệu riêng, nhận đúng câu gọi', () => {
+    const vm = require('node:vm'), g = { URL }; vm.createContext(g); vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/report.js'), 'utf8'), g); const { scrub, broken, link, wants } = g.ThuKyReport;
+    for (const [a, b] of [['"Họp chị Lan" chưa có ngày giờ', '"…" chưa có ngày giờ'], ['Unexpected token \'D\', "{"title":"Vay 5 tỷ"..." is not valid JSON', 'Unexpected token \'D\', "…" is not valid JSON'], ['Lỗi với a.b@gmail.com', 'Lỗi với [email]'], ['Failed https://script.google.com/macros/s/AKfy/exec?k=1', 'Failed script.google.com'], ['key AIzaSyA1234567890abcdefghijklmnop sai', 'key [khóa] sai'], ['STK 0123 456 789 lỗi 503', 'STK # lỗi 503'], ['Đang mở "Gặp khách', 'Đang mở "…']]) assert.equal(scrub(a), b);
+    for (const t of ['Lỗi Google Calendar: x', 'Không thể phân tích ảnh lúc này.', 'Chưa sao lưu được: hết giờ', 'Đăng nhập Google thất bại: x']) assert.ok(broken(t), t);
+    for (const t of ['Mã PIN phải gồm đúng 4 chữ số.', 'Nội dung công việc không được để trống.', 'Chưa có lịch họp sắp tới nào.']) assert.ok(!broken(t), t);
+    const f = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    for (const t of ['báo lỗi', 'em ơi anh muốn góp ý', 'gửi góp ý cho em', 'app bị lỗi rồi em', 'Orion báo lỗi app']) assert.ok(wants(f(t)), t);
+    for (const t of ['góp ý cho Lan về báo cáo', 'báo lỗi máy in cho phòng IT', 'việc góp ý dự thảo mai nộp', 'app của khách bị lỗi mai kiểm tra']) assert.ok(!wants(f(t)), t);
+    const u = link({ url: 'https://form.vi-du/r/x?a=1', text: 't', info: 'i' }, 'Lưu & thoát', ['Bản', ...Array(99).fill('đ'.repeat(60))].join('\n')); assert.ok(u.length <= 7000); assert.equal(new URL(u).searchParams.get('t'), 'Lưu & thoát'); assert.match(new URL(u).searchParams.get('i'), /^Bản\nđ/);
+});

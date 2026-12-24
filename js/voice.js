@@ -151,7 +151,7 @@
             onText: t => { el.value = (base ? base + ' ' : '') + t; },
             done: ({ text, reason }) => {
                 micOn = false; btn?.classList.remove(...on); el.placeholder = ph;
-                if (REASON_MSG[reason]) return showToast(REASON_MSG[reason], 'error', { label: 'Chép lỗi', fn: () => navigator.clipboard.writeText(diaryText()).then(() => showToast('Đã chép nhật ký, không có nội dung Sếp nói.', 'success'), () => showToast('Chưa chép được.', 'error')) });
+                if (REASON_MSG[reason]) return showToast(REASON_MSG[reason], 'error', { label: 'Báo lỗi', fn: () => window.ThuKyReport.open({ voice: true }) });
                 if (text && onDone) onDone();
             }
         });

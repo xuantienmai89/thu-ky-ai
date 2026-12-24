@@ -385,7 +385,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         }
         const a = f.match(/^(?:thu ky oi |em oi |orion oi |orion )?(hom nay|ngay mai|mai)(?: (?:toi|anh|sep|minh))?(?: (?:co|phai lam|can lam))+ (?:gi|nhung gi|viec gi|lich gi|lich hop gi|nhung viec gi)(?: (?:khong|vay|the|nhi|em|a))*$/);
         if (a) { say(text); appendChatMessage('ai', agenda(a[1] === 'hom nay' ? 0 : 1), [], true, null, { local: true }); return true; }
-        const pl = ThuKyScout.handleLocal(f, text) || ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
+        const pl = ThuKyReport.handleLocal(f) || ThuKyScout.handleLocal(f, text) || ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
         if (pl?.opened) return true;
         if (pl) { if (pl.ask) expect(pl.ask); say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask }); return true; }
         const last = undoLog[0], ch = last && Date.now() - last.at < 600e3 ? last.changes.filter(c => c.k !== 'C') : [], fixing = ch.length === 1 && ch[0].k === 'E' && ch[0].after && events.find(e => e.id === ch[0].id);
