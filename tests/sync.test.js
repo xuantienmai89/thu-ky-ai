@@ -26,7 +26,7 @@ function world({ hook, denyList = false } = {}) {
         if (o.method === 'DELETE') { const e = cal.get(m[2]); if (!e || e.status === 'cancelled') return reply(410); cal.set(m[2], { ...e, status: 'cancelled' }); return reply(204); }
     };
     vm.createContext(g);
-    vm.runInContext(read('js/core.js'), g); vm.runInContext(read('js/daycal.js'), g); vm.runInContext(read('js/gcal-sync.js'), g);
+    vm.runInContext(read('js/core.js'), g); vm.runInContext(read('js/daycal.js'), g); vm.runInContext(read('js/remind.js'), g); vm.runInContext(read('js/gcal-sync.js'), g);
     const S = g.ThuKySync; S.init(); S.meta.calendarId = 'cal1';
     const live = () => Object.values(cals).flatMap(c => [...c.values()]).filter(e => e.status !== 'cancelled');
     const idle = async () => { for (let i = 0; i < 400; i++) { await wait(10); if (S.state !== 'syncing' && !S.pendingCount()) return; } };
@@ -184,4 +184,32 @@ test('v7.8: lịch cả ngày sang máy kia còn nguyên ngày đầu, ngày cu�
     const a = world(), b = world(); a.g.events.push({ id: 'cn', title: 'Đi Hải Phòng', date: '2026-12-30', to: '2027-01-01', allDay: true, time: '' });
     const s = JSON.parse(JSON.stringify(a.S.shareState())); b.S.applyShared(Object.entries(s.r).map(([k, x]) => [k, x.v]), []);
     const e = b.g.events[0]; assert.deepEqual([e.title, e.date, e.to, e.allDay, e.time], ['Đi Hải Phòng', '2026-12-30', '2027-01-01', true, '']);
+});
+
+// ---------- v7.9: mốc nhắc trên Google ----------
+const far = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, pops = e => e.reminders.overrides.map(o => o.minutes);
+const viec = (id, o = {}) => ({ id, title: 'Gọi Lan', status: 'todo', dueDate: far(3), deadline: '10:00', subtasks: [], ...o });
+test('lịch họp nhắc hai lần; mức riêng và giờ đi đường lên đúng mốc', () => {
+    const w = world(), b = o => w.S._buildBody('events', { ...ev('a'), date: far(3), ...o }, 'events:a');
+    assert.deepEqual(pops(b({})), [15, 0]); assert.deepEqual(pops(b({ remind: ['eve', 60] })), [780, 60, 0]); const x = b({ time: '14:00', travel: 40 }); assert.deepEqual(pops(x), [55, 40, 0]); assert.equal(x.summary, 'Họp a (đi lúc 13:20)');
+    assert.equal(b({ isConfidential: true, travel: 40 }).summary.includes('Họp a'), false); assert.deepEqual(pops(w.S._buildBody('tasks', viec('t', { remind: [120] }), 'tasks:t')), [120, 0]);
+});
+test('việc có giờ: có thêm nhắc lại 30 phút sau; xong, bỏ giờ, xóa thì gỡ', async () => {
+    const w = world(), t = viec('t'); w.g.tasks.push(t, viec('u', { deadline: '' })); w.S.onSave(); w.S.connect(); await w.idle();
+    const again = () => w.live().filter(e => /Nhắc lại/.test(e.summary)); assert.equal(w.live().length, 3, 'việc không giờ thì không có nhắc lại'); assert.match(again()[0].start.dateTime, /T10:30/); assert.deepEqual(pops(again()[0]), [0]); assert.equal(w.log.filter(x => x.startsWith('DELETE')).length, 0, 'mục mới không gọi xóa thừa');
+    t.deadline = '11:00'; w.S.onSave(); await w.S.flush(); assert.equal(again().length, 1); assert.match(again()[0].start.dateTime, /T11:30/);
+    t.status = 'done'; w.S.onSave(); await w.S.flush(); assert.equal(w.live().length, 1, 'xong thì gỡ cả hai');
+    t.status = 'todo'; w.S.onSave(); await w.S.flush(); assert.equal(again().length, 1, 'mở lại thì nhắc lại sống lại'); t.deadline = ''; w.S.onSave(); await w.S.flush(); assert.equal(again().length, 0); assert.equal(w.live().length, 2);
+    t.deadline = '09:00'; w.S.onSave(); await w.S.flush(); assert.equal(again().length, 1); w.g.tasks.splice(0, 1); w.S.onSave(); await w.S.flush(); assert.equal(w.live().length, 1, 'xóa việc thì gỡ cả nhắc lại');
+});
+test('nhắc lại: tắt trong Cài đặt, việc Mật che tên, giờ đã qua thì thôi', () => {
+    const w = world(), k = 'tasks:t'; assert.ok(!/Gọi Lan/.test(w.S._buildAgain(viec('t', { isConfidential: true }), k).summary)); assert.equal(w.S._buildAgain(viec('t', { dueDate: far(-1) }), k), null); w.g.settings.nagMin = 0; assert.equal(w.S._buildAgain(viec('t'), k), null);
+});
+test('máy kia đã ghi nhắc lại, máy này bỏ giờ: vẫn gỡ được', async () => {
+    const w = world(), t = viec('t'); w.g.tasks.push(t); w.S.onSave(); w.S.connect(); await w.idle(); assert.equal(w.live().length, 2);
+    delete t.gcal.again; t.deadline = ''; w.S.onSave(); await w.S.flush(); assert.equal(w.live().length, 1);
+});
+test('lên v7.9: lịch cũ trên Google được đẩy lại đúng một lần, lịch đã qua thì thôi', async () => {
+    const w = world(); w.g.events.push({ ...ev('a'), date: far(3) }, { ...ev('b'), date: far(-3) }); w.S.onSave(); w.S.connect(); await w.idle(); w.S.meta.remindV = 0; w.log.length = 0;
+    await w.S.flush(); await w.idle(); assert.equal(w.log.filter(x => x.startsWith('PUT')).length, 1); assert.deepEqual(pops(w.live().find(e => /Họp a/.test(e.summary))), [15, 0]); w.log.length = 0; await w.S.flush(); assert.equal(w.log.length, 0);
 });

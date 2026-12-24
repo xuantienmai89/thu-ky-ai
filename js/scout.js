@@ -123,15 +123,23 @@
         if (e.gext) return showToast('Lịch này nằm trên Google Calendar chính, em chỉ đọc được. Sếp sửa bên đó, em tự cập nhật.', 'info', e.gext.link ? { label: 'Mở Google', fn: () => window.open(e.gext.link, '_blank') } : null);
         const u = U(), box = u.sheet('Sửa lịch'), field = (label, html) => `<label style="display:block;font-size:13px;margin-top:10px">${label}${html}</label>`, len = e.duration || 60;
         box.insertAdjacentHTML('beforeend', field('Tên', '<input id="sc-n">') + '<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px"><input id="sc-a" type="checkbox" style="width:auto;margin:0"> Cả ngày</label>' + field('Ngày', '<input id="sc-d" type="date">') + field('Đến hết ngày', '<input id="sc-e" type="date">') + field('Giờ', '<input id="sc-t" type="time">')
-            + field('Thời lượng', `<select id="sc-m">${[...new Set([15, 30, 45, 60, 90, 120, 180, 240, len])].sort((a, b) => a - b).map(m => `<option value="${m}">${durationLabel(m)}</option>`).join('')}</select>`) + field('Địa điểm', '<input id="sc-l">')
+            + field('Thời lượng', `<select id="sc-m">${[...new Set([15, 30, 45, 60, 90, 120, 180, 240, len])].sort((a, b) => a - b).map(m => `<option value="${m}">${durationLabel(m)}</option>`).join('')}</select>`) + field('Địa điểm', '<input id="sc-l">') + field('Nhắc trước', '<select id="sc-r"></select>') + field('Đường đi mất', '<select id="sc-v"></select>')
             + (e.repeat || e.repeatShown ? '<p style="font-size:13px;margin-top:10px">Lịch này lặp lại. Em chỉ sửa buổi này, các buổi khác giữ nguyên.</p>' : '') + '<div class="pl-warn" id="sc-w" role="status" hidden></div>');
         const [n, d, t, m, l, w, a, z] = ['n', 'd', 't', 'm', 'l', 'w', 'a', 'e'].map(q => box.querySelector('#sc-' + q)), hm = e.time ? String(e.time).padStart(5, '0') : ''; n.value = e.title; d.value = e.date; t.value = hm || '09:00'; a.checked = !!e.allDay; z.value = Core.lastDay(e); m.value = len; l.value = e.location || '';
         const span = () => { [t, m].forEach(x => { x.parentNode.style.display = a.checked ? 'none' : 'block'; }); z.parentNode.style.display = a.checked ? 'block' : 'none'; if (z.value < d.value) z.value = d.value; };
         const clash = () => { span(); const o = !a.checked && d.value && t.value && meetings().find(x => x.id !== id && x.date === d.value && /^\d/.test(x.time || '') && mins(x.time) < mins(t.value) + +m.value && mins(t.value) < mins(x.time) + (x.duration || 60)); w.hidden = !o; w.textContent = o ? `Trùng giờ với ${evName(o)} lúc ${o.time}.` : ''; };
+        const Rm = root.ThuKyRemind, own = JSON.stringify(Rm.clean(e.remind)), go0 = Rm.trip(e.travel), rm = box.querySelector('#sc-r'), tv = box.querySelector('#sc-v');
+        const fill = () => {   // lịch cả ngày chỉ nhắc theo ngày
+            const keep = rm.value || own, opts = [['null', a.checked ? 'Từ 20:00 tối hôm trước' : `Theo mức chung (${Rm.span(settings.gcalReminderMin || 15)})`], ...(a.checked ? [1440, 2880, 4320, 10080] : [5, 10, 15, 30, 60, 120, 180, 'eve', 1440]).map(x => [JSON.stringify([x]), Rm.words({ remind: [x], time: '09:00', allDay: a.checked }).replace(/^nhắc (trước )?/, '')])];
+            if (own !== 'null' && !opts.some(o => o[0] === own)) opts.push([own, Rm.words({ remind: e.remind, time: '09:00' }).replace(/^nhắc (trước )?/, '')]);
+            rm.innerHTML = opts.map(([v, x]) => `<option value='${v}'>${x.charAt(0).toUpperCase() + x.slice(1)}</option>`).join(''); rm.value = opts.some(o => o[0] === keep) ? keep : 'null';
+        };
+        tv.innerHTML = [...new Set([0, 15, 20, 30, 40, 45, 60, 90, 120, go0])].sort((x, y) => x - y).map(x => `<option value="${x}">${x ? Rm.span(x) : 'Không cần nhắc giờ đi'}</option>`).join(''); tv.value = go0; fill();
+        a.addEventListener('change', () => { fill(); tv.parentNode.style.display = a.checked ? 'none' : 'block'; }); if (a.checked) tv.parentNode.style.display = 'none';
         [d, t, m, a, z].forEach(x => { x.oninput = x.onchange = clash; }); clash();
         u.acts(box, u.btn('Lưu', () => {
             if (!n.value.trim() || !d.value || !a.checked && !t.value) return showToast('Sếp điền đủ tên, ngày và giờ giúp em.', 'info');
-            const day = a.checked, next = { title: n.value.trim(), date: d.value, time: day ? '' : t.value, duration: day ? len : +m.value, location: l.value.trim(), allDay: day, to: day ? z.value : '' }, old = { title: e.title, date: e.date, time: hm, duration: len, location: e.location || '', allDay: !!e.allDay, to: e.allDay ? Core.lastDay(e) : '' };
+            const day = a.checked, next = { title: n.value.trim(), date: d.value, time: day ? '' : t.value, duration: day ? len : +m.value, location: l.value.trim(), allDay: day, to: day ? z.value : '', remind: rm.value, travel: day ? 0 : +tv.value }, old = { title: e.title, date: e.date, time: hm, duration: len, location: e.location || '', allDay: !!e.allDay, to: e.allDay ? Core.lastDay(e) : '', remind: own, travel: e.allDay ? 0 : go0 };
             P().closeSheet(); if (Object.keys(next).every(k => next[k] === old[k])) return;
             const r = u.change(() => {
                 const cur = events.find(x => x.id === id); if (!cur) return ['Lịch này không còn nữa'];
@@ -139,9 +147,9 @@
                     const day = cur.repeatDay || +cur.date.slice(8), nd = P().nextDate(cur.date, cur.repeat, day), k = nd && { ...cur, id: uid('e'), date: nd, ...(cur.allDay ? { to: P().addDays(nd, Math.round((new Date(Core.lastDay(cur)) - new Date(cur.date)) / 864e5)) } : {}), seriesId: cur.seriesId || cur.id, repeatDay: day };
                     if (k) { ['gcal', 'gcalPending', 'gcalError', 'modifiedAt', 'createdAt'].forEach(x => delete k[x]); cur.seriesId = k.seriesId; cur.repeatShown = k.repeatShown = cur.repeat; delete cur.repeat; events.push(k); }
                 }
-                Object.assign(cur, next); if (!day) { delete cur.allDay; delete cur.to; } sortEvents();
+                Object.assign(cur, next, { remind: JSON.parse(next.remind) }); if (!day) { delete cur.allDay; delete cur.to; } if (!cur.remind) delete cur.remind; if (!cur.travel) delete cur.travel; sortEvents();
                 const say = x => x.allDay ? `cả ngày ${fmtDateVN(x.date)}${x.to > x.date ? ` đến ${fmtDateVN(x.to)}` : ''}` : `${x.time} ${fmtDateVN(x.date)}, ${durationLabel(x.duration)}`, a = say(old), b = say(next);
-                return [`✅ "${next.title}": ${a === b ? b : `${a} → ${b}`}${next.location !== old.location && next.location ? `, ở ${next.location}` : ''}`];
+                return [`✅ "${next.title}": ${a === b ? b : `${a} → ${b}`}${next.location !== old.location && next.location ? `, ở ${next.location}` : ''}${(next.remind !== old.remind || next.travel !== old.travel) ? `, ${Rm.words(cur) || 'nhắc theo mức chung'}` : ''}`];
             }, 'Dạ em sửa rồi ạ.');
             showToast('Đã sửa lịch.', 'success', { label: 'Hoàn tác', fn: () => { if (ThuKyCommands.undo(r.txId)) showToast('Đã trả lại như cũ.', 'success'); } });
         }, 'p'), u.btn('Thôi', P().closeSheet));

@@ -15,7 +15,7 @@ function machine(net, { disk = {}, cal = '', ua = 'Windows' } = {}) {
     };
     g.showToast = (t, k, a) => g.toasts.push({ t, a }); g.window = g; g.fetch = (u, o) => net.fetch(u, o);
     disk.thuky_glink = disk.thuky_glink || LINK;
-    vm.createContext(g); for (const f of ['core', 'glink', 'gcal-sync', 'twin']) vm.runInContext(read(`js/${f}.js`), g);
+    vm.createContext(g); for (const f of ['core', 'glink', 'remind', 'gcal-sync', 'twin']) vm.runInContext(read(`js/${f}.js`), g);
     if (disk.data) Object.assign(g, JSON.parse(disk.data));
     g.saveAllData = () => { g.ThuKySync.onSave(); g.ThuKyTwin.touch(); const { tasks, events, notes, delegations, contacts, weeklyReviews, memories } = g; disk.data = JSON.stringify({ tasks, events, notes, delegations, contacts, weeklyReviews, memories }); };
     g.ThuKySync.init(); if (cal && !g.ThuKySync.meta.calendarId) g.ThuKySync.meta.calendarId = cal; g.ThuKyTwin.init();

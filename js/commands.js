@@ -30,6 +30,8 @@
     const when = (k, r) => k === 'E' ? r.allDay ? wholeText(r) : `${r.time} ${fmtDateVN(r.date)}` : (r.dueDate ? `hạn ${fmtDateVN(r.dueDate)}${r.deadline ? ' ' + r.deadline : ''}` : 'chưa có hạn');
     const describe = (k, r) => `"${r.title}"${k === 'D' ? ` (@${r.assignee})` : ''}${k === 'N' ? '' : ', ' + when(k, r)}`;
 
+    const Rem = () => window.ThuKyRemind;   // mức nhắc riêng và giờ đi đường (js/remind.js)
+
     // ---------- Ngữ cảnh gửi AI: tìm trong TOÀN BỘ dữ liệu trên máy, chỉ gửi mục liên quan ----------
     let refs = new Map(), lastTouched = [];
     function buildContext(text) {
@@ -40,7 +42,7 @@
             refs.set(ref, { k, id: r.id });
             const title = aiSafeTitle(r), hit = s > 0 && title !== r.title ? ' (khớp lời nói)' : '', last = lastTouched.includes(r.id) ? ' (vừa thao tác)' : '';
             if (k === 'T') lines.T.push(`${ref} [${r.status}|${r.priority}${r.dueDate ? '|hạn ' + r.dueDate : ''}${r.deadline ? ' ' + aiSafeText(r.deadline) : ''}${r.promisedTo ? '|đã hứa với ' + aiSafeText(r.promisedTo) : ''}] ${title}${hit}${last}`);
-            if (k === 'E') lines.E.push(`${ref} ${r.allDay ? `${r.date}${ThuKyCore.lastDay(r) > r.date ? ' đến ' + r.to : ''} (CẢ NGÀY)` : `${r.date} ${r.time} (dài ${r.duration || 60} phút)`} ${title}${r.repeat || r.repeatShown ? ' (lặp lại)' : ''}${ThuKyCore.isLook(r) ? ` (lịch của ${aiSafeText(r.gext.name || 'người khác')}, KHÔNG phải của Sếp)` : r.gext ? ' (lịch Google, chỉ đọc)' : ''}${hit}${last}`);
+            if (k === 'E') lines.E.push(`${ref} ${r.allDay ? `${r.date}${ThuKyCore.lastDay(r) > r.date ? ' đến ' + r.to : ''} (CẢ NGÀY)` : `${r.date} ${r.time} (dài ${r.duration || 60} phút)`} ${title}${Rem().words(r) ? ` (${Rem().words(r)})` : ''}${r.repeat || r.repeatShown ? ' (lặp lại)' : ''}${ThuKyCore.isLook(r) ? ` (lịch của ${aiSafeText(r.gext.name || 'người khác')}, KHÔNG phải của Sếp)` : r.gext ? ' (lịch Google, chỉ đọc)' : ''}${hit}${last}`);
             if (k === 'D') { const d = getDaysDiff(r.dueDate); lines.D.push(`${ref} @${aiSafeText(r.assignee)}: ${title} [${r.status === 'done' ? 'đã xong' : 'đang chờ'}|hạn ${r.dueDate}${d < 0 && r.status !== 'done' ? '|QUÁ HẠN ' + -d + ' ngày' : ''}]${hit}${last}`); }
             if (k === 'N') lines.N.push(`${ref} (${r.updatedAt || ''}) ${aiSafeText(r.title, r.isConfidential)}: ${snippet(r, ws)}${last}`);
         };
@@ -139,6 +141,11 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             else if (t.k === 'T') p.deadline = tm || String(rawTime);
         }
         if (t.k === 'E') { if (a.duration > 0) p.duration = Math.max(15, a.duration); if (a.location) p.location = a.location; }
+        const own = 'ET'.includes(t.k) && Rem().clean(a.remind), whole = t.k === 'E' && (p.allDay ?? r.allDay);
+        if (own && whole && !own.some(x => x === Rem().EVE || x >= 1440)) return `${describe(t.k, r)} là lịch cả ngày nên em nhắc từ 20:00 tối hôm trước. Muốn sớm hơn thì Sếp nói số ngày`;
+        if (own && t.k === 'T' && !(p.dueDate || r.dueDate)) return `${describe(t.k, r)}, Sếp cho em ngày giờ để em nhắc`;
+        if (own) p.remind = own;
+        if (t.k === 'E' && !whole && Rem().trip(a.travel)) p.travel = Rem().trip(a.travel);
         if (a.priority && (t.k === 'T' || t.k === 'D')) p.priority = normalizePriority(a.priority);
         if (a.assignee && t.k === 'D') p.assignee = String(a.assignee).replace(/^@/, '').trim();
         if (a.promisedTo && t.k === 'T') p.promisedTo = String(a.promisedTo).replace(/^@/, '').trim();
@@ -170,6 +177,11 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const parts = [];
         if (rule === 'none') { const gone = k === 'E' ? ThuKyPlanner.stopSeries(r) : 0; delete r.repeat; parts.push(`đã dừng lặp${gone ? `, bỏ ${gone} buổi sau` : ''}`); }
         else if (rule) { if (k === 'E') ThuKyPlanner.stopSeries(r); r.repeat = rule; delete r.repeatDay; delete r.seriesId; parts.push(`lặp ${ThuKyPlanner.RULES[rule]}`); }
+        if (p.remind || p.travel) {
+            parts.push(Rem().words(k === 'E' ? r : { ...r, travel: 0 }) || 'nhắc như thường');
+            const later = k === 'E' && r.seriesId ? events.filter(e => e.seriesId === r.seriesId && e.date > r.date) : []; later.forEach(e => { if (p.remind) e.remind = p.remind; if (p.travel) e.travel = p.travel; });
+            if (later.length) parts.push(`cả ${later.length} buổi sau`);
+        }
         if (p.date || p.time || p.to || p.dueDate || p.deadline) parts.push(`${when(k, old)} → ${when(k, r)}`);
         Object.keys(p).filter(f => FIELD[f]).forEach(f => parts.push(f === 'content' ? 'đã viết thêm vào cuối' : (f === 'title' ? `tên mới "${r.title}"` : `${FIELD[f]}: ${f === 'priority' ? { high: 'cao', medium: 'vừa', low: 'thấp' }[r[f]] : r[f]}`)));
         return `${icon} "${old.title}": ${parts.join('; ')}`;
@@ -182,11 +194,19 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const live = target.k !== 'N' && open(target.rec);
         return COLL[target.k].get().filter(r => r.id !== target.id && (!live || open(r)) && score(r, text) >= s).slice(0, 4);
     }
+    /** Mức nhắc riêng AI trả về (remindBefore, travelMinutes): chỉ nhận khi Sếp có nói tới. Máy tự đọc được từ câu nói thì theo câu nói */
+    function ownRemind(a, text, one) {
+        const { remindBefore, travelMinutes, ...x } = a; if (x.remind || x.travel || !['create_event', 'create_task', 'update'].includes(a.type)) return x;
+        const f = ` ${fold(text)} `, said = one ? Local.pickRemind(Local.trim(text)) : null, sure = said && !(said.hour && said.head);
+        const own = sure && said.remind || (/ (?:nhac|bao) /.test(f) ? Rem().clean(remindBefore) : null), go = sure && said.travel || (/ (?:di|duong|chuyen|lai|chay|xe|xa|cach) /.test(f) ? Rem().trip(travelMinutes) : 0);
+        return { ...x, ...(own ? { remind: own } : {}), ...(go && a.type !== 'create_task' ? { travel: go } : {}) };
+    }
     /** Trả về {badges, txId, say, ask}. say: câu phải nói thay cho lời AI (khi có việc chưa làm được). */
     function apply(actions, text, { allowEdits = true, before: first = null, chat = false, fill = chat, reply = '' } = {}) {
         const before = snapshot(), badges = first ? first() : [], problems = [], held = [];
         let choice = null;
         actions = (Array.isArray(actions) ? actions.filter(Boolean) : []).map(a => a.title ? { ...a, title: Local.cleanTitle(a.title), said: a.title } : a);
+        actions = actions.map(a => ownRemind(a, chat ? text : '', fill && actions.length === 1));
         const ready = [], made = actions.filter(a => !EDIT.has(a.type)); let slot = null;
         if (chat) made.forEach((a, i) => {
             if (!a.title) { problems.push('Em chưa rõ tên mục cần ghi'); return; }
@@ -331,10 +351,12 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
                 if (p.options[i]) { say(text); p.pickOne(p.options[i]); return true; }
             }
             if (p.kind === 'slot') {   // vừa hỏi "mấy giờ ạ?"
-                const sp = Local.span(Local.trim(text), localCtx()), day = p.act.allDay && !sp ? Local.slotFill(text, '', localCtx()) : null;
+                const pr = Local.pickRemind(Local.trim(text)); if (pr?.rest && !pr.hour) { if (pr.remind) p.act.remind = pr.remind; if (pr.travel) p.act.travel = pr.travel; }
+                const ans = pr?.rest && !pr.hour ? pr.rest : text;
+                const sp = Local.span(Local.trim(ans), localCtx()), day = p.act.allDay && !sp ? Local.slotFill(ans, '', localCtx()) : null;
                 const all = sp ? !sp.bad && !sp.rest && (sp.date || p.act.date) && { date: sp.date || p.act.date, to: sp.date ? sp.to : p.act.date } : day?.date && !day.time && { date: day.date, to: day.date };
                 if (all) { pending = null; say(text); const r = runLocal({ do: 'add', act: { ...p.act, ...all, allDay: true, time: '' } }, text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask }); return true; }
-                const t = Local.slotFill(text, p.part, localCtx());
+                const t = Local.slotFill(ans, p.part, localCtx());
                 if (t) {
                     const act = { ...p.act, date: t.date || p.act.date, time: t.time || p.act.time, duration: t.dur || p.act.duration }; pending = null; say(text);
                     if (!act.date && act.time > nowHM()) act.date = todayISO;
@@ -384,23 +406,30 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
     const plain = b => b.replace(/^[^\p{L}\p{N}"]+/u, '');
     const live = r => r.status !== 'done';
     function targets({ kinds, q, at = {}, vow, who, verb }) {
-        const ws = words(q), out = [];
+        const ws = words(q), out = [], low = t => ` ${String(t || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+        const name = !ws.length && q.trim().includes(' ') ? low(q) : '';   // "họp với Minh": chữ nào cũng là chữ thường gặp ("mình" bỏ dấu), nên so nguyên cụm, có dấu
         kinds.forEach(k => COLL[k].get().forEach(r => {
             if (k === 'E' && isNews(r)) return;
             if (k === 'E' ? ThuKyCore.lastDay(r) < todayISO : k !== 'N' && !live(r)) return;
             if (who && r.assignee !== who || verb && !Local.settles(verb, r.title)) return;
             if (vow && !r.promisedTo) return;
+            if (name && !low(r.title).includes(name)) return;
             const h = hay(r); if (!ws.every(w => h.includes(` ${w} `))) return;
             const d = k === 'E' ? r.date : r.dueDate; if (at.date && k !== 'N' && d !== at.date && !(k === 'E' && r.allDay && r.date <= at.date && ThuKyCore.lastDay(r) >= at.date)) return;
             if (at.time && (k === 'E' ? r.time : normalizeTime(r.deadline || '')) !== at.time) return;
             if (at.part && k === 'E' && (r.allDay || !Local.inPart(r.time, at.part))) return;
             out.push({ k, r });
         }));
-        if (!ws.length && !(kinds.length === 1 && kinds[0] === 'E' && (at.date || at.time) && out.length === 1) && !(vow && out.length === 1)) return [];
+        if (!ws.length && !name && !(kinds.length === 1 && kinds[0] === 'E' && (at.date || at.time) && out.length === 1) && !(vow && out.length === 1)) return [];
         // Trùng nguyên cụm thì hơn trùng lẻ từng chữ: "đi Hải Phòng" không phải là lịch ở "Phòng họp"
         const flat = t => ` ${fold(t).replace(/[^a-z0-9]+/g, ' ').trim()} `, full = out.filter(x => ws.length && flat(x.r.title).includes(flat(q))); if (full.length) out.splice(0, out.length, ...full);
         // Chuỗi lặp: lấy buổi gần nhất
         return out.filter((x, i) => !(x.k === 'E' && x.r.seriesId && out.some((y, j) => j !== i && y.r.seriesId === x.r.seriesId && y.r.date < x.r.date)));
+    }
+    /** "họp này", "lịch vừa đặt": đúng một lịch hoặc việc vừa thao tác xong. Nhiều hơn một thì để AI hỏi */
+    function touched() {
+        const l = [...events.filter(r => ThuKyCore.lastDay(r) >= todayISO).map(r => ({ k: 'E', r })), ...tasks.filter(live).map(r => ({ k: 'T', r }))].filter(x => lastTouched.includes(x.r.id));
+        const one = l.filter(x => !(x.r.seriesId && l.some(y => y !== x && y.r.seriesId === x.r.seriesId && y.r.date < x.r.date))); return one.length === 1 ? one : [];
     }
     /** Trường cần đổi, hoặc null nếu chưa đủ rõ */
     function patchFor({ k, r }, u) {
@@ -413,6 +442,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             return { [k === 'E' ? 'time' : 'deadline']: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` };
         }
         const p = u.patch; let t = p.time;
+        if (p.remind || p.travel) return k === 'E' ? { ...p } : k === 'T' && p.remind && !p.travel && r.dueDate ? { remind: p.remind } : null;
         if (p.week) {   // "sang tuần sau": cùng thứ đó của tuần sau. Vốn đã ở tuần sau hoặc xa hơn thì chưa rõ ý, để AI hỏi
             const d = k === 'E' ? r.date : r.dueDate, wd = x => new Date(x + 'T12:00:00').getDay() || 7; if (!d) return null;
             const to = addDaysISO(todayISO, 7 - wd(todayISO) + wd(d)); return d < addDaysISO(todayISO, 8 - wd(todayISO)) ? { [k === 'E' ? 'date' : 'dueDate']: to } : null;
@@ -448,16 +478,18 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         const go = (acts, list) => { refs = new Map(list.map((x, i) => ['X' + (i + 1), { k: x.k, id: x.r.id }])); return apply(acts, text, { chat: true }); };
         const wrap = (r, reply) => r.say ? { reply: r.ask && !r.badges.length ? r.say : (r.ask?.no && reply ? `${reply}\n${r.ask.say}` : r.say), badges: r.badges, txId: r.txId, ask: r.ask } : { reply, badges: r.badges, txId: r.txId };
         if (u.do === 'add') {
+            if (u.old) { const l = targets(u.old); if (l.length === 1) return runLocal(u.old, text); }   // lịch đó có rồi: chỉ đổi mức nhắc
             if (u.bare && (u.act.allDay ? events.some(e => fold(e.title) === fold(u.act.title) && e.date <= u.act.to && ThuKyCore.lastDay(e) >= u.act.date) : u.act.type === 'create_event' ? events.some(e => e.date === u.act.date && e.time === u.act.time) : tasks.some(t => live(t) && fold(t.title) === fold(u.act.title)))) return null;   // có thể Sếp đang nói về lịch đã có: để AI xem
             const a = u.act, r = go([a], []), due = d => d ? `${dayName(d)}${a.deadline ? ' ' + a.deadline : ''}` : '';
             const loop = ThuKyPlanner.RULES[a.repeat] ? `, lặp ${ThuKyPlanner.RULES[a.repeat]}` : '';
-            if (a.allDay) return wrap(r, `Dạ, em đặt "${a.title}" cả ngày${a.to > a.date ? ` từ ${dayName(a.date)} đến hết ${dayName(a.to)}` : ` ${dayName(a.date)}`}${loop} ạ.${inside(a)}`);
-            if (a.type === 'create_event') return wrap(r, `Dạ, em đặt "${a.title}" lúc ${a.time} ${dayName(a.date)}${a.duration !== 60 ? `, ${durationLabel(a.duration)}` : ''}${a.location ? `, ở ${a.location}` : ''}${loop} ạ.`);
+            const own = Rem().say(a, Date.now(), a.type === 'create_task' ? ThuKyCore.timeInText(a.deadline) : a.time), tell = own ? ' ' + own : '';
+            if (a.allDay) return wrap(r, `Dạ, em đặt "${a.title}" cả ngày${a.to > a.date ? ` từ ${dayName(a.date)} đến hết ${dayName(a.to)}` : ` ${dayName(a.date)}`}${loop} ạ.${tell}${inside(a)}`);
+            if (a.type === 'create_event') return wrap(r, `Dạ, em đặt "${a.title}" lúc ${a.time} ${dayName(a.date)}${a.duration !== 60 ? `, ${durationLabel(a.duration)}` : ''}${a.location && !fold(a.title).endsWith(fold(a.location)) ? `, ở ${a.location}` : ''}${loop} ạ.${tell}`);
             if (a.type === 'create_note') return wrap(r, 'Dạ, em ghi vào Sổ tay rồi ạ.');
             if (a.type === 'create_delegation') { const d = delegations[0]; return wrap(r, `Dạ, em giao ${a.assignee}: ${a.title}, hạn ${dayName(d.dueDate)}${a.dueDate ? '' : ' (em tạm đặt, Sếp đổi thì bảo em)'} ạ.${u.isNew ? ` ${a.assignee} chưa có trong danh bạ nên em thêm mới.` : ''}`); }
             if (a.promisedTo) return wrap(r, a.dueDate ? `Dạ, em ghi lời hứa với ${a.promisedTo}: ${a.title}, hạn ${due(a.dueDate)} ạ.` : `Dạ, em ghi lời hứa với ${a.promisedTo}: ${a.title}. Sếp cho em ngày để em nhắc ạ.`);
-            if (loop) return wrap(r, `Dạ, em ghi việc "${a.title}"${loop}, lần đầu ${due(a.dueDate)} ạ.`);
-            return wrap(r, `Dạ, em ghi việc "${a.title}"${a.dueDate ? `, hạn ${due(a.dueDate)}` : ', chưa có hạn'} ạ.`);
+            if (loop) return wrap(r, `Dạ, em ghi việc "${a.title}"${loop}, lần đầu ${due(a.dueDate)} ạ.${tell}`);
+            return wrap(r, `Dạ, em ghi việc "${a.title}"${a.dueDate ? `, hạn ${due(a.dueDate)}` : ', chưa có hạn'} ạ.${tell}`);
         }
         if (u.do === 'all') {
             const list = tasks.filter(t => live(t) && t.dueDate === u.date).map(r => ({ k: 'T', r }));
@@ -465,7 +497,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             const r = go(list.map((x, i) => ({ type: u.type, ref: 'X' + (i + 1), ...(u.to ? { dueDate: u.to } : {}) })), list);
             return wrap(r, u.to ? `Dạ, em dời ${list.length} việc sang ${dayName(u.to)} ạ.` : `Dạ, em đánh dấu xong ${list.length} việc ạ.`);
         }
-        const list = targets(u); if (!list.length || list.length > 5) return null;
+        const list = u.last ? touched() : targets(u); if (!list.length || list.length > 5) return null;
         const patches = list.map(x => patchFor(x, u)); if (patches.some(p => !p || (u.type === 'update' && !Object.keys(p).length))) return null;
         if (new Set(list.map(x => x.k)).size > 1) return null;   // vừa có lịch vừa có việc trùng tên: để AI hỏi
         const act = (x, i) => ({ type: u.type, ref: 'X1', ...patches[i] });
@@ -476,6 +508,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         }
         lastTouched = [list[0].r.id];   // đã tìm ra đúng một mục, không cần hỏi lại
         const r = go([act(list[0], 0)], list);
+        if (u.patch?.remind || u.patch?.travel) { const x = list[0].r; if (r.txId) return wrap(r, `Dạ được ạ, "${title(x)}" ${list[0].k === 'E' ? when('E', x) : when('T', x)}. ${Rem().say(x, Date.now(), list[0].k === 'E' ? x.time : ThuKyCore.timeInText(x.deadline))}`); }
         return wrap(r, `Dạ xong ạ. ${r.badges.filter(b => !/^⚠/.test(b)).map(plain).join('. ')}.`);
     }
     const NOTE_CAL = { toString: () => settings.readMainCal ? ' (tính cả lịch Google của Sếp)' : ' (chỉ tính lịch trong Thư Ký)' };

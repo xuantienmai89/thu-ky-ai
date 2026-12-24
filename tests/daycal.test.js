@@ -39,7 +39,7 @@ function world() {
         items: { primary: [gio('a', 1, 9, 'Họp tín dụng'), all('ct', dd(1), dd(3))], nha: [gio('b', 1, 15, 'Đón con')], lan: [gio('a', 1, 9, 'Họp tín dụng'), gio('c', 1, 9, 'họp TÍN dụng'), gio('d', 1, 10, 'Lan gặp khách'), all('np', dd(2), dd(3))], la: [gio('e', 1, 11)] } };
     const g = { console, setTimeout, clearTimeout, setInterval: () => 0, TextEncoder, crypto: globalThis.crypto, URL, URLSearchParams, Date, location: { origin: 'https://x', pathname: '/' }, navigator: {}, document: { getElementById: () => null, addEventListener() {}, head: { appendChild() {} }, createElement: () => ({}), hidden: false },
         localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } }, tasks: [], events: [], notes: [], delegations: [], contacts: [], settings: { gcalPush: true, readMainCal: true, gcalDigest: false }, persistLocal() {}, saveAllData() {}, showToast: t => box.toasts.push(t), addEventListener() {} };
-    g.window = g; vm.createContext(g); ['js/core.js', 'js/daycal.js', 'js/gcal-sync.js'].forEach(f => vm.runInContext(read(f), g));
+    g.window = g; vm.createContext(g); ['js/core.js', 'js/daycal.js', 'js/remind.js', 'js/gcal-sync.js'].forEach(f => vm.runInContext(read(f), g));
     g.ThuKyGLink = { load: () => ({ u: 'u', k: 'k' }), save() {}, explain: e => e.message, call: async (l, m, p) => {
         box.log.push(m + ' ' + decodeURIComponent(p)); await new Promise(r => setTimeout(r, 1));
         if (p.startsWith('/users/me')) return box.down.has('list') ? { status: 403, text: '{}' } : { status: 200, text: JSON.stringify({ items: box.list }) };
