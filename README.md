@@ -4,6 +4,16 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.3
+Bản rà soát chuyên sâu lần hai, chỉ sửa lỗi:
+- **Không mất chữ Sếp đã gõ hoặc đã nói**: ghi chú, việc bị xóa (ở máy này hoặc máy kia) đúng lúc đang sửa thì lưu thành mục mới, trước đây báo "Đã lưu" mà không lưu gì. Khung Xả việc và Đọc biên bản (`js/planner.js`) lỡ bấm đóng vẫn mở lại được, bấm Lưu hai lần không ra hai bản, bản đã lưu không quay lại thành bản nháp.
+- **Đổi tên một người** trong hồ sơ thì việc đã giao và lời hứa đổi theo, trước đây các việc đó rời khỏi hồ sơ. Mỗi tên chỉ còn một hồ sơ.
+- **Quét ảnh và Nạp nhanh AI**: lịch thiếu ngày hoặc giờ thì để ô trống cho Sếp điền, không tự đặt 9 giờ hôm nay. Hạn của việc thành ngày hạn thật nên có nhắc. AI biết cả thứ trong tuần. Đổi ảnh khác thì bỏ kết quả của ảnh cũ.
+- **Giờ đọc bằng chữ** (`js/core.js`): "mười ba giờ" là 13:00 (trước ra 3:00), "hai giờ ba mươi" là 2:30, "họp 3 giờ 10 người" là 3:00.
+- **AI trả lời hỏng hoặc chậm**: không lưu báo cáo tuần rỗng; tin nhắc soạn cho người trước không đè lên người sau; đổi API key thì app thử lại AI ngay, không bắt key mới chờ phần nghỉ của key cũ; câu nói lúc câu trước chưa xong thì chờ, không bị bỏ rơi.
+- **Đồng bộ và sao lưu** (`js/twin.js`, `js/vault.js`): cùng một lịch cả ngày ghi tay ở hai máy thì gộp làm một; bản chụp trước khi gộp hai máy được giữ riêng; hai lệnh sao lưu cùng lúc chỉ chạy một.
+- App làm ngầm không giật con trỏ khỏi ô đang gõ. Cuộc họp ngay sau nửa đêm không bị nhắc hai lần.
+
 ## Có gì mới ở v8.2
 - **Báo lỗi / Góp ý** (`js/report.js`): nút ở cuối Cài đặt, nút **Báo lỗi** ngay trên thông báo khi app gặp sự cố, hoặc nói "báo lỗi", "góp ý", "app bị lỗi rồi". Người dùng ghi một câu, app điền sẵn số bản, loại máy, trạng thái đồng bộ và vài dòng lỗi gần nhất.
 - **Không tự gửi gì đi.** Khung có mục "Xem đúng những gì sẽ gửi", bỏ dấu tích là không kèm phần kỹ thuật. Chữ trong ngoặc kép (tên việc, tên lịch), email, đường link, khóa và dãy số dài được che ngay khi ghi lại. Câu có vẻ chứa dữ liệu khách hàng thì app hỏi lại trước khi gửi.

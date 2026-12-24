@@ -28,7 +28,7 @@
 
     <!-- Lucide Icons — ghim phiên bản 0.460.0, lưu ngay trong repo -->
     <script src="js/vendor/lucide-0.460.0.min.js"></script>
-    <script src="js/core.js?v=e1e4cca1"></script>
+    <script src="js/core.js?v=a2e2b707"></script>
     <script src="js/report.js?v=3e056c27"></script>
     <script>/* Dự phòng: app vẫn chạy nếu chưa tải được icon */ window.lucide = window.lucide || { createIcons: function () {} };</script>
 
@@ -1111,7 +1111,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.2</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v8.3</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1754,8 +1754,7 @@
             const now = new Date();
             const nowISO = getOffsetDateISO(0);
             if (nowISO !== todayISO) { // Qua ngày mới khi app vẫn mở
-                todayISO = nowISO;
-                notifiedEventIds.clear();
+                todayISO = nowISO;   // mã nhắc đã có sẵn ngày, giữ lại để không nhắc lần nữa cuộc họp ngay sau nửa đêm
                 renderTasks(); renderDelegations(); renderSchedule();
             }
             const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
@@ -1977,14 +1976,15 @@
         }
 
         function saveTaskEditor() {
-            const t = tasks.find(x => x.id === document.getElementById('te-id').value);
-            if (!t) return;
+            const old = tasks.find(x => x.id === document.getElementById('te-id').value);
+            const t = old || { id: uid('t'), status: 'todo', dueDate: '', rescheduleCount: 0, subtasks: [], createdAt: new Date().toISOString() };   // việc bị xóa trong lúc đang sửa: lưu thành việc mới
             const title = document.getElementById('te-title').value.trim();
             if (!title) return showToast('Nội dung công việc không được để trống.', 'error');
             const newDue = document.getElementById('te-due').value || '';
             if (t.dueDate && newDue && newDue > t.dueDate) t.rescheduleCount = (t.rescheduleCount || 0) + 1;
             const status = document.getElementById('te-status').value, wasDone = t.status === 'done', repeat = document.getElementById('te-repeat').value;
             if (repeat && !newDue) return showToast('Việc lặp lại cần có ngày hạn chót.', 'error');
+            if (!old) tasks.unshift(t);
             if (repeat !== (t.repeat || '') || newDue !== t.dueDate) delete t.repeatDay;
             if (repeat) t.repeat = repeat; else delete t.repeat;
             const promised = document.getElementById('te-promised').value.replace(/^@/, '').trim();
@@ -2006,7 +2006,7 @@
             renderTasks();
             renderWeeklyReview();
             closeModal('task-editor-modal');
-            showToast('Đã cập nhật công việc!', 'success');
+            showToast(old ? 'Đã cập nhật công việc!' : 'Việc cũ đã bị xóa nên em lưu thành việc mới.', 'success');
         }
 
         function taskDueBadge(t) {
@@ -2436,19 +2436,22 @@
             });
         }
 
+        let followupTurn = 0;
         async function generateFollowupDraft() {
-            const d = delegations.find(x => x.id === currentFollowupId);
+            const d = delegations.find(x => x.id === currentFollowupId), turn = ++followupTurn;   // mở việc khác thì bỏ tin đang soạn dở của việc trước
             if (!d) return;
+            const ready = () => { const b = document.getElementById('btn-gen-followup'); b.disabled = false; b.innerHTML = '<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Soạn lại AI'; lucide.createIcons(); };
+            ready();
             if (ThuKyCore.isSensitive(`${d.title} ${d.note || ''} ${d.assignee}`)) {   // soạn bằng mẫu trên máy, không gửi AI
                 document.getElementById('followup-draft-text').value = `Chào ${d.assignee}, nhờ bạn cập nhật tiến độ việc "${d.title}" (hạn ${fmtDateVN(d.dueDate)}). Nếu có vướng mắc thì báo sớm để mình cùng xử lý nhé.`;
                 return showToast('Việc này có dữ liệu nhạy cảm: đã soạn bằng mẫu trên máy, không gửi AI.', 'info');
             }
             const btn = document.getElementById('btn-gen-followup');
-            const textarea = document.getElementById('followup-draft-text');
-            const origHTML = btn.innerHTML;
+            const textarea = document.getElementById('followup-draft-text'), wait = 'Orion đang soạn tin nhắn nhắc tiến độ phù hợp nhất...';
+            const mine = () => turn === followupTurn && textarea.value === wait;   // Sếp đã tự gõ thì không đè lên
             btn.disabled = true;
             btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Đang soạn...`;
-            textarea.value = 'Orion đang soạn tin nhắn nhắc tiến độ phù hợp nhất...';
+            textarea.value = wait;
             lucide.createIcons();
 
             const diff = getDaysDiff(d.dueDate);
@@ -2469,14 +2472,13 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
 
             try {
                 const res = await callGeminiAPI({ contents: [{ parts: [{ text: prompt }] }] });
-                textarea.value = getAIText(res)?.trim() || 'Không tạo được nội dung.';
+                if (mine()) textarea.value = getAIText(res)?.trim() || 'Không tạo được nội dung.';
             } catch (e) {
+                if (!mine()) return;
                 textarea.value = `Chào ${d.assignee}, cập nhật giúp mình tiến độ công việc "${d.title}" (hạn ${d.dueDate}) nhé.`;
                 showToast('Không kết nối được AI, đã dùng mẫu mặc định.', 'info');
             } finally {
-                btn.disabled = false;
-                btn.innerHTML = origHTML;
-                lucide.createIcons();
+                if (turn === followupTurn) ready();
             }
         }
 
@@ -2550,17 +2552,23 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             const note = document.getElementById('contact-note-input').value.trim();
             if (!name) return;
 
-            if (id) {
-                const idx = contacts.findIndex(c => c.id === id);
-                if (idx !== -1) contacts[idx] = { ...contacts[idx], name, role, phone, note };
-            } else {
-                contacts.unshift({ id: 'c_' + Date.now(), name, role, phone, note });
-            }
+            // Việc đã giao và lời hứa nhận ra người qua tên, nên mỗi tên chỉ có một hồ sơ và đổi tên thì phải đổi theo
+            const key = s => String(s || '').trim().toLowerCase(), cur = contacts.find(c => c.id === id), same = contacts.find(c => c !== cur && key(c.name) === key(name));
+            let moved = 0;
+            if (cur) {
+                if (same) return showToast(`Đã có hồ sơ @${same.name}. Sếp đặt tên khác để khỏi lẫn, ví dụ thêm họ hoặc phòng.`, 'error');
+                const before = key(cur.name);
+                Object.assign(cur, { name, role, phone, note });
+                delegations.forEach(d => { if (key(d.assignee) === before && d.assignee !== name) { d.assignee = name; moved++; } });
+                tasks.forEach(t => { if (t.promisedTo && key(t.promisedTo) === before && t.promisedTo !== name) { t.promisedTo = name; moved++; } });
+            } else if (same) Object.assign(same, { role: role || same.role, phone: phone || same.phone, note: note || same.note });
+            else contacts.unshift({ id: uid('c'), name, role, phone, note });
             saveAllData();
             renderContacts();
+            if (moved) { renderDelegations(); renderTasks(); }
             updateAssigneeFilterDropdown();
             toggleContactForm(false);
-            showToast(`Đã lưu hồ sơ @${name}!`, 'success');
+            showToast(!cur && same ? `Đã có hồ sơ @${same.name}, em ghi thêm vào đó.` : `Đã lưu hồ sơ @${name}!${moved ? ` ${moved} việc của người này đổi tên theo.` : ''}`, 'success');
         }
 
         function deleteContact(id) { removeWithUndo(() => contacts, id, 'Đã xóa hồ sơ nhân sự.', () => { renderContacts(); updateAssigneeFilterDropdown(); }); }
@@ -3016,17 +3024,18 @@ Chỉ trả về nội dung tin nhắn/email sẵn sàng gửi đi, không kèm 
             if (!content) return showToast('Vui lòng nhập nội dung ghi chú.', 'error');
 
             const now = new Date();
+            let lost = false;
             const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}, ${now.getDate()}/${now.getMonth() + 1}`;
             if (id) {
                 const idx = notes.findIndex(n => n.id === id);
                 if (idx !== -1) notes[idx] = { ...notes[idx], title, tags, content, pinned, isConfidential, updatedAt: timeStr };
-            } else {
-                notes.unshift({ id: 'n_' + Date.now(), title, tags, content, pinned, isConfidential, updatedAt: timeStr });
+                else lost = true;   // bị xóa trong lúc đang sửa (ở đây hoặc ở máy kia): giữ lời Sếp vừa gõ thành ghi chú mới
             }
+            if (!id || lost) notes.unshift({ id: uid('n'), title, tags, content, pinned, isConfidential, updatedAt: timeStr });
             saveAllData();
             renderNotes();
             closeNoteEditor();
-            showToast('Đã lưu ghi chú!', 'success');
+            showToast(lost ? 'Ghi chú cũ đã bị xóa nên em lưu thành ghi chú mới.' : 'Đã lưu ghi chú!', 'success');
         }
 
         function deleteNote(id) { removeWithUndo(() => notes, id, 'Đã xóa ghi chú.', renderNotes); }
@@ -3961,7 +3970,8 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
             } finally {
                 inputEl.disabled = false;
                 sendBtn.disabled = false;
-                if (window.innerWidth >= 1024) inputEl.focus();
+                const at = document.activeElement, elsewhere = at && at !== inputEl && at.matches('input,textarea,select,[contenteditable]');
+                if (window.innerWidth >= 1024 && !opt.quiet && !elsewhere) inputEl.focus();   // không giật con trỏ khỏi ô Sếp đang gõ
             }
         }
 
@@ -4092,8 +4102,8 @@ ${pending || 'Trống'}
                 if (!note) return showToast('Ghi chú đã bị xóa trong lúc AI xử lý.', 'info');
                 const before = note.content, hadOriginal = note.originalContent != null, made = [];
                 if (!hadOriginal) note.originalContent = before;   // luôn giữ bản gốc của Sếp
-                note.content = parsed.formattedMinutes;
-                (parsed.actionItems || []).forEach(it => { addTaskItem({ title: it.title, priority: it.priority, sourceId: note.id }); made.push(tasks[0].id); });
+                note.content = String(parsed.formattedMinutes);
+                (Array.isArray(parsed.actionItems) ? parsed.actionItems : []).filter(it => it && it.title).forEach(it => { addTaskItem({ title: it.title, priority: it.priority, sourceId: note.id }); made.push(tasks[0].id); });
                 saveAllData(); renderNotes();
                 showUndoToast(`Đã chuẩn hóa biên bản & thêm ${made.length} đầu việc. Bản gốc vẫn được giữ.`, () => {
                     const n = notes.find(x => x.id === noteId);
@@ -4453,6 +4463,18 @@ ${pending || 'Trống'}
         }
 
         // Schema chung cho bóc tách đa mục (Vision & Smart Capture)
+        const EXTRACT_RULE = 'date và dueDate dạng YYYY-MM-DD, time dạng HH:MM. Không thấy ngày hoặc giờ thì để trống, KHÔNG đoán. title ngắn gọn, không chứa ngày giờ.';
+        /** Kết quả AI bóc ra → danh sách sạch: bỏ mục hỏng, ngày giờ không chắc thì để trống cho Sếp điền */
+        function tidyExtracted(parsed) {
+            const str = v => typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '', of = k => (Array.isArray(parsed[k]) ? parsed[k] : []).filter(x => x && typeof x === 'object');
+            const out = [];
+            of('events').forEach(x => str(x.title) && out.push({ kind: 'event', data: { title: str(x.title), date: normalizeISODate(str(x.date)), time: normalizeTime(str(x.time)), location: str(x.location) } }));
+            of('tasks').forEach(x => { if (!str(x.title)) return; const dl = str(x.deadline), day = normalizeISODate(str(x.dueDate)) || normalizeISODate(dl); out.push({ kind: 'task', data: { title: str(x.title), dueDate: day, deadline: normalizeISODate(dl) ? normalizeTime(dl) : dl, priority: x.priority } }); });
+            of('delegations').forEach(x => str(x.title) && out.push({ kind: 'delegation', data: { title: str(x.title), assignee: str(x.assignee).replace(/^@/, '') || 'Nhân sự', dueDate: normalizeISODate(str(x.dueDate)) || getOffsetDateISO(2), priority: x.priority } }));
+            of('notes').forEach(x => (str(x.title) || str(x.content)) && out.push({ kind: 'note', data: { title: str(x.title) || 'Ghi chú nhanh', content: str(x.content) || str(x.title) } }));
+            return out.map(x => ({ ...x, selected: true }));
+        }
+
         function buildExtractionSchema() {
             return {
                 type: "OBJECT",
@@ -4476,6 +4498,7 @@ ${pending || 'Trống'}
                             type: "OBJECT",
                             properties: {
                                 title: { type: "STRING" },
+                                dueDate: { type: "STRING" },
                                 deadline: { type: "STRING" },
                                 priority: { type: "STRING", enum: ["high", "medium", "low"] }
                             },
@@ -4512,7 +4535,7 @@ ${pending || 'Trống'}
 
         async function analyzeVisionImage() {
             if (!visionImageData) return showToast('Vui lòng chọn hoặc dán ảnh trước.', 'error');
-            const btn = document.getElementById('btn-vision-analyze');
+            const btn = document.getElementById('btn-vision-analyze'), img = visionImageData;
             const origHTML = btn.innerHTML;
             btn.disabled = true;
             btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> AI đang đọc ảnh...`;
@@ -4529,17 +4552,19 @@ ${pending || 'Trống'}
                 const payload = {
                     contents: [{
                         parts: [
-                            { text: `Hôm nay là ${todayISO}. ${ctxHints} Trả về JSON đúng schema (chỉ điền các mục thực sự có trong ảnh).` },
-                            { inlineData: { mimeType: visionImageData.mimeType, data: visionImageData.base64 } }
+                            { text: `Lịch: ${buildDateContext()}. ${ctxHints} ${EXTRACT_RULE} Trả về JSON đúng schema (chỉ điền các mục thực sự có trong ảnh).` },
+                            { inlineData: { mimeType: img.mimeType, data: img.base64 } }
                         ]
                     }],
                     generationConfig: { responseMimeType: "application/json", responseSchema: buildExtractionSchema() }
                 };
                 const res = await callGeminiAPI(payload);
-                const parsed = (safeParseJSON(getAIText(res)) || {});
+                const parsed = safeParseJSON(getAIText(res));
+                if (visionImageData !== img) return;   // Sếp đã đổi ảnh khác hoặc xóa ảnh
+                if (!parsed || typeof parsed !== 'object') throw new Error('empty');
                 renderExtractedItems('vision', parsed);
             } catch (err) {
-                showToast('Không thể phân tích ảnh lúc này. Vui lòng thử lại.', 'error');
+                if (visionImageData === img) showToast('Không thể phân tích ảnh lúc này. Vui lòng thử lại.', 'error');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = origHTML;
@@ -4548,11 +4573,7 @@ ${pending || 'Trống'}
         }
 
         function renderExtractedItems(source, parsed) {
-            const list = [];
-            (parsed.events || []).forEach(ev => list.push({ kind: 'event', selected: true, data: ev }));
-            (parsed.tasks || []).forEach(t => list.push({ kind: 'task', selected: true, data: t }));
-            (parsed.delegations || []).forEach(d => list.push({ kind: 'delegation', selected: true, data: d }));
-            (parsed.notes || []).forEach(n => list.push({ kind: 'note', selected: true, data: n }));
+            const list = tidyExtracted(parsed);
             extractedDraftStore[source] = list;
 
             const container = document.getElementById(source === 'vision' ? 'vision-extracted-list' : 'qc-extracted-list');
@@ -4570,6 +4591,7 @@ ${pending || 'Trống'}
                 return;
             }
 
+            const field = (type, name, idx, val, need) => `<input type="${type}" value="${escapeHTML(val)}" aria-label="${type === 'date' ? 'Ngày' : 'Giờ'}" onchange="extractedDraftStore['${source}'][${idx}].data.${name}=this.value;this.style.borderColor=${need}&&!this.value?'#f59e0b':''"${need && !val ? ' style="border-color:#f59e0b"' : ''} class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1">`;
             const labels = { event: '📅 Lịch họp', task: '✅ Việc cá nhân', delegation: '🤝 Giao việc', note: '📝 Ghi chú' };
             container.innerHTML = list.map((item, idx) => `
                 <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 cursor-pointer text-xs">
@@ -4577,7 +4599,8 @@ ${pending || 'Trống'}
                     <div class="min-w-0 flex-1 space-y-0.5">
                         <span class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">${labels[item.kind]}</span>
                         <p class="font-bold text-slate-800 dark:text-white">${escapeHTML(item.data.title || '')}</p>
-                        ${item.kind === 'event' ? `<p class="text-slate-500">${escapeHTML(item.data.date || todayISO)} • ${escapeHTML(item.data.time || '09:00')} • ${escapeHTML(item.data.location || 'Phòng họp')}</p>` : ''}
+                        ${item.kind === 'event' ? `<div class="flex flex-wrap items-center gap-1.5">${field('date', 'date', idx, item.data.date, true)}${field('time', 'time', idx, item.data.time, true)}</div>${item.data.location ? `<p class="text-slate-500">${escapeHTML(item.data.location)}</p>` : ''}` : ''}
+                        ${item.kind === 'task' ? `<div class="flex flex-wrap items-center gap-1.5 text-slate-500">Hạn: ${field('date', 'dueDate', idx, item.data.dueDate, false)} ${escapeHTML(item.data.deadline)}</div>` : ''}
                         ${item.kind === 'delegation' ? `<p class="text-slate-500">Giao cho: <strong>@${escapeHTML(item.data.assignee || '')}</strong> • Hạn: ${escapeHTML(item.data.dueDate || getOffsetDateISO(2))}</p>` : ''}
                         ${item.kind === 'note' ? `<p class="text-slate-500 line-clamp-2">${escapeHTML(item.data.content || '')}</p>` : ''}
                     </div>
@@ -4596,10 +4619,12 @@ ${pending || 'Trống'}
         function commitExtractedItems(source) {
             const items = (extractedDraftStore[source] || []).filter(i => i.selected);
             if (!items.length) return showToast('Chưa chọn mục nào để lưu.', 'error');
+            const blank = items.find(i => i.kind === 'event' && !(i.data.date && i.data.time));
+            if (blank) return showToast(`"${blank.data.title}" chưa có ngày giờ, Sếp điền ô viền vàng hoặc bỏ chọn giúp em.`, 'error');
             items.forEach(item => {
                 const d = item.data;
-                if (item.kind === 'event') addEventItem({ title: d.title, date: d.date || todayISO, time: d.time || '09:00', location: d.location || 'Phòng họp' });
-                else if (item.kind === 'task') addTaskItem({ title: d.title, priority: d.priority || 'medium', deadline: d.deadline || '' });
+                if (item.kind === 'event') addEventItem({ title: d.title, date: d.date, time: d.time, location: d.location || '' });
+                else if (item.kind === 'task') addTaskItem({ title: d.title, priority: d.priority || 'medium', dueDate: d.dueDate || '', deadline: d.deadline || '' });
                 else if (item.kind === 'delegation') addDelegationItem({ title: d.title, assignee: d.assignee || 'Nhân sự', dueDate: d.dueDate || getOffsetDateISO(2), priority: d.priority || 'medium' });
                 else if (item.kind === 'note') {
                     notes.unshift({ id: 'n_' + Date.now() + Math.random().toString(36).slice(2, 5), title: d.title, tags: 'AI Quét', content: d.content || d.title, pinned: false, isConfidential: false, updatedAt: 'Vừa xong' });
@@ -4689,13 +4714,14 @@ ${pending || 'Trống'}
             lucide.createIcons();
 
             try {
-                const parts = [{ text: `Hôm nay là ${todayISO}. Phân loại nội dung sau thành Lịch họp, Công việc cá nhân, Giao việc @Tên và Ghi chú theo đúng schema JSON:\n${text}` }];
+                const parts = [{ text: `Lịch: ${buildDateContext()}. ${EXTRACT_RULE} Phân loại nội dung sau thành Lịch họp, Công việc cá nhân, Giao việc @Tên và Ghi chú theo đúng schema JSON:\n${text}` }];
                 if (qcAttachedImage) parts.push({ inlineData: { mimeType: qcAttachedImage.mimeType, data: qcAttachedImage.base64 } });
                 const res = await callGeminiAPI({
                     contents: [{ parts }],
                     generationConfig: { responseMimeType: "application/json", responseSchema: buildExtractionSchema() }
                 });
-                const parsed = (safeParseJSON(getAIText(res)) || {});
+                const parsed = safeParseJSON(getAIText(res));
+                if (!parsed || typeof parsed !== 'object') throw new Error('empty');
                 renderExtractedItems('qc', parsed);
             } catch (err) {
                 showToast('Không thể phân loại tự động lúc này.', 'error');
@@ -5037,12 +5063,15 @@ ${pending || 'Trống'}
                     }
                 };
                 const res = await callGeminiAPI(payload);
-                const parsed = (safeParseJSON(getAIText(res)) || {});
+                const parsed = safeParseJSON(getAIText(res)) || {}, part = v => Array.isArray(v) ? v.filter(x => typeof x === 'string').join('\n') : typeof v === 'string' ? v.trim() : '';
+                const rep = { achievements: part(parsed.achievements), bottlenecks: part(parsed.bottlenecks), delegationStatus: part(parsed.delegationStatus), top3Priorities: part(parsed.top3Priorities).split('\n').map(x => x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 3) };
+                if (!rep.achievements && !rep.bottlenecks && !rep.delegationStatus) throw new Error('empty');   // không lưu báo cáo rỗng
                 currentWeeklyReport = {
                     id: 'wk_' + Date.now(),
                     period: periodLabel,
+                    end: st.range.end,
                     createdAt: new Date().toLocaleString('vi-VN'),
-                    ...parsed
+                    ...rep
                 };
                 weeklyReviews.unshift(currentWeeklyReport);
                 if (weeklyReviews.length > 10) weeklyReviews = weeklyReviews.slice(0, 10);
@@ -5069,7 +5098,7 @@ ${pending || 'Trống'}
                 <div><strong class="text-rose-700 dark:text-rose-300">2. Điểm nghẽn & Việc dời hạn:</strong><p class="mt-0.5">${escapeHTML(rep.bottlenecks || '')}</p></div>
                 <div><strong class="text-amber-700 dark:text-amber-300">3. Tình trạng Giao việc & Nhân sự:</strong><p class="mt-0.5">${escapeHTML(rep.delegationStatus || '')}</p></div>
             `;
-            const top3 = rep.top3Priorities || [];
+            const top3 = Array.isArray(rep.top3Priorities) ? rep.top3Priorities : [];
             document.getElementById('weekly-top3-box').classList.toggle('hidden', !top3.length);
             if (top3.length) {
                 document.getElementById('weekly-top3-list').innerHTML = top3.map(p => `<li>${escapeHTML(p)}</li>`).join('');
@@ -5082,11 +5111,13 @@ ${pending || 'Trống'}
         }
 
         function createTop3PrioritiesTasks() {
-            if (!currentWeeklyReport?.top3Priorities?.length) return;
-            currentWeeklyReport.top3Priorities.slice(0, 3).forEach(title => {
-                addTaskItem({ title, category: 'Tín dụng/Dự án', priority: 'high', dueDate: addDaysISO(getWeekRange('this_week').end, 5), deadline: 'Ưu tiên tuần' });
-            });
-            showToast('Đã tạo 3 công việc ưu tiên cao cho tuần sau!', 'success');
+            const rep = currentWeeklyReport, all = Array.isArray(rep?.top3Priorities) ? rep.top3Priorities.slice(0, 3) : [];
+            if (!all.length) return;
+            const list = all.filter(title => !tasks.some(t => t.status !== 'done' && t.title === String(title).trim()));   // bấm hai lần không tạo trùng
+            if (!list.length) return showToast('Các việc này đã có trong danh sách rồi ạ.', 'info');
+            const fri = addDaysISO(rep.end || getWeekRange('this_week').end, 5), dueDate = fri < todayISO ? todayISO : fri;   // thứ Sáu của tuần ngay sau kỳ báo cáo
+            list.forEach(title => addTaskItem({ title, category: 'Tín dụng/Dự án', priority: 'high', dueDate, deadline: 'Ưu tiên tuần' }));
+            showToast(`Đã tạo ${list.length} việc ưu tiên cao, hạn ${fmtDateVN(dueDate)}.`, 'success');
         }
 
         function saveCurrentWeeklyToNotes() {
@@ -5106,7 +5137,7 @@ ${pending || 'Trống'}
         }
 
         function buildWeeklyMarkdown(rep) {
-            return `# Báo cáo Tổng kết tuần — ${rep.period}\n\n## 1. Thành tựu nổi bật\n${rep.achievements}\n\n## 2. Điểm nghẽn & Việc dời hạn\n${rep.bottlenecks}\n\n## 3. Giao việc & Nhân sự\n${rep.delegationStatus}\n\n## 4. Top 3 Ưu tiên tuần sau\n${(rep.top3Priorities || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
+            return `# Báo cáo Tổng kết tuần — ${rep.period}\n\n## 1. Thành tựu nổi bật\n${rep.achievements || 'Chưa có'}\n\n## 2. Điểm nghẽn & Việc dời hạn\n${rep.bottlenecks || 'Chưa có'}\n\n## 3. Giao việc & Nhân sự\n${rep.delegationStatus || 'Chưa có'}\n\n## 4. Top 3 Ưu tiên tuần sau\n${(Array.isArray(rep.top3Priorities) ? rep.top3Priorities : []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
         }
 
         function exportCurrentWeeklyMarkdown() {
@@ -5203,7 +5234,9 @@ ${pending || 'Trống'}
         async function saveSettingsModal() {
             settings.userTitle = document.getElementById('set-user-title').value.trim() || 'Sếp';
             settings.persona = document.getElementById('set-persona').value;
-            lsSet(LS_KEY_API, document.getElementById('set-api-key').value.trim());
+            { const k = document.getElementById('set-api-key').value.trim();
+              if (k !== getApiKey()) { coolUntil.clear(); backupModel = ''; lsSet('thuky_search_skip_v2', ''); }   // key mới có hạn mức riêng: không bắt nó chịu phần nghỉ của key cũ
+              lsSet(LS_KEY_API, k); }
             { const c = document.getElementById('set-ear'); if (c.dataset.touched && !c.checked) { ThuKyEar.allow(false); lsSet('thuky_ear_no', '1'); } else if (c.dataset.touched) { lsSet('thuky_ear_no', ''); showToast('Mở Trò chuyện với Orion để tải bộ nghe.', 'info'); } }
             const prov = document.getElementById('set-ai-provider').value;
             onAIProviderChange(); // gom model/key đang gõ vào bản nháp
@@ -5493,18 +5526,18 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=23a03928"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=e66f4174"></script>
+    <script src="js/voice.js?v=164d66f9"></script>
     <script src="js/local.js?v=7034c887"></script>
-    <script src="js/commands.js?v=093617f8"></script>
-    <script src="js/vault.js?v=d195afdf"></script>
-    <script src="js/planner.js?v=54cf72b2"></script>
+    <script src="js/commands.js?v=4be32fcc"></script>
+    <script src="js/vault.js?v=d224282e"></script>
+    <script src="js/planner.js?v=309616f1"></script>
     <script src="js/office.js?v=b1544973"></script>
     <script src="js/scout.js?v=c9067d3f"></script>
     <script src="js/meet.js?v=221fd7d1"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
     <script src="js/inbox.js?v=f2d62186"></script>
     <script src="js/robot.js?v=9b1248a6"></script>
-    <script src="js/twin.js?v=c9aeb326"></script>
+    <script src="js/twin.js?v=ddd3460f"></script>
     <script src="js/update.js?v=d5d77974"></script>
     <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

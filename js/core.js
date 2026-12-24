@@ -82,14 +82,26 @@
     }
 
     // ---------- Giờ tiếng Việt ----------
+    // "mười ba giờ", "hai giờ ba mươi": đổi chữ thành số trước rồi mới tìm giờ
+    const ONES = { 'một': 1, 'mốt': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'tư': 4, 'năm': 5, 'lăm': 5, 'nhăm': 5, 'sáu': 6, 'bảy': 7, 'bẩy': 7, 'tám': 8, 'chín': 9 };
+    const NW = '(?:' + Object.keys(ONES).join('|') + '|mười|mươi)', NS = NW + '(?:\\s+' + NW + ')*';
+    const COUNTED = '(?!\\s*(?:người|khách|bạn|anh|chị|em|bộ|hồ sơ|cái|chiếc|cuốn|trang|thùng|triệu|tỷ|tỉ|nghìn|ngàn)(?!\\p{L}))';   // "3 giờ 10 người" không phải 3 giờ 10
+    const HOUR_WORDS = new RegExp(L + '(thứ\\s+(?:hai|ba|tư|năm|sáu|bảy|bẩy)\\s+)?(' + NS + ')(?=\\s*giờ' + R + ')', 'giu'), MIN_WORDS = new RegExp('(giờ(?:\\s+kém)?)\\s+(' + NS + ')' + R + COUNTED, 'giu');
+    function wordNum(t) {
+        const m = t.toLowerCase().replace(/\s+/g, ' ').match(/^(?:(\S+) mươi(?: (\S+))?|(mười)(?: (\S+))?|(\S+)(?: (lăm|nhăm|mốt|tư))?)$/); if (!m) return NaN;
+        const o = x => x ? ONES[x] ?? NaN : 0;
+        return m[1] ? o(m[1]) * 10 + o(m[2]) : m[3] ? 10 + o(m[4]) : m[6] ? o(m[5]) * 10 + o(m[6]) : o(m[5]);
+    }
+    const clockDigits = s => s.replace(HOUR_WORDS, (all, day, x) => { const n = wordNum(x); return n >= 0 ? (day || '') + n : all; }).replace(MIN_WORDS, (all, a, x) => { const n = wordNum(x); return n < 60 ? `${a} ${n}` : all; });
     const WORDNUM = { 'một': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'tư': 4, 'năm': 5, 'sáu': 6, 'bảy': 7, 'bẩy': 7, 'tám': 8, 'chín': 9, 'mười': 10, 'mười một': 11, 'mười hai': 12 };
     const HOURW = '(\\d{1,2}|mười một|mười hai|mười|một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín)';
-    const TIME_RE = new RegExp(L + HOURW + '\\s*(?::|giờ|h)(?!\\p{L})\\s*(?:(kém)\\s*(\\d{1,2})|(rưỡi)|(\\d{1,2})(?:\\s*(?:phút|p))?(?!\\p{L}|\\d))?(?::\\d{2})?\\s*(sáng|trưa|chiều|tối|đêm|khuya|am|pm)?' + R, 'iu');
+    const TIME_RE = new RegExp(L + HOURW + '\\s*(?::|giờ|h)(?!\\p{L})\\s*(?:(kém)\\s*(\\d{1,2})|(rưỡi)|(\\d{1,2})(?:\\s*(?:phút|p))?(?!\\p{L}|\\d)' + COUNTED + ')?(?::\\d{2})?\\s*(sáng|trưa|chiều|tối|đêm|khuya|am|pm)?' + R, 'iu');
     function toHHMM(m) {
         let h = /^\d/.test(m[1]) ? parseInt(m[1], 10) : WORDNUM[m[1].toLowerCase()];
         let mi = m[4] ? 30 : parseInt(m[5] || '0', 10);
         const p = (m[6] || '').toLowerCase();
         if (h > 23 || mi > 59) return '';
+        if (p === 'tối' && h === 12) return '';   // nửa đêm hôm nào thì không chắc
         if (/^(chiều|tối|pm)$/.test(p) && h < 12) h += 12;
         else if (p === 'trưa' && h < 10) h += 12;
         else if (/^(đêm|khuya)$/.test(p)) { if (h === 12) h = 0; else if (h >= 6 && h < 12) h += 12; }
@@ -103,7 +115,7 @@
     }
     /** Giờ do AI hoặc ô nhập đưa vào. Không chắc thì trả '' (không đoán). */
     function parseTime(v) {
-        const s = nfc(v).trim();
+        const s = clockDigits(nfc(v).trim());
         if (!s) return '';
         const iso = s.match(/^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/);
         if (iso) return toHHMM([null, iso[1], null, null, null, iso[2], null]);
@@ -115,7 +127,7 @@
     }
     /** Tìm giờ trong ô hạn tự do ("trước 17h30"). Bỏ qua khoảng thời gian ("trong 48h", "sau 2 giờ"). */
     function timeInText(v) {
-        const s = nfc(v);
+        const s = clockDigits(nfc(v));
         const m = s.match(TIME_RE);
         if (!m) return '';
         if (new RegExp(L + '(?:trong|sau|còn|khoảng|mất|vòng)(?: vòng)?\\s*$', 'iu').test(s.slice(0, m.index))) return '';
