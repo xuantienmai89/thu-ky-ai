@@ -444,7 +444,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             if (u.shift.days) { const d = k === 'E' ? r.date : r.dueDate; return d ? { [k === 'E' ? 'date' : 'dueDate']: addDaysISO(d, u.shift.days) } : null; }
             if (k === 'E' && r.allDay) return null;
             const t = k === 'E' ? r.time : k === 'T' ? normalizeTime(r.deadline || '') : ''; if (!t) return null;
-            const m = minOf(t) + u.shift.minutes; if (m >= 1440) return null;
+            const m = minOf(t) + u.shift.minutes; if (m < 0 || m >= 1440) return null;
             return { [k === 'E' ? 'time' : 'deadline']: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` };
         }
         const p = u.patch; let t = p.time;

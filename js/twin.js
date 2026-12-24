@@ -15,7 +15,7 @@
     const text = s => String(s || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
     /** Hai mục khác mã nhưng cùng nội dung: ghi tay ở cả hai máy trước khi đồng bộ */
     const twinOf = {
-        events: v => v.date && v.time && [text(v.title), v.date, v.time],
+        events: v => v.date && (v.time || v.allDay) && [text(v.title), v.date, v.time || '', v.allDay ? v.to || v.date : ''],
         tasks: v => [text(v.title), v.dueDate || '', v.status || ''],
         delegations: v => [text(v.title), text(v.assignee), v.dueDate || '', v.status || ''],
         contacts: v => [text(v.name)],
@@ -136,7 +136,7 @@
             // Từ đây tới hết phần nhận là liền một mạch: không có thay đổi nào của Sếp chen vào giữa
             const mine = mineNow(), all = merge(mine, shared, new Date(Math.max(Date.now(), S().meta.clock || 0)).toISOString()), chg = diff(mine, all), first = !st.joined;
             if (chg.put.length || chg.del.length) {
-                if (first) root.ThuKyVault?.dailySnap(true).catch(() => {});   // giữ một bản trước khi gộp lần đầu
+                if (first) root.ThuKyVault?.dailySnap(true, 'trước khi gộp hai máy').catch(() => {});   // giữ một bản trước khi gộp lần đầu
                 const gone = take(chg), dup = chg.del.filter(([k]) => !shared.d?.[k]).length;
                 if (!first && gone.length - dup >= 5) showToast(`Máy kia vừa xóa ${gone.length} mục nên máy này xóa theo.`, 'info', { label: 'Hoàn tác', fn: () => bring(gone) });
                 if (first) { const n = chg.put.filter(x => !/^set:/.test(x[0])).length; if (n) showToast(`Đã gộp hai máy: máy này nhận thêm ${n} mục.`, 'success'); }

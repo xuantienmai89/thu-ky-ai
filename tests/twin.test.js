@@ -143,3 +143,12 @@ test('đứt mạng hoặc hết chỗ đúng lúc ghi: lần sau gửi lại, k
     G.before = null; await a.sync(); assert.match(a.T.status(), /Đã đồng bộ/); await b.sync(); assert.ok(b.g.tasks.some(t => t.id === 'a2'), 'máy kia nhận được việc ghi lúc đứt mạng');
     let s = 7; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648).toString(36); a.g.notes.push({ id: 'to', title: 'to', content: Array.from({ length: 60000 }, rnd).join('') }); a.save(); await a.sync(); assert.match(a.T.status(), /quá lớn/); await a.sync(); assert.match(a.T.status(), /quá lớn/, 'chưa bớt thì vẫn báo quá lớn');
 });
+test('v8.3: lịch cả ngày ghi tay ở cả hai máy trước khi đồng bộ thì gộp làm một', async () => {
+    const day = (id, to) => ({ id, title: 'Đi công tác', date: '2027-01-05', to, time: '', allDay: true, location: '' });
+    const G = google(), a = machine(G), b = machine(G, { ua: 'iPhone' }); a.g.events.push(day('a1', '2027-01-06')); a.save(); b.g.events.push(day('b1', '2027-01-06'), day('b2', '2027-01-09')); b.save();
+    await a.sync(); await b.sync(); await a.sync(); for (const m of [a, b]) assert.deepEqual(m.g.events.map(e => e.to).sort(), ['2027-01-06', '2027-01-09']);
+});
+test('v8.3: xóa rồi Hoàn tác sau khi máy kia đã nhận lệnh xóa: mục sống lại ở cả hai máy', async () => {
+    const G = google(), a = machine(G), b = machine(G, { ua: 'iPhone' }); a.g.tasks.push(task('a1')); a.save(); await a.sync(); await b.sync(); assert.equal(b.g.tasks.length, 1);
+    const [x] = a.g.tasks.splice(0, 1); a.save(); await a.sync(); await b.sync(); assert.equal(b.g.tasks.length, 0); a.g.tasks.push(x); a.save(); await a.sync(); await b.sync(); await a.sync(); for (const m of [a, b]) assert.equal(m.g.tasks.length, 1);
+});

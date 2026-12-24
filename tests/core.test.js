@@ -41,3 +41,8 @@ test('v6.8: lỗi khóa AI được nói rõ lý do', () => {
     const good = ['AIza' + 'a'.repeat(35), 'AQ.' + 'Ab8-_'.repeat(10)]; for (const k of good) assert.equal(C.keyLooksWrong(k, true), '', k);
     for (const k of ['123-abc.apps.googleusercontent.com', 'AIza•••••••••••••••••••••••••••••••••', 'AQ.Ab8RN...' + 'x'.repeat(30), 'AIzaNgan', 'https://aistudio.google.com/apikey']) assert.notEqual(C.keyLooksWrong(k, true), '', k);
 });
+test('v8.3: giờ đọc bằng chữ', () => {
+    for (const [t, w] of [['mười ba giờ', '13:00'], ['hai mươi giờ', '20:00'], ['mười lăm giờ', '15:00'], ['hai giờ ba mươi', '02:30'], ['tám giờ ba mươi tối', '20:30'], ['hai giờ bốn lăm chiều', '14:45'], ['trước mười bảy giờ ba mươi', '17:30'], ['hai mươi mốt giờ', '21:00'], ['bốn giờ năm phút', '04:05'],
+        ['chín giờ rưỡi', '09:30'], ['chín giờ kém mười lăm', '08:45'], ['mười hai giờ', '12:00'], ['thứ hai mười giờ', '10:00'], ['thứ ba hai giờ chiều', '14:00'], ['12 giờ đêm', '00:00'], ['12 giờ tối', ''], ['hai mươi tư giờ', ''], ['trong hai mươi tư giờ', ''], ['3 giờ 10 người', '03:00'], ['3 giờ hai người', '03:00'], ['3 giờ 15 chiều', '15:15'], ['8h30', '08:30']]) assert.equal(C.timeInText(t), w, t);
+    assert.equal(C.parseTime('mười ba giờ'), '13:00'); assert.equal(C.parseTime('2026-12-25T14:05'), '14:05');
+});

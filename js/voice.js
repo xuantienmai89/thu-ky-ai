@@ -383,6 +383,9 @@
         const turn = ++conv.turn;
         if (STOP_RE.test(text.trim())) return end('Dạ, khi nào cần Sếp gọi em nhé.');
         setState('thinking');
+        // Câu trước còn đang chạy (vd vừa tắt rồi mở lại trò chuyện, hay câu đang giữ được làm lại): chờ xong rồi mới gửi, không thì câu này bị bỏ rơi
+        conv.replies = null; for (let i = 0; i < 100 && document.getElementById('chat-send-btn').disabled; i++) await new Promise(r => setTimeout(r, 200));
+        if (!conv.on || turn !== conv.turn) return;
         conv.replies = []; conv.ask = null;
         document.getElementById('chat-input').value = text;
         const t0 = Date.now(), wait = [[5000, 'Em vẫn đang nghĩ…'], [12500, 'AI trả lời chậm, em đang thử lại…']].map(([ms, s]) => setTimeout(() => { if (conv.on && turn === conv.turn && conv.state === 'thinking') setState('thinking', s); }, ms));
@@ -411,7 +414,7 @@
     async function choose(o) {
         const turn = ++conv.turn;
         setState('thinking'); conv.replies = []; conv.ask = null;
-        await o.run();
+        try { await o.run(); } catch (e) { conv.replies?.push('Dạ em bị gián đoạn, Sếp thử lại giúp em.'); }
         const reply = (conv.replies || []).join('\n') || 'Dạ được ạ.'; conv.replies = null;
         if (!conv.on || turn !== conv.turn) return;
         line('tk', reply.replace(/[*#`]/g, '')); setState('speaking');

@@ -55,10 +55,11 @@
         saveAllData();
         return undoData;
     }
-    async function dailySnap(force) {
+    /** tag: bản đặc biệt trong ngày (vd trước khi gộp hai máy), để bản thường cùng ngày không ghi đè lên */
+    async function dailySnap(force, tag) {
         if (!force && Date.now() - lastSnap < 600e3) return;
         lastSnap = Date.now();
-        const day = getOffsetDateISO(0);
+        const day = getOffsetDateISO(0) + (tag ? ' ' + tag : '');
         const { workspace, memories: mem } = { workspace: JSON.parse(JSON.stringify(window.getWorkspaceSnapshot())), memories: memories.slice() };
         if (!workspace.tasks.length && !workspace.events.length && !workspace.notes.length && !workspace.delegations.length) return;   // không để bản trống đè lên bản tốt
         await tx('snaps', 'readwrite', s => s.put({ day, savedAt: new Date().toISOString(), workspace, memories: mem }));
@@ -115,11 +116,11 @@
         return (await (await api(`${API}/files?q=${q(`'${folder}' in parents and trashed=false`)}&orderBy=name desc&pageSize=100&fields=files(id,name,size,modifiedTime)`)).json()).files || [];
     }
     async function backupNow({ quiet = false } = {}) {
-        if (busy) return false;
-        const k = await kvGet('key');
-        if (!k) { if (!quiet) showToast('Hãy đặt mật khẩu sao lưu trước.', 'error'); return false; }
-        busy = true; renderStatus('Đang sao lưu…');
+        if (busy) return false; busy = true;   // giữ chỗ ngay, trước mọi bước chờ
         try {
+            const k = await kvGet('key');
+            if (!k) { if (!quiet) showToast('Hãy đặt mật khẩu sao lưu trước.', 'error'); return false; }
+            renderStatus('Đang sao lưu…');
             const body = await encrypt(await collect(), k.key, k.salt), folder = await folderId(), files = await listDrive(folder), name = `ThuKy ${getOffsetDateISO(0)}.tkbak`;
             const old = files.find(f => f.name === name), form = '----thuky' + Math.random().toString(36).slice(2);
             const multi = `--${form}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(old ? { name } : { name, parents: [folder] })}\r\n--${form}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${form}--`;
@@ -165,7 +166,7 @@
         const row = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'w-full text-left px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold'; b.textContent = label; b.onclick = fn; box.appendChild(b); };
         box.textContent = note;
         files.slice(0, 10).forEach(f => row(`☁️ ${f.name.replace('.tkbak', '')}`, () => fromDrive(f)));
-        local.slice(0, 7).forEach(s => row(`📱 Trên máy ${fmtDateVN(s.day)} (${s.workspace.tasks.length} việc, ${s.workspace.events.length} lịch, ${s.workspace.notes.length} ghi chú)`, () => doRestore(s)));
+        local.slice(0, 7).forEach(s => row(`📱 Trên máy ${fmtDateVN(s.day.slice(0, 10))}${s.day.slice(10)} (${s.workspace.tasks.length} việc, ${s.workspace.events.length} lịch, ${s.workspace.notes.length} ghi chú)`, () => doRestore(s)));
         if (!files.length && !local.length) box.append(' Chưa có bản sao lưu nào.');
     }
     async function fromDrive(f) {

@@ -289,11 +289,11 @@
         const r = ThuKyCommands.apply(itemsToActions(list), text);
         closeSheet(); appendChatMessage('ai', message(list.length), r.badges, true, null, { txId: r.txId, local: true }); renderCard(); return true;
     }
-    function ramble() {
+    function ramble(old) {
         ThuKyVoice.end();
-        const box = sheet('Xả việc'), list = []; box.insertAdjacentHTML('beforeend', '<p>Sếp cứ nói một mạch mọi thứ trong đầu. Nói "bỏ cái đó", "à không, thứ sáu" để sửa. Nói "xong rồi" để dừng.</p><div class="pl-live" aria-live="polite"></div><div class="pl-list"></div>');
-        const live = box.querySelector('.pl-live'), host = box.querySelector('.pl-list'), draw = () => { drawItems(host, list, draw); saveB.disabled = !list.length; saveB.textContent = list.length ? `Lưu ${list.length} mục` : 'Chưa có mục nào'; };
-        const queue = []; let busy = false, said = '';
+        const box = sheet('Xả việc'), list = Array.isArray(old) ? old : []; box.insertAdjacentHTML('beforeend', '<p>Sếp cứ nói một mạch mọi thứ trong đầu. Nói "bỏ cái đó", "à không, thứ sáu" để sửa. Nói "xong rồi" để dừng.</p><div class="pl-live" aria-live="polite"></div><div class="pl-list"></div>');
+        const live = box.querySelector('.pl-live'), host = box.querySelector('.pl-list'), draw = () => { drawItems(host, list, draw); saveB.disabled = saving || !list.length; saveB.textContent = list.length ? `Lưu ${list.length} mục` : 'Chưa có mục nào'; };
+        const queue = []; let busy = false, said = '', saving = false, done = false;
         async function work() {
             if (busy) return; busy = true;
             while (queue.length) {
@@ -310,9 +310,9 @@
             }
             busy = false;
         }
-        const micB = btn('⏸ Dừng nghe', () => micB.dataset.on ? L.stop() : L.resume()), saveB = btn('', async () => { L.kill(); while (busy || queue.length) await sleep(120); save(list, said, n => `Dạ em đã ghi ${n} mục ạ.`); }, 'p'); acts(box, saveB, micB); draw();
+        const micB = btn('⏸ Dừng nghe', () => micB.dataset.on ? L.stop() : L.resume()), saveB = btn('', async () => { if (saving) return; saving = true; saveB.disabled = true; L.kill(); while (busy || queue.length) await sleep(120); if (!box.isConnected) return; done = true; if (!save(list, said, n => `Dạ em đã ghi ${n} mục ạ.`)) { saving = done = false; draw(); } }, 'p'); acts(box, saveB, micB); draw();
         const L = longListen({ silenceMs: 1800, onLive: t => { live.textContent = t; }, onPiece: t => { if (DONE_RE.test(t.trim())) return L.stop(); queue.push(t); work(); }, onState: (s, why) => { micB.dataset.on = s === 'on' ? '1' : ''; micB.textContent = s === 'on' ? '⏸ Dừng nghe' : '🎙 Nói tiếp'; if (s === 'on') live.textContent = 'Em đang nghe…'; else if (!busy) live.textContent = why && why !== 'cancel' ? 'Micrô đã dừng. Chạm "Nói tiếp" nếu còn.' : ''; } });
-        sheetClose = () => L.kill();
+        sheetClose = () => { L.kill(); if (!done && list.length) showToast(`Còn ${list.length} mục chưa lưu.`, 'info', { label: 'Mở lại', fn: () => ramble(list) }); };   // lỡ bấm đóng thì không mất lời đã nói
     }
 
     // ---------- Biên bản đọc bằng giọng ----------
@@ -323,16 +323,17 @@
         const met = t => ({ title: t, date: ev?.date || todayISO, ...(ev?.id ? { eventId: ev.id } : {}), ...(ev?.seriesId ? { seriesId: ev.seriesId } : {}) });
         const add = t => { ta.value = (ta.value.trim() + '\n' + t.charAt(0).toUpperCase() + t.slice(1)).trim(); ta.scrollTop = 1e6; };
         const micB = btn('⏸ Dừng nghe', () => micB.dataset.on ? L.stop() : L.resume());
-        const raw = async () => { L.stop(); await sleep(1700); if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.needsConfirmSpoken(title() + ' ' + text), t = title(); closeSheet(); change(() => { notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, meeting: met(t), updatedAt: nowLabel() }); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
+        let doing = false;   // đang chờ nghe nốt câu cuối: bấm lần nữa hoặc đóng khung thì không lưu hai lần
+        const raw = async () => { if (doing) return; doing = true; L.stop(); await sleep(1700); doing = false; if (!box.isConnected) return; if (!ta.value.trim()) return showToast('Chưa có nội dung.', 'info'); const text = ta.value.trim(), secret = Core.needsConfirmSpoken(title() + ' ' + text), t = title(); box.dataset.ok = 1; delete settings.minutesDraft; closeSheet(); change(() => { notes.unshift({ id: uid('n'), title: t, tags: 'Biên bản', content: text, pinned: false, isConfidential: secret, meeting: met(t), updatedAt: nowLabel() }); return [`📝 Đã lưu nguyên văn: "${t}"${secret ? ' (Mật)' : ''}`]; }, 'Dạ em đã lưu biên bản.'); };
         const ai = async force => {
-            L.stop(); await sleep(1700); const text = ta.value.trim(), t = title(); if (!text) return showToast('Chưa có nội dung.', 'info');
+            if (doing) return; doing = true; L.stop(); await sleep(1700); doing = false; if (!box.isConnected) return; const text = ta.value.trim(), t = title(); if (!text) return showToast('Chưa có nội dung.', 'info');
             if (force !== true && askFirst() && Core.needsConfirmSpoken(t + ' ' + text)) return showToast('Biên bản có vẻ chứa dữ liệu khách hàng. Nên chọn "Lưu nguyên văn". Vẫn gửi cho AI?', 'error', { label: 'Vẫn gửi', fn: () => ai(true) });
-            live.textContent = 'Em đang viết biên bản…';
+            live.textContent = 'Em đang viết biên bản…'; doing = true;
             try {
                 const res = await callGeminiAPI({ contents: [{ role: 'user', parts: [{ text: `Bây giờ: ${new Date().toLocaleString('vi-VN')}. Lịch: ${buildDateContext()}.\nViết biên bản họp "${t}" từ lời đọc sau (nhận bằng giọng, có thể sai chữ). Gồm các phần có nội dung: Kết luận, Nội dung chính, Vấn đề còn mở. CHỈ dùng thông tin trong lời đọc, không thêm. Chỗ không chắc ghi [?].\nitems: các việc cần làm. Có người làm rõ ràng thì type="delegation" và assignee; việc của người đọc thì type="task", nếu người đọc hứa với ai thì thêm promisedTo = tên người đó. date YYYY-MM-DD chỉ khi được nói tới.\nLỜI ĐỌC:\n${text}` }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { minutes: { type: 'STRING' }, items: ITEM_SCHEMA }, required: ['minutes', 'items'] } } });
-                const p = safeParseJSON(getAIText(res)); if (!p?.minutes) throw new Error('empty');
-                review(t, text, p.minutes, (p.items || []).filter(x => x && x.title), met(t));
-            } catch (e) { live.textContent = 'AI chưa trả lời. Nội dung vẫn còn nguyên, Sếp có thể lưu nguyên văn.'; }
+                const p = safeParseJSON(getAIText(res)); if (!p?.minutes) throw new Error('empty'); if (!box.isConnected) return;   // Sếp đã đóng khung: bản nháp vẫn còn
+                review(t, text, p.minutes, (Array.isArray(p.items) ? p.items : []).filter(x => x && x.title), met(t));
+            } catch (e) { doing = false; live.textContent = 'AI chưa trả lời. Nội dung vẫn còn nguyên, Sếp có thể lưu nguyên văn.'; }
         };
         acts(box, btn('Viết biên bản', () => ai(), 'p'), btn('Lưu nguyên văn', raw), micB);
         const L = longListen({ silenceMs: 4000, onLive: t => { live.textContent = t; }, onPiece: t => { live.textContent = ''; if (DONE_RE.test(t.trim())) return L.stop(); add(t); }, onState: s => { micB.dataset.on = s === 'on' ? '1' : ''; micB.textContent = s === 'on' ? '⏸ Dừng nghe' : '🎙 Đọc tiếp'; if (s === 'on') live.textContent = 'Em đang nghe…'; } });
@@ -341,8 +342,9 @@
     }
     function review(title, raw, text, items, meeting) {
         const box = sheet('Xem lại biên bản'); box.insertAdjacentHTML('beforeend', `<b>${esc(title)}</b><textarea rows="10" aria-label="Biên bản">${esc(text)}</textarea>`); const ta = box.querySelector('textarea'), host = document.createElement('div'); head(box, 'Việc cần làm'); box.appendChild(host);
-        const draw = () => drawItems(host, items, draw); draw(); delete settings.minutesDraft;
+        const draw = () => drawItems(host, items, draw); draw();   // bản nháp lời đọc còn giữ tới khi lưu xong
         acts(box, btn('Lưu biên bản và việc', () => {
+            delete settings.minutesDraft;
             const note = { id: uid('n'), title, tags: 'Biên bản', content: ta.value.trim(), originalContent: raw, pinned: false, isConfidential: false, meeting, updatedAt: nowLabel() };
             const r = ThuKyCommands.apply(itemsToActions(items, note.id), title, { before: () => { notes.unshift(note); return [`📝 Đã lưu biên bản "${title}", giữ cả bản gốc`]; } });
             box.dataset.ok = 1; sheetClose = null; closeSheet(); appendChatMessage('ai', 'Dạ em đã lưu biên bản ạ.', r.badges, true, null, { txId: r.txId, local: true }); renderCard();
@@ -366,6 +368,6 @@
         const e = meetings().filter(x => x.date === date).length, d = tasks.filter(t => open(t) && t.dueDate === date).length, l = tasks.filter(t => open(t) && t.dueDate && t.dueDate < date).length, c = delegations.filter(x => open(x) && x.dueDate <= date).length, w = root.ThuKyScout?.countFor(date) || 0;
         return '☀️ Giao ban: ' + ([e && `${e} họp`, d && `${d} việc đến hạn`, l && `${l} quá hạn`, c && `${c} việc cần đôn đốc`, w && `${w} lịch nên xem lại`].filter(Boolean).join(', ') || 'chưa có gì, mở Thư Ký lên kế hoạch');
     }
-    function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) saveAllData(); } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }
+    function init() { if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } renderCard(); let day = todayISO; setInterval(() => { if (day !== todayISO) { day = todayISO; if (extendSeries()) { sortEvents(); saveAllData(); renderSchedule(); } } if (!document.querySelector('#pl-today:hover')) renderCard(); }, 60000); }
     root.ThuKyPlanner = { ...calc, init, renderCard, collapse, morning, evening: evening_, ramble, minutes, chase: chaseSheet, onTaskDone, onTaskReopen, extendSeries, stopSeries, handOver, inSeries, dropSeries, cut, handleLocal, digest, chaseText, closeSheet, ui: { drawItems, save, ITEM_SCHEMA, onClose: f => { sheetClose = f; }, sheet, btn, acts, head, row, change, done, findPerson, related } };
 })(typeof window !== 'undefined' ? window : globalThis);
