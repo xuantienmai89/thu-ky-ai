@@ -216,12 +216,17 @@ function quyenLich(that) {
     async function store(l, q) {
         try { return JSON.parse((await send(l, q)).text); } catch (e) { if (e.why === 'cam') e.old = true; throw e; }
     }
+    /** Google thỉnh thoảng trả một trang lỗi dù đoạn mã vẫn tốt: hỏi lại một lần trước khi báo hỏng. Lệnh tạo lịch và kho chung thì không tự gửi lại */
     async function send(l, q) {
-        let r;
-        try { r = await fetch(l.u, { method: 'POST', credentials: 'omit', body: JSON.stringify({ k: l.k, ...q }) }); }
+        try { return await post(l, q); }
+        catch (e) { if (!e.link || ['khoa', 'cam'].includes(e.why) || !q.m || q.p === '/calendars') throw e; await new Promise(ok => setTimeout(ok, 1500)); return post(l, q); }
+    }
+    async function post(l, q) {
+        let r, raw;
+        try { r = await fetch(l.u, { method: 'POST', credentials: 'omit', body: JSON.stringify({ k: l.k, ...q }), ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(75e3) } : {}) }); raw = await r.text(); }
         catch (e) { throw Object.assign(new Error('Chưa gọi được kết nối vĩnh viễn'), { code: 0, reach: true }); }
         if (r.status === 429 || r.status >= 500) throw Object.assign(new Error('Google Apps Script đang bận'), { code: 503 });
-        let j = null; try { j = JSON.parse(await r.text()); } catch (e) { /* trang báo lỗi của Google */ }
+        let j = null; try { j = JSON.parse(raw); } catch (e) { /* trang báo lỗi của Google */ }
         if (!j || typeof j.s !== 'number') throw Object.assign(new Error(j?.e || 'Kết nối vĩnh viễn không còn chạy'), { code: 401, link: true, why: j?.e || 'trang' });
         return { status: j.s, text: j.d || '' };
     }

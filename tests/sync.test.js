@@ -6,7 +6,7 @@ function world({ hook, denyList = false } = {}) {
     const store = {}, cals = { cal1: new Map() }, log = []; let n = 1;
     const reply = (status, body) => ({ ok: status < 400, status, json: async () => body || {} });
     const g = {
-        console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, TextEncoder, crypto: globalThis.crypto, URL, Date,
+        console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, TextEncoder, crypto: globalThis.crypto, URL, URLSearchParams, Date, AbortSignal,
         location: { origin: 'https://x', pathname: '/' }, navigator: {}, document: { getElementById: () => null, addEventListener() {}, head: { appendChild() {} }, createElement: () => ({}), hidden: false },
         localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
         tasks: [], events: [], notes: [], delegations: [], contacts: [], settings: { gcalPush: true }, persistLocal() {}, showToast() {}, openSettingsModal() {}, addEventListener() {}
@@ -16,7 +16,7 @@ function world({ hook, denyList = false } = {}) {
         const p = decodeURIComponent(String(url).split('/calendar/v3')[1]), body = o.body ? JSON.parse(o.body) : null;
         log.push(o.method + ' ' + p);
         await wait(5);
-        if (hook) { const h = await hook(o.method, p, body, g); if (h) return reply(h[0], h[1]); }
+        if (hook) { const h = await hook(o.method, p, body, g, o); if (h) return reply(h[0], h[1]); }
         if (p.startsWith('/users/me')) return denyList ? reply(403, { error: { message: 'forbidden' } }) : reply(200, { items: Object.keys(cals).map(id => ({ id, summary: 'Thư Ký' })) });
         if (p === '/calendars') { const id = 'cal' + (++n); cals[id] = new Map(); return reply(200, { id }); }
         const m = p.match(/^\/calendars\/([^/]+)(?:\/events(?:\/(.+))?)?$/), cal = cals[m[1]];
@@ -245,4 +245,57 @@ test('máy kia đã ghi nhắc lại, máy này bỏ giờ: vẫn gỡ được'
 test('lên v7.9: lịch cũ trên Google được đẩy lại đúng một lần, lịch đã qua thì thôi', async () => {
     const w = world(); w.g.events.push({ ...ev('a'), date: far(3) }, { ...ev('b'), date: far(-3) }); w.S.onSave(); w.S.connect(); await w.idle(); w.S.meta.remindV = 0; w.log.length = 0;
     await w.S.flush(); await w.idle(); assert.equal(w.log.filter(x => x.startsWith('PUT')).length, 1); assert.deepEqual(pops(w.live().find(e => /Họp a/.test(e.summary))), [15, 0]); w.log.length = 0; await w.S.flush(); assert.equal(w.log.length, 0);
+});
+
+// ---------- v8.1: Google và mạng trục trặc ----------
+const late = async (f, n = 300) => { for (let i = 0; i < n && !f(); i++) await wait(10); };
+test('Google lỗi đúng lúc hỏi danh sách lịch: không tạo thêm lịch "Thư Ký" thứ hai', async () => {
+    let k = 0; const w = world({ hook: (m, p) => p.startsWith('/users/me') && k++ < 1 ? [500, { error: { message: 'Backend Error' } }] : null });
+    w.S.meta.calendarId = ''; w.g.events.push(ev('a')); w.S.onSave(); w.S.connect(); await late(() => w.S.state === 'error' || w.S.state === 'pending'); await w.S.flush(); await w.idle();
+    assert.equal(Object.keys(w.cals).length, 1); assert.equal(w.live().length, 1);
+});
+test('việc bị Google từ chối rồi đánh dấu xong: hết báo lỗi', async () => {
+    const w = world({ hook: m => m === 'POST' || m === 'PUT' ? [400, { error: { message: 'Bad' } }] : null }), t = viec('t'); w.g.tasks.push(t); w.S.onSave(); w.S.connect(); await late(() => w.S.state === 'error'); assert.equal(w.S.state, 'error');
+    t.status = 'done'; w.S.onSave(); await w.S.flush(); await late(() => w.S.state === 'ok'); assert.equal(w.S.state, 'ok');
+});
+test('Sếp lỡ xóa lịch trên Google khi không có gì chờ gửi: tự tạo lại, đủ mục', async () => {
+    const w = world(); w.g.events.push(ev('a'), ev('b')); w.S.onSave(); w.S.connect(); await w.idle(); await wait(30); delete w.cals.cal1; w.S.meta.calAt = 0;
+    await w.S.flush(); await late(() => w.live().length === 2); assert.equal(Object.keys(w.cals).length, 1); assert.equal(w.live().length, 2);
+});
+test('mạng treo, không ai trả lời: tự bỏ chờ, có mạng thì gửi tiếp', async () => {
+    let hang = true; const w = world({ hook: (m, p, b, g, o) => hang ? new Promise((ok, no) => o.signal.addEventListener('abort', () => no(new Error('hết giờ')))) : null }); w.g.AbortSignal = { timeout: () => AbortSignal.timeout(60) };
+    w.g.events.push(ev('a')); w.S.onSave(); w.S.connect(); await wait(20); assert.equal(w.S.state, 'syncing'); await late(() => w.S.state !== 'syncing'); assert.notEqual(w.S.state, 'syncing'); assert.equal(w.S.pendingCount(), 1);
+    hang = false; await w.S.flush(); await w.idle(); assert.equal(w.live().length, 1); assert.equal(w.S.state, 'ok');
+});
+test('một mục Google không cho gỡ: các mục khác vẫn lên, thử vài lần rồi thôi', async () => {
+    const w = world({ hook: m => m === 'DELETE' ? [400, { error: { message: 'Bad' } }] : null }); w.g.events.push(ev('a')); w.S.onSave(); w.S.connect(); await w.idle();
+    w.g.events.splice(0, 1, ev('b')); w.S.onSave(); await w.S.flush(); assert.ok(w.live().some(e => e.summary === 'Họp b')); for (let i = 0; i < 5; i++) await w.S.flush(); await w.idle(); assert.equal(w.S.state, 'ok'); assert.equal(w.S.pendingCount(), 0);
+});
+test('Google trả trang lỗi thoáng qua: thử lại một lần, sai khóa thì không', async () => {
+    const g = { setTimeout, AbortSignal }; vm.createContext(g); vm.runInContext(read('js/glink.js'), g); let n = 0;
+    g.fetch = async () => ({ status: 200, text: async () => n++ ? '{"s":404,"d":"{}"}' : '<html>Sorry, unable to open the file</html>' }); assert.equal(await g.ThuKyGLink.canWrite(L), true); assert.equal(n, 2);
+    n = 0; g.fetch = async () => { n++; return { status: 200, text: async () => '{"e":"khoa"}' }; }; await assert.rejects(g.ThuKyGLink.canWrite(L)); assert.equal(n, 1);
+});
+test('hai lịch "Thư Ký" nhắc đôi: chỉ dọn mục trùng ở lịch cũ, mục riêng của lịch cũ giữ nguyên', async () => {
+    const st = { via: [], write: true }, w = world({ hook: (m, p) => {
+        if (m !== 'GET') return null; if (p.startsWith('/users/me')) return [200, { items: Object.keys(w.cals).map(id => ({ id, summary: 'Thư Ký' })) }];
+        const c = p.match(/^\/calendars\/([^/]+)\/events\?/); return c && [200, { items: [...w.cals[c[1]].values()].map(e => ({ id: e.id, status: e.status })) }];
+    } });
+    const A = 'moi@group.calendar.google.com', B = 'cu@group.calendar.google.com'; w.cals[A] = w.cals.cal1; delete w.cals.cal1; w.S.meta.calendarId = A; bridged(w, st); w.S.meta.calAt = Date.now(); w.S.useLink(L);
+    w.g.events.push(ev('a'), ev('b')); w.S.onSave(); await w.S.flush(); await w.idle(); assert.equal(w.cals[A].size, 2);
+    w.cals[B] = new Map(w.cals[A]); w.cals[B].set('tkabc', { id: 'tkabc', summary: 'chỉ có ở lịch cũ' }); w.S.meta.calAt = 0; await w.S.flush(); await late(() => w.S.twins); assert.equal(w.S.twins, 2);
+    w.g.settings.twinsAsk = Date.now() + 1e6; assert.equal(w.S.twins, 0, 'bấm Để sau'); w.g.settings.twinsAsk = 0; await w.S.tidyTwins();
+    const con = c => [...w.cals[c].values()].filter(e => e.status !== 'cancelled').length; assert.equal(con(A), 2); assert.equal(con(B), 1); assert.equal(w.S.twins, 0);
+});
+test('lịch do đoạn mã tạo, phiên đăng nhập không thấy: không tưởng là bị xóa mà tạo lịch thứ hai', async () => {
+    const st = { via: [], write: true }, w = world(); bridged(w, st); const thuong = w.g.fetch; let hong = false;
+    w.g.fetch = async (u, o) => u === L.u ? hong ? { status: 200, text: async () => '<html>lỗi</html>' } : thuong(u, o) : { ok: false, status: 404, json: async () => ({ error: { message: 'Not Found' } }) };
+    w.S.useLink(L); w.S.connect(true); w.g.events.push(ev('a')); w.S.onSave(); await w.S.flush(); await w.idle(); assert.equal(w.live().length, 1);
+    st.write = false; w.S.meta.calAt = 0; w.g.events.push(ev('b')); w.S.onSave(); await w.S.flush(); await wait(60); assert.equal(Object.keys(w.cals).length, 1); assert.equal(w.S.pendingCount(), 1, 'mục được giữ lại');
+    hong = true; w.S.meta.calAt = 0; await w.S.flush(); await w.S.flush(); assert.equal(Object.keys(w.cals).length, 1); assert.equal(w.S.pendingCount(), 1); assert.equal(w.S.meta.calendarId, 'cal1');
+    hong = false; st.write = true; w.S.useLink(L); await w.idle(); assert.equal(w.live().length, 2); assert.equal(Object.keys(w.cals).length, 1); assert.equal(w.S.state, 'ok');
+});
+test('lịch mới chỉ gửi một lần: lưu lại mà không sửa gì thì giờ sửa giữ nguyên', async () => {
+    const w = world(); w.g.events.push(ev('a')); w.S.onSave(); w.S.connect(); await w.idle(); const m = w.g.events[0].modifiedAt; w.log.length = 0;
+    await wait(5); w.g.events.push(ev('b')); w.S.onSave(); assert.equal(w.g.events[0].modifiedAt, m); await w.S.flush(); await w.idle(); assert.equal(w.log.filter(x => x.startsWith('PUT')).length, 0);
 });

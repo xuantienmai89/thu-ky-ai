@@ -143,10 +143,7 @@
             P().closeSheet(); if (Object.keys(next).every(k => next[k] === old[k])) return;
             const r = u.change(() => {
                 const cur = events.find(x => x.id === id); if (!cur) return ['Lịch này không còn nữa'];
-                if (cur.repeat && next.date !== cur.date) {   // buổi giữ quy tắc lặp: giao quy tắc cho buổi kế, để dời buổi này không kéo cả chuỗi
-                    const day = cur.repeatDay || +cur.date.slice(8), nd = P().nextDate(cur.date, cur.repeat, day), k = nd && { ...cur, id: uid('e'), date: nd, ...(cur.allDay ? { to: P().addDays(nd, Math.round((new Date(Core.lastDay(cur)) - new Date(cur.date)) / 864e5)) } : {}), seriesId: cur.seriesId || cur.id, repeatDay: day };
-                    if (k) { ['gcal', 'gcalPending', 'gcalError', 'modifiedAt', 'createdAt'].forEach(x => delete k[x]); cur.seriesId = k.seriesId; cur.repeatShown = k.repeatShown = cur.repeat; delete cur.repeat; events.push(k); }
-                }
+                if (next.date !== cur.date) P().handOver(cur);   // dời buổi này không kéo cả chuỗi
                 Object.assign(cur, next, { remind: JSON.parse(next.remind) }); if (!day) { delete cur.allDay; delete cur.to; } if (!cur.remind) delete cur.remind; if (!cur.travel) delete cur.travel; sortEvents();
                 const say = x => x.allDay ? `cả ngày ${fmtDateVN(x.date)}${x.to > x.date ? ` đến ${fmtDateVN(x.to)}` : ''}` : `${x.time} ${fmtDateVN(x.date)}, ${durationLabel(x.duration)}`, a = say(old), b = say(next);
                 return [`✅ "${next.title}": ${a === b ? b : `${a} → ${b}`}${next.location !== old.location && next.location ? `, ở ${next.location}` : ''}${(next.remind !== old.remind || next.travel !== old.travel) ? `, ${Rm.words(cur) || 'nhắc theo mức chung'}` : ''}`];
