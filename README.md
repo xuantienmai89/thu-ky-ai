@@ -7,7 +7,7 @@ Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 ## Có gì mới ở v8.2
 - **Báo lỗi / Góp ý** (`js/report.js`): nút ở cuối Cài đặt, nút **Báo lỗi** ngay trên thông báo khi app gặp sự cố, hoặc nói "báo lỗi", "góp ý", "app bị lỗi rồi". Người dùng ghi một câu, app điền sẵn số bản, loại máy, trạng thái đồng bộ và vài dòng lỗi gần nhất.
 - **Không tự gửi gì đi.** Khung có mục "Xem đúng những gì sẽ gửi", bỏ dấu tích là không kèm phần kỹ thuật. Chữ trong ngoặc kép (tên việc, tên lịch), email, đường link, khóa và dãy số dài được che ngay khi ghi lại. Câu có vẻ chứa dữ liệu khách hàng thì app hỏi lại trước khi gửi.
-- Nơi nhận nằm ở `FORM` đầu `js/report.js`: điền link biểu mẫu và tên hai ô thì nút Gửi mở biểu mẫu đã điền sẵn. Để trống thì nút Gửi mở bảng Chia sẻ của máy (Zalo, tin nhắn), máy không có thì chép để dán.
+- Nút Gửi mở biểu mẫu Tally đã điền sẵn, người gửi xem lại rồi bấm Gửi, kèm được ảnh chụp màn hình, không cần tài khoản. Nơi nhận nằm ở `FORM` đầu `js/report.js`: link biểu mẫu và tên hai trường ẩn nhận nội dung. Để trống thì nút Gửi mở bảng Chia sẻ của máy (Zalo, tin nhắn), máy không có thì chép để dán.
 
 ## Có gì mới ở v8.1
 Bản rà soát toàn bộ, chỉ sửa lỗi:

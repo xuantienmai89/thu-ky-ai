@@ -5,7 +5,7 @@
 (function (root) {
     'use strict';
     // Biểu mẫu nhận góp ý: mở sẵn nội dung qua đường link. Để trống thì nút Gửi dùng bảng Chia sẻ của máy, hoặc chép.
-    const FORM = { url: '', text: 'noi_dung', info: 'ky_thuat' };
+    const FORM = { url: 'https://tally.so/r/e5EYJE', text: 'noi_dung', info: 'ky_thuat' };
     const LS = 'thuky_err', KEEP = 20, SHOWN = 8, MAX_TEXT = 600, MAX_URL = 7000;
     // Báo lỗi thật, khác với câu nhắc nhập thiếu
     const BROKEN = /(?:^|[^\p{L}])(?:lỗi|không thể|thất bại|trục trặc|không mở được|chưa (?:sao lưu|đọc|cất|tải|gửi|lưu|dọn) được)(?:[^\p{L}]|$)/iu;
