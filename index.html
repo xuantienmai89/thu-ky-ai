@@ -86,7 +86,7 @@
 <body class="overflow-x-hidden bg-[#F8FAFC] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-emerald-200 selection:text-emerald-950 transition-colors duration-200 pb-24 lg:pb-10">
 
     <!-- Toast Notification Container -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 md:px-0"></div>
+    <div id="toast-container" style="z-index:65" class="fixed top-4 right-4 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 md:px-0"></div>
 
     <!-- ===================================================================== -->
     <!-- HEADER EXECUTIVE & DASHBOARD TỔNG QUAN                                -->
@@ -278,6 +278,7 @@
                 <div class="no-scrollbar px-3 py-2 bg-slate-50/90 dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 flex gap-1.5 overflow-x-auto">
                     <button onclick="ThuKyPlanner.ramble()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎙 Xả việc</button>
                     <button onclick="ThuKyInbox.paste()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📩 Dán tin</button>
+                    <button onclick="ThuKyKnow.open()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📚 Kho</button>
                     <button onclick="ThuKyPlanner.minutes()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📝 Đọc biên bản</button>
                     <button onclick="ThuKyMeet.open()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎧 Ghi âm → biên bản</button>
                     <button onclick="applyQuickPrompt('Giao cho @Hùng chốt báo cáo tài chính quý 4 trước ngày mai')" class="whitespace-nowrap text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:border-emerald-500 transition shadow-sm">
@@ -1111,7 +1112,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.3</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v8.4</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -1312,6 +1313,8 @@
                     <div id="mem-list" class="max-h-56 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5"></div>
                     <p class="text-[10px] text-slate-500">Lưu trên máy này và trong bản sao lưu (bản trên Google Drive được mã hóa, file JSON tải về thì không). Được gửi kèm câu hỏi cho Gemini để trả lời đúng ý; không vào Firebase hay Google Calendar. Không bao giờ ghi nhớ dữ liệu khách hàng/ngân hàng. Bấm 👎 dưới câu trả lời để Thư Ký học từ lỗi.</p>
                 </div>
+
+                <button type="button" onclick="closeModal('settings-modal'); ThuKyKnow.open()" class="w-full px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200">📚 Kho tri thức (<span id="know-count">0</span> tài liệu)</button>
 
                 <!-- Bảo mật mã PIN 4 số & Tự động khóa -->
                 <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
@@ -3756,7 +3759,7 @@ Câu hỏi: ${question}${query && query !== question ? `\n(Từ khóa tra gợi 
             sensitiveSendOK = null;
             const guarded = userText && !sendAnyway && !opt.replay && askFirst() && (heard ? ThuKyCore.needsConfirmSpoken : ThuKyCore.needsConfirm)(userText);
             // Máy tự làm được thì không gửi gì cho AI, khỏi hỏi
-            const selfDo = guarded && !opt.noLocal && !chatAttachedImage && ['add', 'slot', 'who'].includes(ThuKyCommands.understand(userText)?.do);
+            const selfDo = guarded && !opt.noLocal && !chatAttachedImage && ['add', 'slot', 'who'].includes(ThuKyCommands.understand(userText)?.do) || guarded && !opt.noLocal && !chatAttachedImage && ThuKyKnow.can(userText);
             if (guarded && !selfDo) { clearInput(); return askSensitiveSend(userText); }
             aiReplyPrivate = sendAnyway;
             if (heard && !chatAttachedImage) {   // chữ do bộ nghe chép: sửa tên và câu lệnh nghe na ná; chưa chắc thì hỏi lại
@@ -3954,7 +3957,7 @@ THỜI TIẾT: nếu câu hỏi về thời tiết, nhiệt độ, mưa, nắng,
                     }
                     return true;
                 }
-                appendChatMessage('ai', parsed.reply, badges, true, null, { txId: done.txId });
+                appendChatMessage('ai', parsed.reply, badges, true, null, { txId: done.txId, tool: !opt.quiet && !opt.noLocal && !badges.length && ThuKyKnow.hint(userText) });
                 if (settings.autoSpeak && !talking) speakText(parsed.reply);
                 return true;
             } catch (err) {
@@ -4186,7 +4189,7 @@ ${pending || 'Trống'}
                 saveAllData();
             }
             const msgId = uid('m');
-            chatMsgStore[msgId] = text;
+            chatMsgStore[msgId] = String(text).replace(/\u2060/g, '').replace(/∗/g, '*').replace(/ˋ/g, '`');   // dấu giữ chỗ của js/know.js
 
             if (role === 'user') {
                 lastUserQuestion = /^\[Đã gửi ảnh/.test(text) ? '' : String(text || '');
@@ -4229,6 +4232,7 @@ ${pending || 'Trống'}
                 b.onclick = fn; tools.appendChild(b);
             };
             if (tools && extras?.txId && undoLog.some(t => t.id === extras.txId)) addTool('↩ Hoàn tác', () => { if (ThuKyCommands.undo(extras.txId)) tools.innerHTML = '<p style="margin-top:8px;font-size:12px;opacity:.7">Đã hoàn tác</p>'; });
+            if (tools && extras?.tool) addTool(extras.tool.label, extras.tool.run);
             const redo = tools && extras?.redo && !extras.ask && hasAIAccess() ? () => { if (extras.txId && undoLog.some(t => t.id === extras.txId)) ThuKyCommands.undo(extras.txId); tools.innerHTML = ''; handleChatSubmit(null, { text: extras.redo, noLocal: true }); } : null;
             if (tools && extras?.ask) extras.ask.options.forEach((o, i) => addTool(o.label, () => { tools.innerHTML = ''; o.run(); }, i === 0));
             if (redo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Chưa đúng ý? Để Gemini hiểu lại'; b.style.cssText = 'margin-top:4px;padding:9px 0;font-size:12.5px;text-decoration:underline;opacity:.75'; b.onclick = redo; tools.appendChild(b); }
@@ -4268,7 +4272,7 @@ ${pending || 'Trống'}
         function saveChatMsgToNotes(id) {
             const text = chatMsgStore[id];
             if (!text) return;
-            addNoteItem({ title: `Trợ lý AI — ${nowLabel()}`, content: text, tags: 'AI' });
+            addNoteItem({ title: `Trợ lý AI — ${nowLabel()}`, content: text, tags: 'AI', isConfidential: ThuKyKnow.quotes(text) });   // đoạn lấy từ kho thì để Mật, không gửi cho AI
             showToast('Đã lưu câu trả lời vào Sổ tay!', 'success');
         }
 
@@ -5526,22 +5530,23 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=23a03928"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=164d66f9"></script>
+    <script src="js/voice.js?v=ef525f6a"></script>
     <script src="js/local.js?v=7034c887"></script>
-    <script src="js/commands.js?v=4be32fcc"></script>
-    <script src="js/vault.js?v=d224282e"></script>
+    <script src="js/commands.js?v=d86cdb3c"></script>
+    <script src="js/vault.js?v=8c357f6d"></script>
     <script src="js/planner.js?v=309616f1"></script>
     <script src="js/office.js?v=b1544973"></script>
     <script src="js/scout.js?v=c9067d3f"></script>
     <script src="js/meet.js?v=221fd7d1"></script>
+    <script src="js/know.js?v=03baae67"></script>
     <script src="js/outbox.js?v=5a3c36b5"></script>
     <script src="js/inbox.js?v=f2d62186"></script>
     <script src="js/robot.js?v=9b1248a6"></script>
     <script src="js/twin.js?v=ddd3460f"></script>
     <script src="js/update.js?v=d5d77974"></script>
-    <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf">/* Mở được app khi không có mạng: xem sw.js */
+    <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf js/vendor/pdf-4.10.38.min.js js/vendor/pdf-4.10.38.worker.min.js">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
+        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyKnow.init(); ThuKyTwin.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
     </script>
 
     <!-- ===================================================================== -->

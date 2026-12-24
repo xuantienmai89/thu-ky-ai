@@ -385,9 +385,9 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
         }
         const a = f.match(/^(?:thu ky oi |em oi |orion oi |orion )?(hom nay|ngay mai|mai)(?: (?:toi|anh|sep|minh))?(?: (?:co|phai lam|can lam))+ (?:gi|nhung gi|viec gi|lich gi|lich hop gi|nhung viec gi)(?: (?:khong|vay|the|nhi|em|a))*$/);
         if (a) { say(text); appendChatMessage('ai', agenda(a[1] === 'hom nay' ? 0 : 1), [], true, null, { local: true }); return true; }
-        const pl = ThuKyReport.handleLocal(f) || ThuKyScout.handleLocal(f, text) || ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
+        const pl = ThuKyReport.handleLocal(f) || ThuKyKnow.handleLocal(f, text) || ThuKyScout.handleLocal(f, text) || ThuKyOffice.handleLocal(f, text) || ThuKyPlanner.handleLocal(f, text);
         if (pl?.opened) return true;
-        if (pl) { if (pl.ask) expect(pl.ask); say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask }); return true; }
+        if (pl) { if (pl.ask) expect(pl.ask); say(text); appendChatMessage('ai', pl.reply, [], true, null, { local: true, ask: pl.ask, priv: pl.priv }); return true; }
         const last = undoLog[0], ch = last && Date.now() - last.at < 600e3 ? last.changes.filter(c => c.k !== 'C') : [], fixing = ch.length === 1 && ch[0].k === 'E' && ch[0].after && events.find(e => e.id === ch[0].id);
         const am = fixing && Local.amend(text, fixing.time, localCtx());
         if (am) {   // chữa giờ của lịch vừa đặt: làm ngay, không cần AI
@@ -396,7 +396,10 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             say(text); appendChatMessage('ai', r.say || (fixing.allDay ? `Dạ em sửa lại: "${title(fixing)}", ${wholeText(fixing)} ạ.` : '') || `Dạ em sửa lại: "${title(fixing)}" lúc ${fixing.time} ${dayName(fixing.date)} ạ.`, r.badges, true, null, { local: true, txId: r.txId, ask: r.ask, redo: text }); return true;
         }
         const u = Local.understand(text, localCtx()), r = u && runLocal(u, text);
-        if (!r) return false;
+        if (!r) {   // không phải lệnh: hỏi trong phạm vi kho tri thức thì lấy ở đó, khỏi gọi AI
+            const k = !u && ThuKyKnow.answer(text); if (!k) return false;
+            if (k.ask) expect(k.ask); say(text); appendChatMessage('ai', k.reply, [], true, null, { local: true, ask: k.ask, priv: k.priv }); return true;
+        }
         say(text); appendChatMessage('ai', r.reply, r.badges || [], true, null, { local: true, txId: r.txId, ask: r.ask, redo: text });
         return true;
     }
@@ -566,7 +569,7 @@ Ghi chú liên quan: ${lines.N.join(' || ') || 'Không có'}`;
             const f = fold(text).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
             if (pending.kind !== 'quick' || YES.test(f) || NO.test(f) || /^(?:cai |cuoc |so |chon |thu )*(?:nhat|dau tien|dau|mot|hai|ba|tu|bon|\d)$/.test(f) || pending.options.some(o => o.re?.test(f))) return { text, ask: false };
         }
-        return Local.fixHeard(text, { people: ctx.people, known: t => { const f = fold(Local.trim(t)).replace(/[^a-z0-9 ]+/g, ' ').trim(); return PH.has(f) || ThuKyOffice.knows(f, t) || ThuKyScout.knows(t) || !!Local.understand(t, ctx); } });
+        return Local.fixHeard(text, { people: ctx.people, known: t => { const f = fold(Local.trim(t)).replace(/[^a-z0-9 ]+/g, ' ').trim(); return PH.has(f) || ThuKyOffice.knows(f, t) || ThuKyScout.knows(t) || ThuKyKnow.knows(t) || !!Local.understand(t, ctx); } });
     }
     function askHeard(was, fixed) {
         const ask = { voice: true, say: `Em nghe là "${fixed}", đúng không ạ?`, no: () => appendChatMessage('ai', 'Dạ, Sếp nói lại giúp em.', [], true, null, { local: true }), options: [
