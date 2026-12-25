@@ -280,7 +280,7 @@
                     <button onclick="ThuKyInbox.paste()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📩 Dán tin</button>
                     <button onclick="ThuKyKnow.open()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📚 Kho</button>
                     <button onclick="ThuKyPlanner.minutes()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">📝 Đọc biên bản</button>
-                    <button onclick="ThuKyMeet.open()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎧 Ghi âm → biên bản</button>
+                    <button onclick="ThuKyMeet.open()" class="whitespace-nowrap text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[#0B4A7A] text-white">🎙 Ghi âm họp</button>
                     <button onclick="applyQuickPrompt('Giao cho @Hùng chốt báo cáo tài chính quý 4 trước ngày mai')" class="whitespace-nowrap text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:border-emerald-500 transition shadow-sm">
                         🤝 Giao việc @Tên
                     </button>
@@ -1112,7 +1112,7 @@
                 <div class="flex items-center gap-2">
                     <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
                     <h3 class="font-bold text-sm sm:text-base">Cài đặt Trợ lý & Bảo mật Riêng tư</h3>
-                    <span id="app-version" class="text-[11px] text-emerald-200">v8.9</span>
+                    <span id="app-version" class="text-[11px] text-emerald-200">v9.0</span>
                 </div>
                 <button onclick="closeModal('settings-modal')" class="p-1 hover:bg-white/15 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -5533,16 +5533,17 @@ ${pending || 'Trống'}
     <script src="js/lunar.js?v=cc50872c"></script>
     <script src="js/remind.js?v=93c311c3"></script>
     <script src="js/cloud-voice.js?v=a6b0a26c"></script>
-    <script src="js/voice.js?v=27ea1b31"></script>
+    <script src="js/voice.js?v=b8048dee"></script>
     <script src="js/local.js?v=1a32b415"></script>
-    <script src="js/commands.js?v=1e1dbbd3"></script>
+    <script src="js/commands.js?v=8cdf6809"></script>
     <script src="js/nudge.js?v=649f67c2"></script>
-    <script src="js/vault.js?v=8c357f6d"></script>
+    <script src="js/vault.js?v=f0a207f5"></script>
     <script src="js/planner.js?v=b97b63ab"></script>
     <script src="js/sched.js?v=17cee1f8"></script>
-    <script src="js/office.js?v=f4225d80"></script>
+    <script src="js/office.js?v=bb4eeece"></script>
     <script src="js/scout.js?v=41b4b259"></script>
-    <script src="js/meet.js?v=6d1e7a9a"></script>
+    <script src="js/meet.js?v=639bff98"></script>
+    <script src="js/rec.js?v=e2ff1d42"></script>
     <script src="js/minutes.js?v=02f1e9c0"></script>
     <script src="js/know.js?v=4c07f167"></script>
     <script src="js/doctalk.js?v=5f9fbad1"></script>
@@ -5550,11 +5551,11 @@ ${pending || 'Trống'}
     <script src="js/inbox.js?v=f2d62186"></script>
     <script src="js/robot.js?v=9b1248a6"></script>
     <script src="js/twin.js?v=61c021c0"></script>
-    <script src="js/bell.js?v=3fd6f63e"></script>
-    <script src="js/update.js?v=d5d77974"></script>
-    <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf js/vendor/pdf-4.10.38.min.js js/vendor/pdf-4.10.38.worker.min.js">/* Mở được app khi không có mạng: xem sw.js */
+    <script src="js/bell.js?v=3f591d09"></script>
+    <script src="js/update.js?v=98258485"></script>
+    <script data-lazy="js/ear-worklet.js?v=f5fa0d0c js/asr-worker.js?v=20b33cdf js/rec-worker.js?v=9edbd70a js/vendor/lame-1.2.7.min.js?v=08c2d3fe js/vendor/pdf-4.10.38.min.js js/vendor/pdf-4.10.38.worker.min.js">/* Mở được app khi không có mạng: xem sw.js */
         if ('serviceWorker' in navigator && !IN_GEMINI_CANVAS && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKySched.init(); ThuKyMinutes.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyKnow.init(); ThuKyTwin.init(); ThuKyBell.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
+        window.addEventListener('DOMContentLoaded', () => { ThuKyOutbox.init(); ThuKyInbox.init(); ThuKySched.init(); ThuKyMinutes.init(); ThuKyScout.init(); ThuKyMeet.init(); ThuKyRec.init(); ThuKyKnow.init(); ThuKyTwin.init(); ThuKyBell.init(); if (!IN_GEMINI_CANVAS) ThuKyUpdate.init(); });
     </script>
 
     <!-- ===================================================================== -->
