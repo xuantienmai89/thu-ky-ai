@@ -16,7 +16,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
         if (mode === 'khoa') return js({ e: 'khoa' }); if (mode === 'api') return js({ s: 403, d: '{"error":{"message":"Google Calendar API has not been used in project 1 before or it is disabled."}}' });
         return js({ s: 200, d: JSON.stringify(/calendarList/.test(x.p) ? { items: [{ id: 'tk@group.calendar.google.com', summary: 'Thư Ký' }] } : { id: x.b?.id }) });
     });
-    ctx.setDefaultTimeout(5000); const p = await ctx.newPage(), G = (f, a) => p.evaluate(f, a); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /Content Security Policy/.test(m.text()) && errs.push(m.text()));
+    ctx.setDefaultTimeout(5000); ctx.setDefaultNavigationTimeout(30000); const p = await ctx.newPage(), G = (f, a) => p.evaluate(f, a); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /Content Security Policy/.test(m.text()) && errs.push(m.text()));
     const until = async (f, a) => { for (let i = 0; i < 60; i++) { if (await G(f, a)) return true; await p.waitForTimeout(100); } return false; };
     await p.goto(H + '/index.html'); await p.waitForTimeout(500); await G(() => openSettingsModal()); await p.click('#set-gcal-link'); await p.waitForTimeout(150); 
     // Điện thoại: chỉ hai việc, không bày các bước của máy tính

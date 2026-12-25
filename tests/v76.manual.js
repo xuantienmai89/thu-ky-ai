@@ -6,7 +6,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
 (async () => {
     await new Promise(r => srv.listen(8155, r)); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [];
     const may = async () => {
-        const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', viewport: { width: 390, height: 844 } }); ctx.setDefaultTimeout(5000);
+        const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', viewport: { width: 390, height: 844 } }); ctx.setDefaultTimeout(5000); ctx.setDefaultNavigationTimeout(30000);
         await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}')); await ctx.route(u => !u.href.startsWith(H), r => r.abort());
         const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(H + '/index.html'); await p.waitForFunction(() => window.ThuKyMeet && window.ThuKyCommands);
         return { p, G: (f, a) => p.evaluate(f, a), until: async (f, a) => { for (let i = 0; i < 60; i++) { if (await p.evaluate(f, a)) return true; await p.waitForTimeout(100); } return false; } };

@@ -42,4 +42,6 @@ test('biên bản nháp: tên người theo nhãn, đổi "Là Sếp" thì việ
 test('loại file và độ dài m4a', () => {
     assert.equal(M.mimeOf('Ghi âm 1.M4A', 'audio/x-m4a'), 'audio/m4a'); assert.equal(M.mimeOf('a.mp3', ''), 'audio/mp3'); assert.equal(M.mimeOf('a.pdf', 'application/pdf'), null); assert.equal(M.mimeOf('khong duoi', 'audio/mp4'), 'audio/m4a');
     const b = new Uint8Array(64), v = new DataView(b.buffer); b.set([0x6d, 0x76, 0x68, 0x64], 8); v.setUint32(24, 1000); v.setUint32(28, 90500); assert.equal(M.mp4Seconds(b), 90.5); assert.equal(M.mp4Seconds(new Uint8Array(64)), null);
+    const w = (n, extra = 0) => { const b = Buffer.alloc(44 + extra + 100); b.write('RIFF', 0); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt32LE(8000, 28); let i = 36; if (extra) { b.write('LIST', i); b.writeUInt32LE(extra - 8, i + 4); i += extra; } b.write('data', i); b.writeUInt32LE(n, i + 4); return new Uint8Array(b); };
+    assert.equal(M.wavSeconds(w(8000 * 90), 44 + 8000 * 90), 90); assert.equal(M.wavSeconds(w(8000 * 90, 20), 64 + 8000 * 90), 90); assert.equal(M.wavSeconds(w(0), 44 + 8000 * 60), 60); assert.equal(M.wavSeconds(w(4294967295), 44 + 8000 * 60), 60); assert.equal(M.wavSeconds(new Uint8Array(64), 64), null);
 });

@@ -4,6 +4,10 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v8.9
+- **Biên bản từ file ghi âm** (`js/meet.js`): độ dài file m4a và wav được đọc thẳng trong file, không chờ trình duyệt báo. Trước đây máy chậm thì có lúc app không biết file dài bao nhiêu, nên chép cả file một lượt và không tách được người nói.
+- Bài kiểm thử `v60` và các bài có hạn chờ ngắn không còn báo hỏng oan khi máy kiểm thử chạy chậm.
+
 ## Có gì mới ở v8.8
 **Chuông nhắc** (`js/bell.js`). Trước bản này, tới giờ app chỉ hiện một dòng nhỏ khoảng 10 giây, không có tiếng, và đang ở app khác thì không thấy gì.
 - **App đang mở**: khung nhắc giữ nguyên tới khi Sếp bấm, kèm chuông. Đúng giờ mà chưa bấm thì kêu thêm hai lần. Nút bấm ngay trên khung: Đã biết, Chuẩn bị hoặc Ghi nhanh, Đã xong, Nhắc lại sau. Mở app muộn thì báo cuộc họp đang diễn ra.

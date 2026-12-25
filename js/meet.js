@@ -29,6 +29,12 @@
         }
         return null;
     }
+    /** Độ dài file wav: cỡ phần tiếng chia cho số byte mỗi giây. size: cỡ cả file, vì bytes chỉ là phần đầu */
+    function wavSeconds(bytes, size) {
+        const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = i => String.fromCharCode(...bytes.subarray(i, i + 4)); if (bytes.length < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+        for (let i = 12, rate = 0; i + 8 <= bytes.length;) { const n = v.getUint32(i + 4, true); if (tag(i) === 'fmt ' && i + 20 <= bytes.length) rate = v.getUint32(i + 16, true); if (tag(i) === 'data') return rate ? Math.min(n || Infinity, size - i - 8) / rate : null; i += 8 + n + n % 2; }   // ghi dở thì cỡ trong file là 0 hoặc quá lớn: lấy theo cỡ thật
+        return null;
+    }
     /** Chia file thành các đoạn gối nhau. Đoạn cuối quá ngắn thì gộp, vẫn dưới 15 phút (giới hạn tách người nói của Google) */
     function windowsOf(dur) {
         if (!dur) return [{ a: 0, b: null }];
@@ -126,7 +132,7 @@
             return { type: 'create_task', title: w ? title : `(chưa rõ ai làm) ${title}`, dueDate: x.date, deadline: x.time, promisedTo: w && to && !isBoss(to) ? to : '', sourceId };
         });
     }
-    const calc = { windowsOf, wordsOf, place, join, turnsOf, transcript, verify, draftOf, noteText, actionsOf, mimeOf, mp4Seconds, parseClock, clock, nameOf, show, WIN, OVER };
+    const calc = { windowsOf, wordsOf, place, join, turnsOf, transcript, verify, draftOf, noteText, actionsOf, mimeOf, mp4Seconds, wavSeconds, parseClock, clock, nameOf, show, WIN, OVER };
     if (node) { module.exports = calc; return; }
 
     // ---------- Kho ghi âm trên máy ----------
@@ -280,11 +286,10 @@ ${transcript(rec.turns)}` }] }],
     let view = null;
     const paint = r => { if (!document.querySelector('#pl-sheet')) return; document.querySelectorAll(`[data-rec="${r.id}"]`).forEach(e => { e.textContent = stateOf(r); }); };
     const stateOf = r => r.status === 'work' ? (r.note || 'Đang chờ tới lượt') + '…' : r.status === 'stop' ? '⚠ ' + r.err : r.status === 'review' ? 'Xong, chờ Sếp duyệt' : 'Đã lưu biên bản';
+    /** Đọc thẳng trong file trước (m4a, wav), không được mới nhờ trình duyệt: không biết độ dài thì không chia đoạn và không tách được người nói */
     async function secondsOf(file) {
-        const byTag = await new Promise(ok => { const a = document.createElement('audio'), u = URL.createObjectURL(file), end = v => { clearTimeout(t); URL.revokeObjectURL(u); ok(v); }, t = setTimeout(() => end(null), 6000); a.preload = 'metadata'; a.onloadedmetadata = () => end(Number.isFinite(a.duration) && a.duration > 0 ? a.duration : null); a.onerror = () => end(null); a.src = u; });
-        if (byTag) return byTag;
-        for (const b of [file.slice(0, 1048576), file.slice(Math.max(0, file.size - 4194304))]) { const s = mp4Seconds(new Uint8Array(await b.arrayBuffer())); if (s) return s; }
-        return null;
+        for (const b of [file.slice(0, 1048576), file.slice(Math.max(0, file.size - 4194304))]) { const u8 = new Uint8Array(await b.arrayBuffer()), s = /m4a/.test(file.type) ? mp4Seconds(u8) : /wav/.test(file.type) ? wavSeconds(u8, file.size) : null; if (s) return s; }
+        return new Promise(ok => { const a = document.createElement('audio'), u = URL.createObjectURL(file), end = v => { clearTimeout(t); URL.revokeObjectURL(u); ok(v); }, t = setTimeout(() => end(null), 20000); a.preload = 'metadata'; a.onloadedmetadata = () => end(Number.isFinite(a.duration) && a.duration > 0 ? a.duration : null); a.onerror = () => end(null); a.src = u; });
     }
     const recent = () => meetings().filter(e => !e.work && e.date <= todayISO && getDaysDiff(e.date) >= -14).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 25);
     /** Đoán cuộc họp: lịch gần nhất đã bắt đầu trước khi file được lưu */

@@ -6,7 +6,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
 (async () => {
     await new Promise(r => srv.listen(8152, r)); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [], G = google({ old: true });
     async function may(ten, opt, linked) {
-        const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', permissions: ['clipboard-read', 'clipboard-write'], ...opt }); ctx.setDefaultTimeout(5000);
+        const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', permissions: ['clipboard-read', 'clipboard-write'], ...opt }); ctx.setDefaultTimeout(5000); ctx.setDefaultNavigationTimeout(30000);
         await ctx.addInitScript(l => { localStorage.setItem('thuky_scout', '{"pause":true}'); if (l && !localStorage.getItem('thuky_glink')) localStorage.setItem('thuky_glink', l); window.mo = []; window.open = u => { window.mo.push(u); return {}; }; }, linked);
         await ctx.route(u => !u.href.startsWith(H), async rt => {
             const q = rt.request(), h = { 'access-control-allow-origin': '*' }; if (q.url() !== U) return rt.abort();
