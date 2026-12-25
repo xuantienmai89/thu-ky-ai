@@ -68,11 +68,11 @@
         if (days.length > KEEP_SNAPS) await tx('snaps', 'readwrite', s => { days.slice(0, days.length - KEEP_SNAPS).forEach(d => s.delete(d)); });
     }
     async function wipe() {
-        const saved = { chat: await all('chat'), snaps: await all('snaps'), meet: await window.ThuKyMeet?.wipe().catch(() => null), know: await window.ThuKyKnow?.wipe().catch(() => null) };
+        const saved = { chat: await all('chat'), snaps: await all('snaps'), meet: await window.ThuKyMeet?.wipe().catch(() => null), know: await window.ThuKyKnow?.wipe().catch(() => null), rec: await window.ThuKyRec?.wipe().catch(() => null) };
         await tx('chat', 'readwrite', s => s.clear()); await tx('snaps', 'readwrite', s => s.clear());
         return saved;
     }
-    async function putBack(saved) { if (saved.know) await window.ThuKyKnow?.addTexts(saved.know).catch(() => {}); if (saved.meet) await window.ThuKyMeet?.putBack(saved.meet).catch(() => {}); await archiveMany(saved.chat); await tx('snaps', 'readwrite', s => { saved.snaps.forEach(x => s.put(x)); }); }
+    async function putBack(saved) { if (saved.know) await window.ThuKyKnow?.addTexts(saved.know).catch(() => {}); if (saved.meet) await window.ThuKyMeet?.putBack(saved.meet).catch(() => {}); if (saved.rec) await window.ThuKyRec?.putBack(saved.rec).catch(() => {}); await archiveMany(saved.chat); await tx('snaps', 'readwrite', s => { saved.snaps.forEach(x => s.put(x)); }); }
 
     // ---------- Mã hóa ----------
     const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s); };

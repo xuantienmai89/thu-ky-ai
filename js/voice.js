@@ -81,6 +81,7 @@
     // ---------- Nghe một lượt ----------
     /** cb.done({text, reason}) luôn được gọi đúng MỘT lần. reason: ok | silent | denied | network | dead | error | cancel */
     function listen(opts) {
+        if (window.ThuKyRec?.live) { opts.done({ text: '', reason: 'rec' }); return null; }   // một micro không chia được cho hai việc
         if (isIOS() && window.ThuKyEar?.allowed() && ThuKyEar.supported()) { ThuKyEar.unlock(note); return hearEar(opts); }
         if (SR() && isIOS()) return listenSoft(opts);
         const { onText, done, silenceMs = SILENCE_MS, noSpeechMs = NO_SPEECH_MS } = opts;
@@ -136,7 +137,8 @@
         busy: 'Micrô đang bận, có thể do cuộc gọi hoặc app khác. Tắt app đó rồi chạm lại giúp em.',
         network: 'Nhận giọng nói cần mạng. Câu vừa rồi chưa gửi.', dead: 'Micrô chưa phản hồi. Chạm lại giúp em, hoặc dùng micrô trên bàn phím.',
         engine: 'Bộ nghe trên máy bị lỗi. Sếp chạm để thử lại, hoặc gõ/đọc bằng micrô bàn phím.',
-        error: 'Micrô bị gián đoạn. Chạm lại giúp em.', unsupported: 'Trình duyệt chưa hỗ trợ giọng nói. Dùng micrô trên bàn phím giúp em.'
+        error: 'Micrô bị gián đoạn. Chạm lại giúp em.', unsupported: 'Trình duyệt chưa hỗ trợ giọng nói. Dùng micrô trên bàn phím giúp em.',
+        rec: 'Em đang ghi âm cuộc họp nên chưa nghe lệnh được. Sếp gõ giúp em, hoặc tạm dừng ghi trước.'
     };
 
     // ---------- Nút mic thường (chat, ghi nhanh) ----------
@@ -199,7 +201,9 @@
     }
     let speakRun = 0, keep = null;   // keep: Safari có thể quên báo "đọc xong" nếu câu đọc bị dọn khỏi bộ nhớ
     /** onEnd(ok, viaCloud): ok = có phát ra tiếng; viaCloud = đọc bằng giọng Gemini. local = luôn dùng giọng trên máy */
+    let hushAt = 0;
     function speak(text, opts = {}) {
+        if (window.ThuKyRec?.live) { if (Date.now() - hushAt > 6e5) { hushAt = Date.now(); showToast('Đang ghi âm cuộc họp nên em không đọc thành tiếng.', 'info'); } opts.onEnd?.(false); return; }
         const run = ++speakRun, id = opts.voice ?? savedVoice(), say = speakable(text), trying = opts.voice !== undefined;
         window.speechSynthesis?.cancel(); cloud.stop();
         const rate = Math.min(2, Math.max(0.5, opts.rate || parseFloat(settings.speechRate) || 1.3));
@@ -293,7 +297,7 @@
         return d;
     }
     function start() {
-        if (conv.on) return;
+        if (conv.on) return; if (window.ThuKyRec?.live) return showToast(REASON_MSG.rec, 'info');
         const canEar = isIOS() && window.ThuKyEar?.supported();
         if (!SR() && !canEar) return showToast(REASON_MSG.unsupported, 'error');
         conv.on = true; conv.quiet = 0; conv.ear = canEar && ThuKyEar.allowed();

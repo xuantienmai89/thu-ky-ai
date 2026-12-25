@@ -16,7 +16,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
     // Từ thông báo lỗi; câu nhắc nhập thiếu thì không mời báo lỗi
     await G(() => showToast('Mã PIN phải gồm đúng 4 chữ số.', 'error')); ok(!/Báo lỗi/.test(await toast()), 'nhắc nhập thiếu: không có nút Báo lỗi');
     await G(() => { showToast('Lỗi Google Calendar: "Họp chị Lan" hỏng', 'error'); showToast('Lỗi Google Calendar: "Họp chị Lan" hỏng', 'error'); }); await p.locator('#toast-container').getByText('Báo lỗi').last().click();
-    let t = await info(); ok(/Orion v8\.\d+ · Mozilla[\s\S]*\(2 lần\) Lỗi Google Calendar: "…" hỏng/.test(t) && !/Lan/.test(t), 'điền sẵn số bản, loại máy, lỗi gần nhất; tên lịch bị che'); await clear();
+    let t = await info(); ok(/Orion v\d+\.\d+ · Mozilla[\s\S]*\(2 lần\) Lỗi Google Calendar: "…" hỏng/.test(t) && !/Lan/.test(t), 'điền sẵn số bản, loại máy, lỗi gần nhất; tên lịch bị che'); await clear();
     await B('Gửi').click(); ok(/ghi giúp em một câu/.test(await toast()), 'chưa ghi gì thì nhắc');
     await p.fill('#rp-text', 'Bấm Lưu mà không thấy gì'); await p.locator('#pl-sheet summary').click(); await clear(); await shot('khung'); await G(() => ThuKyPlanner.closeSheet());
 
@@ -24,7 +24,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
     const form = await G(() => { const u = ThuKyReport.FORM.url; ThuKyReport.FORM.url = ''; return u; });
     // Cài đặt, giữ lời đang ghi dở
     await G(() => openSettingsModal()); await p.locator('#btn-report').scrollIntoViewIfNeeded(); await shot('caidat'); await p.click('#btn-report'); ok(await p.inputValue('#rp-text') === 'Bấm Lưu mà không thấy gì' && await G(() => document.getElementById('settings-modal').classList.contains('hidden')), 'mở từ Cài đặt, giữ lời đang ghi dở');
-    await B('Gửi').click(); await p.waitForTimeout(80); let c = await G(() => __chep); ok(/^\[Báo lỗi Orion\] Bấm Lưu mà không thấy gì\n\nOrion v8/.test(c) && !await p.locator('#pl-sheet').count() && /Zalo/.test(await toast()), 'chưa có biểu mẫu, máy không có Chia sẻ: chép để dán');
+    await B('Gửi').click(); await p.waitForTimeout(80); let c = await G(() => __chep); ok(/^\[Báo lỗi Orion\] Bấm Lưu mà không thấy gì\n\nOrion v\d+\.\d+/.test(c) && !await p.locator('#pl-sheet').count() && /Zalo/.test(await toast()), 'chưa có biểu mẫu, máy không có Chia sẻ: chép để dán');
 
     // Bằng lời, bỏ phần kỹ thuật, dữ liệu khách hàng
     await clear(); await say('báo lỗi'); ok(await p.locator('#rp-text').count() === 1 && await p.inputValue('#rp-text') === '', 'nói "báo lỗi": mở khung trống'); await p.uncheck('#rp-tech');
@@ -32,7 +32,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
     await p.fill('#rp-text', 'Nút to quá'); await B('Chép').click(); await p.waitForTimeout(80); ok(await G(() => __chep) === '[Báo lỗi Orion] Nút to quá', 'bỏ dấu tích: chỉ gửi lời góp ý');
 
     // Có biểu mẫu
-    await G(u => { ThuKyReport.FORM.url = u; ThuKyReport.open(); }, form); await p.fill('#rp-text', 'Lỗi A & B'); await B('Gửi').click(); const u = new URL(await G(() => __mo)); ok(u.host === 'tally.so' && u.searchParams.get('noi_dung') === 'Lỗi A & B' && /^Orion v8/.test(u.searchParams.get('ky_thuat')), 'có biểu mẫu: mở sẵn nội dung');
+    await G(u => { ThuKyReport.FORM.url = u; ThuKyReport.open(); }, form); await p.fill('#rp-text', 'Lỗi A & B'); await B('Gửi').click(); const u = new URL(await G(() => __mo)); ok(u.host === 'tally.so' && u.searchParams.get('noi_dung') === 'Lỗi A & B' && /^Orion v\d+\.\d+/.test(u.searchParams.get('ky_thuat')), 'có biểu mẫu: mở sẵn nội dung');
     await ctx.setOffline(true); await G(() => ThuKyReport.open()); await p.fill('#rp-text', 'Mất mạng'); await clear(); await B('Gửi').click(); ok(/mất mạng/.test(await toast()) && await p.locator('#pl-sheet').count() === 1, 'mất mạng: giữ lại'); await ctx.setOffline(false); await G(() => ThuKyPlanner.closeSheet());
 
     // Lỗi mã được ghi; xóa dữ liệu thì xóa luôn

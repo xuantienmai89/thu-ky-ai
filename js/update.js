@@ -18,7 +18,7 @@
     const mine = () => (document.getElementById('app-version')?.textContent || '').trim().replace(/^v/, '');
     let last = 0, later = 0, busy = false;
     async function check(force) {
-        if (busy || document.hidden || navigator.onLine === false || (!force && Date.now() - last < GAP)) return; busy = true;
+        if (busy || document.hidden || root.ThuKyRec?.live || navigator.onLine === false || (!force && Date.now() - last < GAP)) return; busy = true;
         try {
             const r = await fetch('index.html?moi=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
             const v = versionOf(await r.text()); if (v) last = Date.now();
@@ -41,6 +41,7 @@
         return new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = ok; setTimeout(ok, WAIT); sw.postMessage('tai-ban-moi', [c.port2]); });
     }
     async function apply() {
+        if (root.ThuKyRec?.live) { document.getElementById(ID)?.remove(); return root.showToast('Đang ghi âm cuộc họp. Ghi xong em báo lại bản mới.', 'info'); }
         await fresh();
         try { const t = document.getElementById('chat-input')?.value; if (t) sessionStorage.setItem(DRAFT, t); } catch (e) { /* bỏ qua */ }
         location.reload();   // index.html tự lưu dữ liệu ở pagehide

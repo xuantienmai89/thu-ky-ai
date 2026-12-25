@@ -230,7 +230,7 @@
         const shown = new Set([b.prev?.id, ...b.left.map(x => x.r.id), ...b.owe.map(x => x.id)]), more = u.related(ev).filter(r => !shown.has(r.id));
         if (more.length) { u.head(box, 'Ghi chú liên quan'); more.forEach(r => u.row(box, r.title, r.content ? r.content.slice(0, 300) : `@${r.assignee}, hạn ${fmtDateVN(r.dueDate)}`)); }
         if (b.empty && !more.length) u.row(box, 'Chưa có biên bản hay việc nào liên quan');
-        u.acts(box, u.btn('✍ Ghi nhanh trong họp', () => root.ThuKyMinutes.desk(ev), 'p'), u.btn('📝 Đọc biên bản cuộc họp này', () => P0().minutes(ev)), u.btn('🎧 Từ file ghi âm', () => root.ThuKyMeet.open(ev)), u.btn('🔊 Đọc cho tôi nghe', () => speakText(meetingText(ev, b, todayISO))));
+        u.acts(box, u.btn('✍ Ghi nhanh trong họp', () => root.ThuKyMinutes.desk(ev), 'p'), u.btn('📝 Đọc biên bản cuộc họp này', () => P0().minutes(ev)), ...(root.ThuKyRec?.supported() ? [u.btn('🎙 Ghi âm', () => root.ThuKyRec.open(ev))] : []), u.btn('🎧 Từ file ghi âm', () => root.ThuKyMeet.open(ev)), u.btn('🔊 Đọc cho tôi nghe', () => speakText(meetingText(ev, b, todayISO))));
     }
     const upcoming = () => meetings().filter(e => !e.work && (e.date > todayISO || (e.date === todayISO && mins(e.time) + (e.duration || 60) > mins(nowHM())))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 

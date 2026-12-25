@@ -80,7 +80,7 @@
         const b = (label, fn, main) => { const n = document.createElement('button'); n.type = 'button'; n.textContent = label; if (main) n.className = 'p'; n.onclick = () => { ack(x); fn?.(); }; acts.append(n); }, later = n => b(`Nhắc lại sau ${n} phút`, () => root.ThuKyNudge.quick(id, n));
         if (x.kind === 'T') { b('Đã xong', () => root.ThuKyNudge.quick(id), true); later(10); b('Đã biết'); }
         else if (x.kind === 'D') { b(`Soạn tin hỏi ${x.rec.assignee}`, () => P().chase(x.rec.assignee), true); later(10); b('Đã biết'); }
-        else { b('Đã biết', null, true); if (!x.rec.work) x.now ? b('Ghi nhanh', () => root.ThuKyMinutes.desk(x.rec)) : b('Chuẩn bị', () => root.ThuKyOffice.prep(x.rec)); if (!x.now && startOf(x.rec) - Date.now() > 6 * MIN) later(5); }
+        else { b('Đã biết', null, true); if (!x.rec.work) x.now ? (b('Ghi nhanh', () => root.ThuKyMinutes.desk(x.rec)), root.ThuKyRec?.supported() && !root.ThuKyRec.state && b('🎙 Ghi âm', () => root.ThuKyRec.open(x.rec))) : b('Chuẩn bị', () => root.ThuKyOffice.prep(x.rec)); if (!x.now && startOf(x.rec) - Date.now() > 6 * MIN) later(5); }
         el.append(text, acts); $('toast-container').prepend(el); cards.set(recKey(x), { x, el, at: Date.now(), rang: 1 });
         for (const c of [...cards.values()].slice(0, -5)) drop(c.x);   // nhiều quá thì che hết màn hình
     }
@@ -91,11 +91,13 @@
     }
     /** Cất khung của việc đã xong, đã xóa, đã dời, họp đã tan */
     function tidy() { for (const { x } of [...cards.values()]) { const r = find(x); if (!r || r.status === 'done' || (x.kind === 'E' && (!x.key.startsWith(`E|${r.id}|${r.date}|${r.time}|`) || Date.now() > endOf(r)))) drop(x); } }
+    /** Đang ghi âm cuộc họp này thì khỏi nhắc nó nữa */
+    function seen(id) { for (const { x } of [...cards.values()]) if (x.kind === 'E' && x.rec.id === id) ack(x); }
     /** index.html gọi mỗi 30 giây và mỗi lần quay lại app. list: ThuKyRemind.due(...) */
     function check(list) {
-        tidy(); const now = Date.now(), fresh = [...list, ...ongoing(now)].filter(x => !told.has(x.key) && !st.acked[x.key]); if (!fresh.length) return again(now);
+        tidy(); const now = Date.now(), fresh = [...list, ...ongoing(now)].filter(x => !told.has(x.key) && !st.acked[x.key]).filter(x => { const same = x.kind === 'E' && root.ThuKyRec?.event === x.rec.id; if (same) { told.add(x.key); ack(x); } return !same; }); if (!fresh.length) return again(now);
         fresh.forEach(x => {
-            told.add(x.key); ring(x); root.ThuKyNudge.fired(x); V().remind(x.text); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            told.add(x.key); ring(x); root.ThuKyNudge.fired(x); V().remind(x.text); if (navigator.vibrate && !root.ThuKyRec?.live) navigator.vibrate([200, 100, 200]);
             // Chuông ngoài app đang bật thì sw.js lo thông báo, trừ khi trang đang hiện trên máy tính (sw.js nhường)
             if (settings.meetingNotify && (where() !== 'on' || !document.hidden && !apple())) R().notify('Orion nhắc Sếp', x.text, x.key);
         });
@@ -112,6 +114,7 @@
     const listenTap = () => ['touchend', 'click', 'keydown'].forEach(t => document.addEventListener(t, unlock, true));
     async function chime(force) {
         if (!force && (settings.bellMute || V().active || V().listening || root.ThuKyEar?.open)) return false;   // đang nghe Sếp nói thì chỉ hiện chữ
+        if (root.ThuKyRec?.live) return false;   // đang ghi âm cuộc họp: không kêu giữa phòng họp, không lọt vào bản ghi
         try {
             const c = audio(); if (!c) return false; rest = Date.now() + 3200; await Promise.race([c.resume(), new Promise(ok => setTimeout(ok, 600))]); if (c.state !== 'running') return false;
             const t0 = c.currentTime + .05; [0, 1.35].forEach(o => [[0, 880], [.2, 1174.66], [.4, 1567.98]].forEach(([d, f]) => { const osc = c.createOscillator(), g = c.createGain(), t = t0 + o + d; osc.type = 'triangle'; osc.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.5, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + .85); osc.connect(g).connect(c.destination); osc.start(t); osc.stop(t + .9); }));
@@ -240,5 +243,5 @@
     load();   // đồng hồ của index.html có thể gọi check() trước init()
     /** Sếp xóa sạch dữ liệu máy này: bỏ khung đang hiện và lời nhắc cất cho sw.js. Mốc giờ trên Google tự rỗng theo ở lần gửi kế tiếp */
     function clear() { for (const c of [...cards.values()]) drop(c.x); st.acked = {}; told = new Set(); save(); if (st.on) kv({ list: [], rung: [] }).catch(() => {}); }
-    root.ThuKyBell = { ...api, init, check, chime, open, touch, clear, unlink, card, handleLocal, render, words, get state() { return where(); }, _: { plan, push, kv, turnOn, turnOff, keys, get st() { return st; }, cards } };
+    root.ThuKyBell = { ...api, init, check, chime, open, touch, clear, seen, unlink, card, handleLocal, render, words, get state() { return where(); }, _: { plan, push, kv, turnOn, turnOff, keys, get st() { return st; }, cards } };
 })(typeof window !== 'undefined' ? window : globalThis);

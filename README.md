@@ -4,6 +4,19 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v9.0
+**Ghi âm họp ngay trong app** (`js/rec.js`), bấm Dừng là ra biên bản. Trước bản này phải ghi bằng app khác rồi chọn file.
+- **Mở nhanh**: nút **🎙 Ghi âm họp** ở màn hình Trợ lý, nút **🎙 Ghi âm** trên khung nhắc đúng giờ họp và trong bảng Chuẩn bị họp, hoặc nói, gõ "ghi âm cuộc họp", "ghi âm họp giao ban". Đang có họp trong lịch thì app tự chọn cuộc đó.
+- **Trong lúc ghi**: thanh đỏ trên đầu app có đồng hồ, nút **⭐ Đánh dấu** và **Dừng**; vẫn dùng app bình thường, vẫn **Ghi nhanh** được. **Màn hình tối** để đỡ tốn pin và không chạm nhầm. Tạm dừng rồi ghi tiếp vào cùng một bản.
+- **Không mất bản ghi**: cứ 5 giây cất một khúc trên máy. App bị đóng, hết pin thì mở lại là thấy bản dở, làm biên bản hoặc ghi tiếp; chỉ mất vài giây cuối. Máy hết chỗ thì báo và giữ các khúc tới khi xong biên bản.
+- **Bị ngắt thì nói thật**: có cuộc gọi, khóa máy, micro bị rút thì app tự mở lại micro và nhớ quãng bị mất. Quãng đó hiện trong bảng duyệt, được dặn AI đừng đoán, và từ 30 giây trở lên thì thành một ý "Còn treo".
+- **Chỗ Sếp đánh dấu** được dặn AI phải có trong biên bản, và có nút nghe lại đúng đoạn khi duyệt.
+- Người ngồi xa micro được nâng tiếng. File MP3 khoảng 21 MB một giờ, có nút lưu ra máy.
+- Đang ghi thì chuông nhắc không kêu (vẫn hiện chữ), Orion không đọc thành tiếng, không mở trò chuyện và không tự tải bản mới.
+- Tiếng nằm trên máy, chỉ gửi lên Gemini khi bấm **Làm biên bản**. Mỗi lúc chỉ một cửa sổ được ghi.
+- Không làm được: iPhone khóa máy hoặc sang app khác thì có thể bị ngắt micro, cần khóa máy thì dùng app Ghi âm rồi chọn file như trước. iPhone cũ hơn iOS 18.4 không cho app giữ sáng màn hình, app sẽ nhắc tắt Tự động khóa. Họp trực tuyến đeo tai nghe thì chỉ ghi được tiếng của Sếp.
+- Nén MP3 bằng [lamejs](https://github.com/shijinyu/lamejs) 1.2.7 (LGPL 3.0) đặt nguyên bản trong `js/vendor/`, chỉ nạp khi ghi âm.
+
 ## Có gì mới ở v8.9
 - **Biên bản từ file ghi âm** (`js/meet.js`): độ dài file m4a và wav được đọc thẳng trong file, không chờ trình duyệt báo. Trước đây máy chậm thì có lúc app không biết file dài bao nhiêu, nên chép cả file một lượt và không tách được người nói.
 - Bài kiểm thử `v60` và các bài có hạn chờ ngắn không còn báo hỏng oan khi máy kiểm thử chạy chậm.
@@ -354,6 +367,8 @@ App để ở chế độ **Testing** là đủ dùng cá nhân, không cần g�
 | `privacy.html` | Trang quyền riêng tư, Google đòi có thì mới cho công khai app |
 | `css/app.css` | Tailwind build sẵn (không phụ thuộc CDN) |
 | `js/vendor/lucide-0.460.0.min.js` | Bộ icon, ghim phiên bản |
+| `js/rec.js`, `js/rec-worker.js` | Ghi âm họp trong app: thu tiếng, cất từng khúc, nối lại khi bị ngắt; nén MP3 |
+| `js/vendor/lame-1.2.7.min.js` | Bộ nén MP3 (LGPL 3.0), giữ nguyên bản gốc |
 | `manifest.webmanifest`, `icons/` | Cài app lên màn hình chính |
 | `tools/` | Cấu hình build CSS |
 
