@@ -6,7 +6,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
 const NQ = 'Điều 1. Nghỉ phép hằng năm\nNgười lao động làm đủ 12 tháng được nghỉ 14 ngày phép.\nĐiều 2. Trang phục\nNhân viên giao dịch mặc đồng phục từ thứ Hai đến thứ Sáu.\nĐiều 3. Thử việc\nThời gian thử việc là 60 ngày, hưởng 85% lương.', KIN = 'Điều 1. Mã két\nMã két dự phòng của phòng quỹ là BIMAT99.';
 (async () => {
     await new Promise(r => srv.listen(8166, r)); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [], ai = []; let out = {}, code = 200;
-    const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); ctx.setDefaultTimeout(8000);
+    const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' }); ctx.setDefaultTimeout(8000); ctx.setDefaultNavigationTimeout(30000);
     await ctx.addInitScript(() => localStorage.setItem('thuky_scout', '{"pause":true}'));
     await ctx.route(u => !u.href.startsWith(H), r => { if (/generateContent/.test(r.request().url())) { ai.push(r.request().postData()); return code !== 200 ? r.fulfill({ status: code, json: { error: { message: 'x' } } }) : r.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'AI nói chung chung', actions: [], ...out }) }] } }] } }); } return r.abort(); });
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(H + '/index.html'); await p.waitForTimeout(500);

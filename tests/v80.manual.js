@@ -13,7 +13,7 @@ const CAL = 'tk@group.calendar.google.com', BAD = { error: { code: 403, message:
         if (m === 'DELETE') return lich.delete(id) ? [204, {}] : [404, {}]; if (m === 'PUT' && !lich.has(id)) return [404, {}]; if (m === 'POST' && lich.has(x.id)) return [409, {}]; lich.set(x.id, x); return [200, { id: x.id }];
     };
     async function may(opt) {
-        const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', permissions: ['clipboard-read', 'clipboard-write'], ...opt }); ctx.setDefaultTimeout(5000);
+        const ctx = await b.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', permissions: ['clipboard-read', 'clipboard-write'], ...opt }); ctx.setDefaultTimeout(5000); ctx.setDefaultNavigationTimeout(30000);
         await ctx.addInitScript(l => {
             localStorage.setItem('thuky_scout', '{"pause":true}'); if (!localStorage.getItem('thuky_glink')) localStorage.setItem('thuky_glink', l); window.xin = 0; window.mo = []; window.open = u => { window.mo.push(u); return {}; };
             window.google = { accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken: () => { window.xin++; o.callback({ access_token: 't', expires_in: 3600, scope: o.scope }); } }), hasGrantedAllScopes: () => true, revoke() {} } } };

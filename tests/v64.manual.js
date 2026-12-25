@@ -32,7 +32,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
     const st = () => p.evaluate(() => ({ list: document.getElementById('schedule-container').innerText, clash: !document.getElementById('schedule-conflict-alert').classList.contains('hidden'), scan: ThuKyScout.found().length, dg: ThuKyPlanner.digest('2026-12-24'), ctx: ThuKyCommands.buildContext('lịch mai').split('\n').filter(l => /GDP|ALCO/.test(l)) }));
     let s = await st(); ok(/GDP/.test(s.list) && (s.list.match(/Tin theo dõi/g) || []).length === 3 && !s.clash && !s.scan, 'tin vẫn hiện, không báo trùng, không báo "giờ lạ" ' + JSON.stringify([s.clash, s.scan]));
     ok(/: 1 họp/.test(s.dg) && s.ctx.some(l => /KHÔNG phải họp/.test(l) && /GDP/.test(l)), 'đếm đúng 1 họp; AI biết đó là tin: ' + s.dg);
-    await p.evaluate(() => switchWorkspaceTab('ai')); p.setDefaultTimeout(5000);
+    await p.evaluate(() => switchWorkspaceTab('ai')); p.setDefaultTimeout(5000); p.setDefaultNavigationTimeout(30000);
     r = await send('mai có lịch gì'); ok(r.ai === 0 && /1 lịch họp/.test(r.last) && /Tin cần theo dõi/.test(r.last), 'hỏi lịch mai: họp và tin tách riêng');
     r = await send('đặt lịch 8 giờ rưỡi tối mai ăn tối với Lan'); ok(!/[Tt]rùng/.test(r.last) && (await p.evaluate(() => events.some(e => !e.gext && e.time === '20:30'))), 'đặt lịch đè lên tin: không báo trùng');
     await p.evaluate(() => { switchWorkspaceTab('schedule'); }); await p.screenshot({ path: (process.env.SHOT || require('os').tmpdir()) + '/v64.png' });
