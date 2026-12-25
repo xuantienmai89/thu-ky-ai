@@ -4,6 +4,9 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v9.1
+- **Dấu tác giả "Design by Mai Xuân Tiến"**: chữ ký dưới hàng nút trên điện thoại (tab nào cũng thấy, không chiếm thêm chỗ trên iPhone) và ở màn hình khóa; con dấu nghiêng ở đầu trang trên máy tính; con dấu tròn đỏ cuối trang Cài đặt. Không in vào biên bản Word và tin nhắn gửi đi.
+
 ## Có gì mới ở v9.0
 **Ghi âm họp ngay trong app** (`js/rec.js`), bấm Dừng là ra biên bản. Trước bản này phải ghi bằng app khác rồi chọn file.
 - **Mở nhanh**: nút **🎙 Ghi âm họp** ở màn hình Trợ lý, nút **🎙 Ghi âm** trên khung nhắc đúng giờ họp và trong bảng Chuẩn bị họp, hoặc nói, gõ "ghi âm cuộc họp", "ghi âm họp giao ban". Đang có họp trong lịch thì app tự chọn cuộc đó.
