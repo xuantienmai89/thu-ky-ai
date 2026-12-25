@@ -97,7 +97,8 @@
             if (score < .6) [score, x] = best(turns);
             if (score >= .6) { if (t == null || t < x.t - 5 || t > x.e + 5) t = x.t; } else flag = 'không thấy câu này trong bản chép';
         } else flag = 'chưa có câu dẫn';
-        if (!flag) { const have = new Set(near(t ?? 0, 120).flatMap(x => nums(x.x))), odd = nums(item.text).filter(n => !have.has(n)); if (odd.length) flag = `số ${odd.join(', ')} chưa khớp chữ chép`; }
+        if (!flag) { const have = new Set(near(t ?? 0, 120).flatMap(x => nums(x.x))), said = n => { const p = n.split(/[\/:]/); return p.length > 1 && near(t ?? 0, 120).some(x => new RegExp(`(?:^|\\D)${p.map(Number).map(k => `0*${k}`).join('\\D{1,12}')}(?!\\d)`).test(x.x)); }, odd = nums(item.text).filter(n => !have.has(n) && !said(n));   // nói "42 trên 42", "25 tháng 12", viết 42/42, 25/12
+            if (odd.length) flag = `số ${odd.join(', ')} chưa khớp chữ chép`; }
         return { t: t ?? 0, flag };
     }
     const LABEL = /^(?:người\s+)?([A-Z]\d*)$/iu, idx = s => { const m = String(s || '').replace(/[{}]/g, '').trim().match(LABEL); if (!m) return -1; const u = m[1].toUpperCase(); return u.length > 1 ? 25 + +u.slice(1) : u.charCodeAt(0) - 65; };
@@ -214,9 +215,10 @@ ${root.ThuKyMinutes?.context({ ...rec.meeting, title: rec.title, date: rec.date 
 - items: việc phải làm và lời hứa sau họp. text = việc cần làm, ngắn, không chứa tên người làm và ngày hạn. who = nhãn người nói sẽ làm (A, B…) hoặc tên người được giao; không rõ thì để trống. to = nhãn hoặc tên người được hứa, nếu có. date YYYY-MM-DD và time HH:MM chỉ khi được nói tới, tính theo ngày họp. kind = "event" nếu là buổi hẹn hoặc họp tiếp theo có giờ, còn lại "task".
 - speakers: name chỉ điền khi bản chép cho thấy rõ (tự giới thiệu, được gọi tên rồi đáp lời).
 Mỗi ý có t = mốc MM:SS của lượt nói làm căn cứ, q = trích NGUYÊN VĂN 6 đến 15 chữ từ lượt đó. Nhắc tới người nói thì viết {A}, {B}. Số tiền, tỷ lệ, ngày giữ đúng như bản chép.
+text viết thành câu gọn, đúng chính tả, tự ngắt câu theo nghĩa vì dấu câu của bản chép có thể sai. Chữ máy nghe nhầm sang chữ gần âm mà ngữ cảnh cho thấy rõ thì viết lại cho đúng, như "gửi âm cuộc họp" là "ghi âm cuộc họp"; chưa chắc thì giữ nguyên và thêm [?]. Không tự sửa con số và tên riêng.${rec.auto ? '\ntitle: tên cuộc họp, 3 đến 10 chữ, nêu chủ đề chính, không kèm ngày giờ. Không rõ chủ đề thì để trống.' : ''}
 BẢN CHÉP:
 ${transcript(rec.turns)}` }] }],
-            generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { decisions: ITEM({}), points: ITEM({}), open: ITEM({}), items: ITEM({ kind: { type: 'STRING', enum: ['task', 'event'] }, who: S, to: S, date: S, time: S }), speakers: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: S, name: S }, required: ['label', 'name'] } } }, required: ['decisions', 'points', 'open', 'items', 'speakers'] } }
+            generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { ...(rec.auto ? { title: S } : {}), decisions: ITEM({}), points: ITEM({}), open: ITEM({}), items: ITEM({ kind: { type: 'STRING', enum: ['task', 'event'] }, who: S, to: S, date: S, time: S }), speakers: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: S, name: S }, required: ['label', 'name'] } } }, required: ['decisions', 'points', 'open', 'items', 'speakers'] } }
         }, 1, { provider: 'gemini', quiet: true, timeout: 300000 });
         const p = safeParseJSON(getAIText(res)); if (!p || !(Array.isArray(p.decisions) || Array.isArray(p.items))) throw fail('EMPTY');
         return draftOf(p, rec.turns);
@@ -249,7 +251,8 @@ ${transcript(rec.turns)}` }] }],
             r = await patch(id, x => ({ turns, words: null, dur: x.dur || turns.at(-1).e }));
         }
         await patch(id, { note: 'Đang viết biên bản' }); const doc = await think(r), up = r.up, miss = (r.gaps || []).filter(g => !g.by).reduce((n, g) => n + g.ms, 0); if (miss >= 30000) doc.open.push({ text: `${root.ThuKyRec.lostText(r)} Cần hỏi lại người dự về phần này.`, t: r.gaps.find(g => !g.by).t });
-        r = await patch(id, { doc, status: 'review', note: '', err: '', up: null }); forget(up); return r;
+        const name = r.auto ? show(doc, doc.title).replace(/["“”\s]+/g, ' ').trim().slice(0, 80) : '';   // Sếp chưa đặt tên thì lấy theo nội dung, sửa được lúc duyệt
+        r = await patch(id, { doc, status: 'review', note: '', err: '', up: null, ...(name.includes(' ') ? { title: name[0].toUpperCase() + name.slice(1) } : {}) }); forget(up); return r;
     }
     async function runAll() {
         for (;;) {
@@ -321,7 +324,7 @@ ${transcript(rec.turns)}` }] }],
             goB.disabled = true; goB.textContent = 'Đang cất file…'; const e = l.find(x => x.id === sel.value), id = uid('m'), date = Core.validISODate(da.value) ? da.value : todayISO, title = ti.value.trim() || 'Cuộc họp';
             try {
                 const blob = new Blob([await file.arrayBuffer()], { type: mime }), dur = own.rec?.dur || await secondsOf(blob); let kept = true;
-                const rec = { id, at: Date.now(), title, date, mime, size: blob.size, dur, status: 'work', ...own.rec, meeting: { title, date, ...(e ? { eventId: e.id } : {}), ...(e?.seriesId ? { seriesId: e.seriesId } : {}) } };
+                const rec = { id, at: Date.now(), title, date, mime, size: blob.size, dur, status: 'work', ...own.rec, ...(own.auto && !e && title === own.title ? { auto: true } : {}), meeting: { title, date, ...(e ? { eventId: e.id } : date === own.date ? own.hours : {}), ...(e?.seriesId ? { seriesId: e.seriesId } : {}) } };
                 try { await tx('audio', 'readwrite', s => s.put(blob, id)); } catch (err) { kept = false; mem.set(id, blob); showToast('Máy sắp hết chỗ nên em chưa cất được file. Sếp giữ app mở tới khi xong nhé.', 'error'); }
                 await put(rec); await own.done?.(id, kept); openRec(id); work();
             } catch (err) { goB.disabled = false; goB.textContent = 'Làm biên bản'; showToast('Em chưa đọc được file này, Sếp chọn lại giúp em.', 'error'); }

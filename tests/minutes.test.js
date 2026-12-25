@@ -30,6 +30,7 @@ const more = { delegations: [{ sourceId: 'n1', title: 'Làm báo cáo', assignee
 test('điền sẵn biểu mẫu từ lịch, sổ việc, danh bạ; điều Sếp đã sửa được giữ', () => {
     const f = M.formOf(note, more); assert.equal(f.from, '08:00'); assert.equal(f.to, '09:30'); assert.equal(f.place, 'Phòng 3'); assert.deepEqual(f.present, ['Lan, Kế toán']); assert.equal(f.jobs.length, 2); assert.deepEqual(f.back.map(x => [x.who, x.done]), [['Hùng', true]]);
     assert.equal(M.formOf({ ...note, form: { place: 'Phòng 5', chair: 'Người khác' } }, more).place, 'Phòng 5'); assert.equal(M.formOf({ ...note, form: { chair: 'Người khác' } }, more).chair, 'Người khác');
+    const ghi = { id: 'z', title: 'Họp', content: 'A', meeting: { title: 'Họp', date: '2026-12-25', from: '18:48', to: '18:49' } }, t0 = M.plain(M.formOf(ghi)); assert.match(t0, /bắt đầu: 18 giờ 48, ngày 25/); assert.match(t0, /kết thúc vào 18 giờ 49/);   // ghi âm ngoài lịch
     const g = M.formOf({ id: 'x', title: 'Họp', content: 'Việc giao\n- Lan: Nộp báo cáo, hạn 25/12' }); assert.deepEqual(g.jobs.map(j => [j.who, j.text, j.dueText]), [['Lan', 'Nộp báo cáo', '25/12']]);
 });
 test('bản chữ có đủ phần của một biên bản, chỗ chưa biết để dòng chấm', () => {
