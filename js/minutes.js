@@ -63,7 +63,7 @@
         const p = split(note.content), jobs = jobsOf(note, tasks, delegations), old = note.form || {}, role = n => contacts.find(c => fold(c.name) === fold(n))?.role || '', name = n => { const r = role(n); return r && !/nhân sự \/ đối tác/iu.test(r) ? `${n}, ${r}` : n; };
         const back = prev ? jobsOf(prev, tasks, delegations) : [], who = [...new Set([...p.people, ...people, ...jobs.map(j => j.who)].filter(x => x && !/^(?:sếp|người [A-Z]\d*)$/iu.test(x)))];
         return {
-            parent: keep.parent || '', unit: keep.unit || '', no: '', title: note.meeting?.title || note.title, date: note.meeting?.date || '', from: event?.time || '', to: event ? endOf(event.time, event.duration) : '', place: (event?.location || '').trim() || keep.place || '', chair: keep.chair || '', clerk: keep.clerk || '', present: who.map(name), absent: '', copies: keep.copies || '',
+            parent: keep.parent || '', unit: keep.unit || '', no: '', title: note.meeting?.title || note.title, date: note.meeting?.date || '', from: event?.time || note.meeting?.from || '', to: event ? endOf(event.time, event.duration) : note.meeting?.to || '', place: (event?.location || '').trim() || keep.place || '', chair: keep.chair || '', clerk: keep.clerk || '', present: who.map(name), absent: '', copies: keep.copies || '',
             ...old, points: p.points, decisions: p.decisions, open: p.open, jobs: jobs.length ? jobs : p.work.map(readJob), back
         };
     }

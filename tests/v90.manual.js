@@ -5,7 +5,7 @@ const ok = (c, m) => { console.log((c ? 'ĐẠT   ' : 'HỎNG  ') + m); if (!c) 
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 /** Tiếng vào micro giả: nốt 440 Hz ngắt quãng, 48 kHz 16 bit, lặp lại mãi */
 const mic = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v90-')), 'mic.wav'); { const n = 48000 * 4, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(48000, 24); b.writeUInt32LE(96000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round((i % 48000 < 34000 ? 5000 : 60) * Math.sin(2 * Math.PI * 440 * i / 48000)), 44 + i * 2); fs.writeFileSync(mic, b); }
-const DOC = { decisions: [{ text: 'Chốt ngân sách 500 triệu', t: '00:02', q: 'mình chốt ngân sách 500 triệu nhé cả nhà' }], points: [], open: [], speakers: [], items: [] };
+const DOC = { title: 'duyệt ngân sách "quý 1"', decisions: [{ text: 'Chốt ngân sách 500 triệu', t: '00:02', q: 'mình chốt ngân sách 500 triệu nhé cả nhà' }], points: [], open: [], speakers: [], items: [] };
 (async () => {
     await new Promise(r => srv.listen(8169, r)); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', env: { ...process.env, LC_ALL: 'C.UTF-8' }, args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + mic] }), errs = [];
   /** Một người dùng với kho dữ liệu riêng: hai phần của bài chạy song song */
@@ -68,7 +68,7 @@ const DOC = { decisions: [{ text: 'Chốt ngân sách 500 triệu', t: '00:02', 
     ok(Math.abs(nghe.dur - mp3.length / 6000) < .3 && nghe.dur > 15 && nghe.n > 300 && nghe.n < 900 && nghe.top > .2 && nghe.top <= 1.02, 'file nghe được, đúng độ dài và nốt đã phát: ' + JSON.stringify(nghe));
     await tap('Làm biên bản'); ok(await till(async () => (await ThuKyMeet.all())[0]?.status === 'review', 20000), 'ra biên bản chờ duyệt'); ok(box.type === 'audio/mp3' && box.sent === mp3.length, 'gửi đúng file mp3: ' + box.type + ' ' + box.sent); ok(/đánh dấu quan trọng ở các mốc 00:0\d, 0\d:\d\d/.test(box.asked) && /thiếu một quãng/.test(box.asked) && /Thử ghi nhanh/.test(box.asked), 'AI biết chỗ đánh dấu, quãng thiếu và ghi nhanh');
     ok(await till(() => /Sếp đánh dấu/.test(document.getElementById('pl-sheet')?.innerText || '')) && /bị ngắt 2 lần/.test(await sheet()) && /chốt ngân sách/i.test(await sheet()), 'bảng duyệt có chỗ đánh dấu và cảnh báo thiếu tiếng'); await shot('f');
-    ok(await G(async () => { const r = (await ThuKyMeet.all())[0]; return Math.abs(r.dur - r.size / 6000) < .01 && r.meeting.eventId === 'e1'; }), 'đúng độ dài, đúng cuộc họp'); const after = await kho(); ok(!after.ghi.length && !after.khuc && !await p.$('#ghi-bar'), 'xong thì dọn kho tạm');
+    ok(await G(async () => { const r = (await ThuKyMeet.all())[0]; return Math.abs(r.dur - r.size / 6000) < .01 && r.meeting.eventId === 'e1' && r.title === 'Họp ngân sách' && !r.meeting.from; }) && !/title: tên cuộc họp/.test(box.asked), 'đúng độ dài, đúng cuộc họp, giữ tên trong lịch'); const after = await kho(); ok(!after.ghi.length && !after.khuc && !await p.$('#ghi-bar'), 'xong thì dọn kho tạm');
     ok(await G(() => { const a = document.querySelector('#pl-sheet audio'); return !!a && [...document.querySelectorAll('#pl-sheet button')].some(b => /^▶/.test(b.textContent) && !b.disabled); }), 'nghe lại được trong bảng duyệt'); await G(() => ThuKyPlanner.closeSheet());
 
   };
@@ -83,6 +83,14 @@ const DOC = { decisions: [{ text: 'Chốt ngân sách 500 triệu', t: '00:02', 
     await G(() => ThuKyRec.begin(null, 'B')); await till(() => ThuKyRec._.cur?.got > 6); const p1 = p; p = box.p = await load(); ok(!await p.$('#ghi-bar'), 'cửa sổ thứ hai không nhận nhầm bản đang ghi là bản dở'); await G(() => ThuKyRec.begin(null, 'C')); ok(await till(() => /ở cửa sổ khác/.test(document.getElementById('toast-container').innerText)), 'chỉ một cửa sổ được ghi'); await p.close(); p = box.p = p1; await p.bringToFront();
     ok(await G(async () => { const s = await ThuKyVault.wipe(); return s.rec.khuc.length > 0 && ThuKyRec.state === ''; }) && !(await kho()).khuc, 'xóa dữ liệu: dừng ghi, xóa cả bản ghi dở');
   };
-    await Promise.all([ghi(), kho_()]);
+  /** Ghi âm một cuộc họp ngoài lịch, không đặt tên */
+  const ten = async () => {
+    const box = await mo(), { G, till, tap, sheet } = box, p = box.p, gio = () => G(() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; });
+    const a = await gio(); await G(() => ThuKyRec.begin(null)); await till(() => ThuKyRec._.cur?.got > 3); const a2 = await gio(); await G(() => ThuKyRec.finish()); const z = await gio(); ok(/^Cuộc họp \d\d:\d\d$/.test(await p.inputValue('#mt-title')), 'chưa đặt tên thì tạm gọi theo giờ'); await tap('Làm biên bản');
+    ok(await till(async () => (await ThuKyMeet.all())[0]?.status === 'review', 20000) && /title: tên cuộc họp/.test(box.asked) && /ghi âm cuộc họp/.test(box.asked), 'nhờ AI đặt tên và sửa chữ nghe nhầm'); ok(await till(() => document.querySelector('#pl-sheet input[aria-label="Tên cuộc họp"]')?.value === 'Duyệt ngân sách quý 1'), 'bảng duyệt điền tên theo nội dung'); await box.shot('g');
+    await tap('Lưu biên bản'); const n = await G(() => { const n = notes.find(x => x.recId); return { id: n?.id, title: n?.title, m: n?.meeting }; }); ok(n.title === 'Duyệt ngân sách quý 1' && n.m.title === n.title && [a, a2].includes(n.m.from) && [a2, z].includes(n.m.to), 'nhớ giờ bắt đầu, kết thúc: ' + JSON.stringify(n.m));
+    await G(id => ThuKyMinutes.formal(id), n.id); const o = await G(() => [...document.querySelectorAll('#pl-sheet input[type=time]')].map(i => i.value)); ok(o[0] === n.m.from && o[1] === n.m.to, 'bản Word điền sẵn giờ ' + o); await box.shot('h');
+  };
+    await Promise.all([ghi(), kho_(), ten()]);
     ok(!errs.length, 'không có lỗi trang: ' + errs.join(' | ')); await b.close(); srv.close(); console.log(fails ? `\n${fails} HỎNG` : '\nTẤT CẢ ĐẠT'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('LỖI', e.message.slice(0, 600)); process.exit(1); });

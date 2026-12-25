@@ -4,6 +4,13 @@ Web app chạy trên Google Gemini (có thể đổi sang ChatGPT, DeepSeek, Ope
 
 Link app: **https://xuantienmai89.github.io/thu-ky-ai/**
 
+## Có gì mới ở v9.2
+Sửa theo biên bản thật đầu tiên ghi trên iPhone:
+- **Giờ bắt đầu, giờ kết thúc** tự điền vào biên bản Word theo giờ ghi âm khi cuộc họp không có trong lịch, trước đây để dòng chấm.
+- **Tên biên bản lấy theo nội dung** khi Sếp chưa đặt tên, thay cho "Cuộc họp 18:48". Sửa được lúc duyệt. Đã đặt tên hoặc đã chọn cuộc trong lịch thì giữ nguyên.
+- AI được dặn sửa **chữ máy nghe nhầm gần âm** ("gửi âm" thành "ghi âm") và ngắt câu lại theo nghĩa; con số và tên riêng không tự sửa, chỗ chưa chắc ghi [?].
+- Nói "42 trên 42", "25 tháng 12" mà biên bản viết 42/42, 25/12 thì không còn bị báo nhầm là số chưa khớp.
+
 ## Có gì mới ở v9.1
 - **Dấu tác giả "Design by Mai Xuân Tiến"**: chữ ký dưới hàng nút trên điện thoại (tab nào cũng thấy, không chiếm thêm chỗ trên iPhone) và ở màn hình khóa; con dấu nghiêng ở đầu trang trên máy tính; con dấu tròn đỏ cuối trang Cài đặt. Không in vào biên bản Word và tin nhắn gửi đi.
 

@@ -21,6 +21,7 @@
         const m = nfc(text).trim().match(/(?:ghi|thu) âm(?: lại)? (?:cuộc |buổi )?họp\s+(.+)$/iu); if (!m || !new RegExp(`${CALL}(?:(?:bat dau|bat|mo) )?${REC}(?: lai)? (?:cuoc |buoi )?hop `).test(f)) return null;
         const name = (' ' + m[1]).replace(/(?:\s+(?:đi|em|nhé|nha|giúp|cho|anh|sếp|tôi|luôn|nào|ạ))*[\s.!?…]*$/iu, '').replace(/^\s*này\s*/iu, '').trim(); return !name || name.split(/\s+/).length > 8 || NOT_NOW.test(fold(name)) ? null : { do: 'start', name };
     }
+    const hm = t => { const d = new Date(t); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
     const span = ms => ms < 59500 ? `${Math.max(1, Math.round(ms / 1000))} giây` : `${Math.round(ms / MIN)} phút`;
     /** Quãng bị mất ngoài ý Sếp (cuộc gọi, khóa máy, app bị đóng) */
     function lostText(r) {
@@ -119,7 +120,7 @@
     function close(c) { drop(c); const x = c.ctx; c.ctx = c.node = null; if (x && x.state !== 'closed') x.close().catch(() => {}); sleep(); document.getElementById('ghi-toi')?.remove(); }
     async function begin(ev, title) {
         if (cur) return panel(); if (!supported()) return showToast('Máy này chưa ghi được trong app. Sếp ghi bằng app Ghi âm rồi chọn file giúp em.', 'error');
-        const now = Date.now(), c = cur = fresh({ id: 'g' + now.toString(36) + Math.random().toString(36).slice(2, 6), at: now, beat: now, title: ev?.title || title || `Cuộc họp ${two(new Date(now).getHours())}:${two(new Date(now).getMinutes())}`, date: todayISO, ev: ev ? { id: ev.id, title: ev.title, date: ev.date, time: ev.time, seriesId: ev.seriesId } : null, n: 0, sec: 0, marks: [], gaps: [] }); paint();
+        const now = Date.now(), c = cur = fresh({ id: 'g' + now.toString(36) + Math.random().toString(36).slice(2, 6), at: now, beat: now, title: ev?.title || title || `Cuộc họp ${hm(now)}`, date: todayISO, auto: !ev && !title, ev: ev ? { id: ev.id, title: ev.title, date: ev.date, time: ev.time, seriesId: ev.seriesId } : null, n: 0, sec: 0, marks: [], gaps: [] }); paint();
         if (await go(c)) { if (c.m.ev) root.ThuKyBell?.seen(c.m.ev.id); return panel(); } if (cur === c) { cur = null; free?.(); free = null; paint(); }
     }
     async function pause() {
@@ -138,7 +139,7 @@
         if (sec < 2) { await forget(c); P().closeSheet(); return showToast('Chưa ghi được tiếng nào nên em bỏ bản này.', 'info'); }
         const u = U(), ev = c.m.ev && (meetings().find(e => e.id === c.m.ev.id) || c.m.ev);
         M().setup(file, ev, {
-            head: 'Xong buổi ghi âm', note: [`Đã ghi ${span(sec * 1000)}.`, lostText(c.m)].filter(Boolean).join(' '), title: c.m.title, date: c.m.date, noGuess: true, rec: { dur: sec, marks: c.m.marks, gaps: c.m.gaps, own: true },
+            head: 'Xong buổi ghi âm', note: [`Đã ghi ${span(sec * 1000)}.`, lostText(c.m)].filter(Boolean).join(' '), title: c.m.title, date: c.m.date, noGuess: true, auto: c.m.auto, hours: { from: hm(c.m.at), to: hm(c.offAt || c.m.beat) }, rec: { dur: sec, marks: c.m.marks, gaps: c.m.gaps, own: true },
             acts: [u.btn('Ghi tiếp', resume), u.btn('Lưu file ghi âm', () => share(file)), u.btn('Bỏ', async () => { if (!confirm(`Bỏ hẳn ${span(sec * 1000)} đã ghi? Không lấy lại được.`)) return; await forget(c); P().closeSheet(); showToast('Đã bỏ bản ghi.', 'success'); })],
             done: async (id, kept) => { if (kept) return forget(c); c.m.to = id; if (cur === c) cur = null; clearInterval(tick); await store(c); free?.(); free = null; paint(); }   // máy hết chỗ: giữ các khúc tới khi biên bản xong
         });

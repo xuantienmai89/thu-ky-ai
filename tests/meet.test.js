@@ -27,6 +27,8 @@ test('đối chiếu với chữ chép: sửa mốc sai, bắt số sai và câu
     assert.equal(M.verify({ text: 'Chốt phương án hai', t: '00:10', q: 'chốt phương án hai với ngân sách' }, turns).t, 300);
     assert.match(M.verify({ text: 'Ngân sách 1.800 triệu', t: '05:00', q: 'chốt phương án hai với ngân sách' }, turns).flag, /1800/);
     assert.match(M.verify({ text: 'Tăng lương', t: '05:00', q: 'cả phòng được tăng lương ngay' }, turns).flag, /không thấy/); assert.match(M.verify({ text: 'x', t: '99:00', q: '' }, turns).flag, /chưa có/);
+    const so = [T(5, 0, 'đạt 42 trên 42 bài, hạn 25 tháng 12, họp lúc 8 giờ 30')], coi = text => M.verify({ text, t: '00:05', q: 'đạt 42 trên 42 bài' }, so).flag;
+    for (const x of ['Đạt 42/42 bài', 'Hạn 25/12', 'Họp 08:30']) assert.equal(coi(x), '', x); for (const x of ['Đạt 41/42 bài', 'Đạt 42/4 bài', 'Hạn 25/11', 'Đạt 2/42 bài']) assert.match(coi(x), /chưa khớp/, x);
     assert.equal(M.parseClock('1:02:03'), 3723); assert.equal(M.parseClock('75:10'), 4510); assert.equal(M.clock(4510), '75:10');
 });
 const turns = [T(10, 0, 'Chị Lan gửi báo giá trước thứ sáu nhé'), T(20, 1, 'Dạ em gửi, anh hứa duyệt trong ngày nhé'), T(30, 0, 'Chốt phương án hai')];
